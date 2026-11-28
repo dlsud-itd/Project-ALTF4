@@ -8,21 +8,21 @@ const objectContaining = (sample: Record<string, unknown>): unknown =>
 describe('QueueLifecycleService', () => {
   const tx = {
     queueEntry: {
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirst: jest.fn<Promise<unknown>, unknown[]>(),
+      updateMany: jest.fn<Promise<unknown>, unknown[]>(),
+      findUnique: jest.fn<Promise<unknown>, unknown[]>(),
+      findMany: jest.fn<Promise<unknown>, unknown[]>(),
     },
     appointment: {
-      findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findUnique: jest.fn<Promise<unknown>, unknown[]>(),
+      updateMany: jest.fn<Promise<unknown>, unknown[]>(),
     },
     queueStatusHistory: {
-      create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      create: jest.fn<Promise<unknown>, unknown[]>(),
     },
   };
   const prisma = {
-    $transaction: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    $transaction: jest.fn<Promise<unknown>, unknown[]>(),
   };
   const transactionClient = tx as unknown as Prisma.TransactionClient;
   let service: QueueLifecycleService;

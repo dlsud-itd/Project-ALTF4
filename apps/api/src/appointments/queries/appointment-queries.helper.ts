@@ -1,0 +1,224 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { AccessRole, QueueStatus } from '@prisma/client';
+import {
+  ACTIVE_QUEUE_STATUSES,
+  DEFAULT_SERVICE_DURATION_MINUTES,
+  MAX_ACTIVE_BOOKINGS,
+} from '../../common/clinic.constants';
+import { isSlotPast } from '../../common/is-slot-past.util';
+import {
+  estimateQueueWaitMinutes,
+  getAverageServiceDurationMinutes,
+} from '../../common/queue-wait.util';
+import { PrismaService } from '../../prisma/prisma.service';
+import { isActiveAppointment } from '../shared/appointment.helpers';
+
+export async function findAppointmentsFlow(
+  prisma: PrismaService,
+  userId: number,
+  role: string,
+) {
+  const appointments = await prisma.appointment.findMany({
+    where:
+      role === AccessRole.PATIENT ? { patientId: userId, archived: false } : {},
+    select: {
+      id: true,
+      status: true,
+      createdAt: true,
+      archived: true,
+      patient: {
+        select: {
+          id: true,
+          fullName: true,
+          affiliation: true,
+        },
+      },
+      slot: {
+        select: {
+          id: true,
+          clinicDate: true,
+          startTime: true,
+          endTime: true,
+          capacity: true,
+          isBookable: true,
+        },
+      },
+      queueEntries: {
+        where: {
+          status: { in: [...ACTIVE_QUEUE_STATUSES] },
+        },
+        orderBy: [{ queueNumber: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          ticketNumber: true,
+          queueNumber: true,
+          status: true,
+          dailyQueueId: true,
+          roomNumber: true,
+          dailyQueue: {
+            select: {
+              fallbackServiceMinutes: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: [
+      { slot: { clinicDate: 'desc' } },
+      { slot: { startTime: 'desc' } },
+    ],
+  });
+  const now = new Date();
+
+  const activeQueueIds = new Set(
+    appointments.flatMap((appointment) =>
+      appointment.queueEntries.map((entry) => entry.dailyQueueId),
+    ),
+  );
+  const completedTicketsByQueue = new Map<
+    number,
+    { consultationStartedAt: Date | null; completedAt: Date | null }[]
+  >();
+  await Promise.all(
+    [...activeQueueIds].map(async (queueId) => {
+      const completedTickets = await prisma.queueEntry.findMany({
+        where: { dailyQueueId: queueId, status: QueueStatus.COMPLETED },
+        select: {
+          consultationStartedAt: true,
+          completedAt: true,
+        },
+      });
+      completedTicketsByQueue.set(queueId, completedTickets);
+    }),
+  );
+
+  const formattedAppointments = await Promise.all(
+    appointments.map(async (appt) => {
+      const isPast = isSlotPast(appt.slot.clinicDate, appt.slot.endTime, now);
+      const activeEntries = isPast ? [] : appt.queueEntries;
+      const reservedQueueEntries = await Promise.all(
+        activeEntries.map(async (activeEntry) => {
+          const ticketsAhead = await prisma.queueEntry.count({
+            where: {
+              dailyQueueId: activeEntry.dailyQueueId,
+              status: { in: [...ACTIVE_QUEUE_STATUSES] },
+              queueNumber: { lt: activeEntry.queueNumber },
+            },
+          });
+          const fallbackMinutes =
+            activeEntry.dailyQueue?.fallbackServiceMinutes ??
+            DEFAULT_SERVICE_DURATION_MINUTES;
+          return {
+            id: activeEntry.id,
+            ticketNumber: activeEntry.ticketNumber,
+            queueNumber: activeEntry.queueNumber,
+            status: activeEntry.status,
+            roomNumber: activeEntry.roomNumber,
+            positionInQueue: ticketsAhead + 1,
+            estimatedWaitMinutes: estimateQueueWaitMinutes(
+              ticketsAhead,
+              getAverageServiceDurationMinutes(
+                completedTicketsByQueue.get(activeEntry.dailyQueueId) ?? [],
+                fallbackMinutes,
+              ) ?? fallbackMinutes,
+            ),
+          };
+        }),
+      );
+
+      return {
+        id: appt.id,
+        status: appt.status,
+        createdAt: appt.createdAt,
+        archived: appt.archived,
+        patient: appt.patient,
+        reservedQueueEntry: reservedQueueEntries[0] ?? null,
+        reservedQueueEntries,
+        slot: {
+          id: appt.slot.id,
+          clinicDate: appt.slot.clinicDate.toISOString().slice(0, 10),
+          startTime: appt.slot.startTime,
+          endTime: appt.slot.endTime,
+          capacity: appt.slot.capacity,
+          isBookable: appt.slot.isBookable,
+          isExpired: isPast,
+        },
+      };
+    }),
+  );
+
+  return {
+    appointments: formattedAppointments,
+    ...(role === AccessRole.PATIENT
+      ? {
+          activeBookingCount: appointments.filter((appointment) =>
+            isActiveAppointment(appointment, now),
+          ).length,
+          maxActiveBookings: MAX_ACTIVE_BOOKINGS,
+        }
+      : {}),
+  };
+}
+
+export async function findAppointmentFlow(
+  prisma: PrismaService,
+  userId: number,
+  role: string,
+  appointmentId: number,
+) {
+  const appointment = await prisma.appointment.findUnique({
+    where: { id: appointmentId },
+    select: {
+      id: true,
+      patientId: true,
+      status: true,
+      createdAt: true,
+      patient: {
+        select: {
+          id: true,
+          fullName: true,
+          affiliation: true,
+        },
+      },
+      slot: {
+        select: {
+          id: true,
+          clinicDate: true,
+          startTime: true,
+          endTime: true,
+          capacity: true,
+          isBookable: true,
+        },
+      },
+    },
+  });
+
+  if (!appointment) {
+    throw new NotFoundException('Appointment not found');
+  }
+
+  const hasStaffAccess =
+    role === AccessRole.STAFF || role === AccessRole.ADMIN;
+  if (!hasStaffAccess && appointment.patientId !== userId) {
+    throw new ForbiddenException(
+      'You are not authorized to view this appointment',
+    );
+  }
+
+  return {
+    appointment: {
+      id: appointment.id,
+      status: appointment.status,
+      createdAt: appointment.createdAt,
+      patient: appointment.patient,
+      slot: {
+        id: appointment.slot.id,
+        clinicDate: appointment.slot.clinicDate.toISOString().slice(0, 10),
+        startTime: appointment.slot.startTime,
+        endTime: appointment.slot.endTime,
+        capacity: appointment.slot.capacity,
+        isBookable: appointment.slot.isBookable,
+      },
+    },
+  };
+}

@@ -148,11 +148,15 @@ export function buildNotificationPayload(
 ): NotificationPayload {
   switch (event.type) {
     case NotificationType.BOOKING_CONFIRMATION:
+      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
     case NotificationType.BOOKING_CANCELLATION:
+      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
     case NotificationType.BOOKING_RESCHEDULE:
       return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
     case NotificationType.QUEUE_STATUS_UPDATE:
+      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
     case NotificationType.APPROACHING_TURN:
+      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
     case NotificationType.QUEUE_CALL:
       return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
     default: {

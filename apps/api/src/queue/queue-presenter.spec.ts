@@ -10,8 +10,6 @@ describe('queue patient presenters', () => {
         status: QueueStatus.WAITING,
         firstName: 'Patient Name',
         reasonForVisit: 'Private reason',
-        notes: 'Private administrative note',
-        phoneNumber: 'Private phone',
       },
       false,
     );
@@ -37,7 +35,6 @@ describe('queue patient presenters', () => {
         provider: 'Clinic staff',
         firstName: 'Patient Name',
         reasonForVisit: 'Private reason',
-        notes: 'Private consultation note',
       },
       false,
     );

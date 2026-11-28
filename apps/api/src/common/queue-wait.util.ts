@@ -4,7 +4,6 @@ import {
 } from './clinic.constants';
 import { QueueStatus } from '@prisma/client';
 
-// A day needs this many finished consultations before its average is trusted.
 export const MIN_SAMPLES_FOR_AVERAGE = 3;
 
 export type CompletedServiceDuration = {
@@ -12,7 +11,6 @@ export type CompletedServiceDuration = {
   completedAt: Date | null;
 };
 
-// Stage timestamps let an in-progress entry be charged only for time still owed.
 export type QueueEntryForEstimate = {
   status: QueueStatus;
   calledAt: Date | null;
