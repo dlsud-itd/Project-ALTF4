@@ -72,21 +72,21 @@
       </div>
 
       <div class="field">
-        <label for="email">University email</label>
+        <label for="email">Email</label>
         <input
           id="email"
           type="email"
           pInputText
           formControlName="email"
-          placeholder="username@dlsud.edu.ph"
+          placeholder="you@dlsud.edu.ph or you@gmail.com"
           maxlength="100"
           autocomplete="email"
         />
         @if (showError('email')) {
           @if (form.controls.email.hasError('required')) {
-            <small class="field-error">University email is required.</small>
+            <small class="field-error">Email is required.</small>
           } @else if (form.controls.email.hasError('pattern')) {
-            <small class="field-error">Must be a valid &#64;dlsud.edu.ph email address.</small>
+            <small class="field-error">Must be a valid &#64;dlsud.edu.ph or &#64;gmail.com email address.</small>
           } @else if (form.controls.email.hasError('maxlength')) {
             <small class="field-error">Maximum 100 characters allowed.</small>
           }

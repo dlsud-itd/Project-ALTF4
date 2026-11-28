@@ -8,6 +8,9 @@
     @if (justRegistered) {
       <p-message severity="success" text="Account created. You can sign in now." />
     }
+    @if (emailVerifiedSuccess) {
+      <p-message severity="success" text="Email verified successfully. You can now sign in." />
+    }
     @if (passwordResetSuccess) {
       <p-message severity="success" text="Password reset successfully. Sign in with your new password." />
     }
@@ -20,8 +23,26 @@
     @if (sessionTerminated) {
       <p-message severity="info" text="Your session was closed in another browser tab. Please sign in again." />
     }
+    @if (infoMessage(); as info) {
+      <p-message severity="info" [text]="info" />
+    }
     @if (errorMessage(); as message) {
       <p-message severity="error" [text]="message" />
+    }
+    @if (unverifiedEmail(); as pendingEmail) {
+      <div class="verify-banner-actions">
+        <button
+          type="button"
+          class="forgot-link"
+          [disabled]="resendingVerification()"
+          (click)="onResendVerification()"
+        >
+          {{ resendingVerification() ? 'Sending verification email...' : 'Resend verification email' }}
+        </button>
+        <a class="forgot-link" [routerLink]="['/verify-email']" [queryParams]="{ email: pendingEmail }">
+          Enter verification code
+        </a>
+      </div>
     }
 
     <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>

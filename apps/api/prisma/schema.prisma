@@ -70,17 +70,35 @@ model User {
   affiliation       ClinicAffiliation @map("affiliation")
   role              AccessRole        @default(PATIENT) @map("role")
   isActive          Boolean           @default(true) @map("is_active")
+  emailVerified     Boolean           @default(true) @map("email_verified")
   passwordChangedAt DateTime?         @map("password_changed_at")
   createdAt         DateTime          @default(now()) @map("created_at")
   updatedAt         DateTime          @updatedAt @map("updated_at")
 
-  appointments      Appointment[]
-  queueEntries      QueueEntry[]
-  notifications     Notification[]
-  auditLogs         AuditLog[]
-  passwordResetOtps PasswordResetOtp[]
+  appointments          Appointment[]
+  queueEntries          QueueEntry[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  passwordResetOtps     PasswordResetOtp[]
+  emailVerificationOtps EmailVerificationOtp[]
 
   @@map("app_user")
+}
+
+model EmailVerificationOtp {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  otpHash   String    @map("otp_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at")
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("email_verification_otp")
 }
 
 model PasswordResetOtp {

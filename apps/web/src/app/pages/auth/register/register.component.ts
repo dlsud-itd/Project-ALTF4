@@ -25,7 +25,8 @@ const MAX_NAME_LENGTH = 50;
 const MAX_EMAIL_LENGTH = 100;
 const NAME_PATTERN = /^[a-zA-ZÀ-ÿ\s'-]+$/;
 const OPTIONAL_NAME_PATTERN = /^[a-zA-ZÀ-ÿ\s'-]*$/;
-const DLSUD_EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@dlsud\.edu\.ph$/i;
+const ALLOWED_EMAIL_PATTERN =
+  /^[a-zA-Z0-9._%+-]+@(dlsud\.edu\.ph|gmail\.com)$/i;
 
 const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
   const password: unknown = group.get('password')?.value;
@@ -87,7 +88,7 @@ export class RegisterComponent {
         {
           validators: [
             Validators.required,
-            Validators.pattern(DLSUD_EMAIL_PATTERN),
+            Validators.pattern(ALLOWED_EMAIL_PATTERN),
             Validators.maxLength(MAX_EMAIL_LENGTH),
           ],
         },
@@ -177,7 +178,12 @@ export class RegisterComponent {
       .subscribe({
       next: (_response: RegisterResponse): void => {
         this.loading.set(false);
-        void this.router.navigate(['/login'], { queryParams: { registered: '1' } });
+        void this.router.navigate(['/verify-email'], {
+          queryParams: {
+            email: email.trim().toLowerCase(),
+            sent: '1',
+          },
+        });
       },
       error: (error: HttpErrorResponse): void => {
         this.loading.set(false);

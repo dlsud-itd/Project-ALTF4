@@ -8,6 +8,7 @@ import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { RolesGuard } from './roles.guard';
 import { PasswordResetService } from './password-reset.service';
+import { EmailVerificationService } from './email-verification.service';
 
 @Module({
   imports: [
@@ -30,10 +31,17 @@ import { PasswordResetService } from './password-reset.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordResetService, JwtStrategy, RolesGuard],
+  providers: [
+    AuthService,
+    PasswordResetService,
+    EmailVerificationService,
+    JwtStrategy,
+    RolesGuard,
+  ],
   exports: [
     AuthService,
     PasswordResetService,
+    EmailVerificationService,
     JwtModule,
     PassportModule,
     RolesGuard,

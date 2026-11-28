@@ -8,6 +8,7 @@ import {
   LoginComponent,
   RegisterComponent,
   ForgotPasswordComponent,
+  VerifyEmailComponent,
   PatientDashboardComponent,
   BookingsComponent,
   PatientBookingsHistoryComponent,
@@ -48,6 +49,11 @@ export const routes: Routes = [
       {
         path: 'forgot-password',
         component: ForgotPasswordComponent,
+        canActivate: [guestGuard],
+      },
+      {
+        path: 'verify-email',
+        component: VerifyEmailComponent,
         canActivate: [guestGuard],
       },
     ],

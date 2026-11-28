@@ -65,6 +65,30 @@ export type RegisterRequest = {
 export type RegisterResponse = {
   message: string;
   userId: number;
+  email?: string;
+  requiresEmailVerification?: boolean;
+};
+
+// Request payload to verify a newly registered email with OTP.
+export type VerifyEmailRequest = {
+  email: string;
+  otp: string;
+};
+
+// Response payload returned after email verification.
+export type VerifyEmailResponse = {
+  message: string;
+};
+
+// Request payload to resend email verification OTP.
+export type ResendVerificationRequest = {
+  email: string;
+};
+
+// Response payload returned after resending email verification OTP.
+export type ResendVerificationResponse = {
+  message: string;
+  cooldownSeconds: number;
 };
 
 // Request payload to initiate email OTP password reset.

@@ -16,6 +16,7 @@ import {
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { PasswordResetService } from './password-reset.service';
+import { EmailVerificationService } from './email-verification.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import {
@@ -23,6 +24,7 @@ import {
   ResetPasswordDto,
   VerifyPasswordResetOtpDto,
 } from './dto/forgot-password.dto';
+import { ResendVerificationDto, VerifyEmailDto } from './dto/verify-email.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { AuthenticatedUser } from './jwt.strategy';
 
@@ -32,6 +34,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly passwordResetService: PasswordResetService,
+    private readonly emailVerificationService: EmailVerificationService,
   ) {}
 
   @Post('register')
@@ -123,6 +126,39 @@ export class AuthController {
       dto.resetToken,
       dto.newPassword,
       dto.confirmPassword,
+    );
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify user email with 6-digit OTP' })
+  @ApiResponse({ status: 200, description: 'Email verified successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired code' })
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.emailVerificationService.verifyEmail(dto.email, dto.otp);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resend email verification OTP' })
+  @ApiResponse({
+    status: 200,
+    description: 'Generic confirmation returned',
+  })
+  @ApiResponse({ status: 429, description: 'Rate limit or cooldown active' })
+  async resendVerification(
+    @Body() dto: ResendVerificationDto,
+    @Req() request: Request,
+  ) {
+    const clientIp =
+      (request.headers['x-forwarded-for'] as string | undefined)
+        ?.split(',')[0]
+        ?.trim() ||
+      request.ip ||
+      'unknown';
+    return this.emailVerificationService.resendVerification(
+      dto.email,
+      clientIp,
     );
   }
 }

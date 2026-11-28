@@ -11,9 +11,13 @@ import {
   RegisterResponse,
   RequestPasswordResetRequest,
   RequestPasswordResetResponse,
+  ResendVerificationRequest,
+  ResendVerificationResponse,
   ResetPasswordRequest,
   ResetPasswordResponse,
   UserProfileResponse,
+  VerifyEmailRequest,
+  VerifyEmailResponse,
   VerifyPasswordResetOtpRequest,
   VerifyPasswordResetOtpResponse,
 } from '../models/auth.models';
@@ -64,6 +68,24 @@ export class AuthService {
   register(data: RegisterRequest): Observable<RegisterResponse> {
     return this.http.post<RegisterResponse>(
       `${this.apiConfig.apiUrl}/auth/register`,
+      data,
+    );
+  }
+
+  // Verifies a user's email address with the 6-digit OTP sent on registration.
+  verifyEmail(data: VerifyEmailRequest): Observable<VerifyEmailResponse> {
+    return this.http.post<VerifyEmailResponse>(
+      `${this.apiConfig.apiUrl}/auth/verify-email`,
+      data,
+    );
+  }
+
+  // Resends the 6-digit email verification OTP.
+  resendVerification(
+    data: ResendVerificationRequest,
+  ): Observable<ResendVerificationResponse> {
+    return this.http.post<ResendVerificationResponse>(
+      `${this.apiConfig.apiUrl}/auth/resend-verification`,
       data,
     );
   }

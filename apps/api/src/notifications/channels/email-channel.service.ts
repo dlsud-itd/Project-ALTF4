@@ -128,7 +128,10 @@ export class EmailChannelService {
   private buildHtmlBody(input: EmailNotificationInput): string {
     const safeName = escapeHtml(input.recipientName);
     const safeTitle = escapeHtml(input.title);
-    const safeMessage = escapeHtml(input.message);
+    const safeMessage = escapeHtml(input.message).replace(
+      /\b(\d{6})\b/g,
+      '<strong style="font-weight: 700; font-size: 17px; letter-spacing: 2px; color: #0f766e;">$1</strong>',
+    );
 
     return `
       <div style="font-family: Arial, sans-serif; line-height: 1.5; color: #1f2937; max-width: 560px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">

@@ -16,6 +16,7 @@ import {
   PH_MOBILE_E164_REGEX,
 } from '../../common/phone-number.util';
 import {
+  ALLOWED_REGISTRATION_EMAIL_REGEX,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_NON_WHITESPACE_REGEX,
@@ -33,14 +34,17 @@ export class RegisterDto {
   fullName!: string;
 
   @ApiProperty({
-    example: 'johnalbert@gmail.com',
-    description: "User's email address",
+    example: 'johnalbert@dlsud.edu.ph',
+    description: "User's email address (@dlsud.edu.ph or @gmail.com)",
   })
   @Transform(({ value }) =>
     normalizeString(value, (input) => input.trim().toLowerCase()),
   )
   @IsEmail()
   @MaxLength(254)
+  @Matches(ALLOWED_REGISTRATION_EMAIL_REGEX, {
+    message: 'email must be a @dlsud.edu.ph or @gmail.com address',
+  })
   email!: string;
 
   @ApiProperty({

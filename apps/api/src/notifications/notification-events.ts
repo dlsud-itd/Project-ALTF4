@@ -171,3 +171,13 @@ export function buildPasswordResetOtpEmail(
     message: `Your ClinicQueue verification code is ${code}. It expires in ${expiryMinutes} minutes. Do not share this code with anyone.`,
   };
 }
+
+export function buildEmailVerificationOtpEmail(
+  code: string,
+  expiryMinutes: number,
+): { title: string; message: string } {
+  return {
+    title: 'Verify Your ClinicQueue Email',
+    message: `Your ClinicQueue email verification code is ${code}. It expires in ${expiryMinutes} minutes. Do not share this code with anyone.`,
+  };
+}

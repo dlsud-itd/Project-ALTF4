@@ -42,8 +42,12 @@ export class LoginComponent {
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
 
   readonly loading = signal<boolean>(false);
+  readonly resendingVerification = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly infoMessage = signal<string | null>(null);
+  readonly unverifiedEmail = signal<string | null>(null);
   readonly justRegistered = this.route.snapshot.queryParamMap.has('registered');
+  readonly emailVerifiedSuccess = this.route.snapshot.queryParamMap.get('verified') === 'success';
   readonly passwordResetSuccess = this.route.snapshot.queryParamMap.get('reset') === 'success';
   readonly accountInactive = this.route.snapshot.queryParamMap.get('error') === 'inactive';
   readonly sessionTimedOut = this.route.snapshot.queryParamMap.get('reason') === 'timeout';
@@ -70,6 +74,8 @@ export class LoginComponent {
     const { email, password } = this.form.getRawValue();
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.infoMessage.set(null);
+    this.unverifiedEmail.set(null);
 
     this.authService.login({ email, password }).subscribe({
       next: (response: LoginResponse): void => {
@@ -83,7 +89,37 @@ export class LoginComponent {
       },
       error: (error: HttpErrorResponse): void => {
         this.loading.set(false);
+        const body = error.error as { code?: string } | null | undefined;
+        if (body?.code === 'EMAIL_NOT_VERIFIED') {
+          this.unverifiedEmail.set(email.trim().toLowerCase());
+        }
         this.errorMessage.set(getErrorMessage(error, 'Sign in failed. Please try again.'));
+      },
+    });
+  }
+
+  onResendVerification(): void {
+    const email = this.unverifiedEmail();
+    if (!email || this.resendingVerification()) {
+      return;
+    }
+
+    this.resendingVerification.set(true);
+    this.errorMessage.set(null);
+    this.infoMessage.set(null);
+
+    this.authService.resendVerification({ email }).subscribe({
+      next: (): void => {
+        this.resendingVerification.set(false);
+        void this.router.navigate(['/verify-email'], {
+          queryParams: { email, sent: '1' },
+        });
+      },
+      error: (error: HttpErrorResponse): void => {
+        this.resendingVerification.set(false);
+        this.errorMessage.set(
+          getErrorMessage(error, 'Unable to resend verification email right now.'),
+        );
       },
     });
   }

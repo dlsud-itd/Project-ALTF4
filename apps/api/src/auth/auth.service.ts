@@ -1,6 +1,8 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -11,6 +13,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { AccessRole } from '@prisma/client';
 import { successResponse } from '../common/api-response';
+import { EmailVerificationService } from './email-verification.service';
 import { hashPassword, verifyPassword } from './password.util';
 
 @Injectable()
@@ -18,6 +21,8 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    @Optional()
+    private readonly emailVerificationService?: EmailVerificationService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -31,7 +36,7 @@ export class AuthService {
 
     const passwordHash = await hashPassword(dto.password);
 
-    let user: { id: number };
+    let user: { id: number; email: string; fullName: string };
     try {
       user = await this.prisma.user.create({
         data: {
@@ -42,8 +47,9 @@ export class AuthService {
           affiliation: dto.affiliation,
           role: AccessRole.PATIENT,
           isActive: true,
+          emailVerified: false,
         },
-        select: { id: true },
+        select: { id: true, email: true, fullName: true },
       });
     } catch (error) {
       const target =
@@ -63,7 +69,18 @@ export class AuthService {
       throw error;
     }
 
-    return successResponse('User registered successfully', { userId: user.id });
+    if (this.emailVerificationService) {
+      await this.emailVerificationService.sendInitialVerification(user);
+    }
+
+    return successResponse(
+      'Account created. Please check your email for the 6-digit verification code.',
+      {
+        userId: user.id,
+        email: user.email,
+        requiresEmailVerification: true,
+      },
+    );
   }
 
   async login(dto: LoginDto) {
@@ -85,6 +102,13 @@ export class AuthService {
 
     if (!user.isActive) {
       throw new UnauthorizedException('Invalid email or password');
+    }
+
+    if (!user.emailVerified) {
+      throw new ForbiddenException({
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'Please verify your email first.',
+      });
     }
 
     const payload = { sub: user.id, email: user.email, role: user.role };
