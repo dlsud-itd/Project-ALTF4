@@ -8,6 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationRecipientRole } from '../../notifications/notification-events';
 import { UpdateEntryStatusDto } from '../dto/update-entry-status.dto';
+import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 import { QueueEventsService } from '../queue-events.service';
 import { QueueReadService } from '../queue-read.service';
 import { QueueLifecycleService } from '../queue-lifecycle.service';
@@ -72,6 +73,17 @@ export class QueueStatusUpdateService {
         type: NotificationType.QUEUE_STATUS_UPDATE,
         context: { queueEntryId: updated.id, ticketNumber: updated.ticketNumber, status: updated.status },
       }, notifications);
+
+      if (updated.status === QueueStatus.NO_SHOW) {
+        await notifyActiveStaffInApp(this.prisma, notifications, {
+          type: NotificationType.QUEUE_STATUS_UPDATE,
+          context: {
+            queueEntryId: updated.id,
+            ticketNumber: updated.ticketNumber,
+            status: QueueStatus.NO_SHOW,
+          },
+        });
+      }
     }
 
     return {

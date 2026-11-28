@@ -20,6 +20,7 @@ import {
   StaffScheduleComponent,
   StaffPastAppointmentsComponent,
   StaffProfileComponent,
+  StaffNotificationsComponent,
   AdminDashboardComponent,
   AdminUsersComponent,
   AdminAppointmentsComponent,
@@ -28,10 +29,8 @@ import {
 import { authGuard, guestGuard, roleGuard } from '@core/guards';
 
 export const routes: Routes = [
-  // Default landing page
   { path: '', redirectTo: 'login', pathMatch: 'full' },
 
-  // Sign In & Register pages (only accessible for unauthenticated guests)
   {
     path: '',
     component: AuthLayoutComponent,
@@ -89,6 +88,7 @@ export const routes: Routes = [
       { path: 'walk-in', component: StaffWalkInComponent },
       { path: 'schedule', component: StaffScheduleComponent },
       { path: 'past-appointments', component: StaffPastAppointmentsComponent },
+      { path: 'notifications', component: StaffNotificationsComponent },
       { path: 'profile', component: StaffProfileComponent },
     ],
   },

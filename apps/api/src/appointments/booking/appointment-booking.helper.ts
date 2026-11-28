@@ -156,7 +156,7 @@ export async function bookAppointmentFlow(
     slot.clinicDate,
     slot.startTime,
     patientId,
-    false,
+    true,
   );
 
   return {

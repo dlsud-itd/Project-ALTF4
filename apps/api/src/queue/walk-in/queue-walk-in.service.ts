@@ -5,10 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, QueueSource, QueueStatus } from '@prisma/client';
+import { NotificationType, Prisma, QueueSource, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { NotificationsService } from '../../notifications/notifications.service';
 import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
 import { WalkInDto } from '../dto/walk-in.dto';
+import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 import { GRACE_PERIOD_MS, QueueReadService } from '../queue-read.service';
 
 /** Shared active-status list used inside transactions. */
@@ -32,6 +34,7 @@ export class QueueWalkInService {
     queueId: number,
     dto: WalkInDto,
     source: QueueSource,
+    notifications?: NotificationsService,
   ) {
     await this.ensureQueueOpen(queueId);
     await this.ensureNoDuplicateActiveEntry(queueId, dto.patientId);
@@ -48,6 +51,15 @@ export class QueueWalkInService {
           result.queueSession,
           result.createdEntry.id,
         );
+
+      await notifyActiveStaffInApp(this.prisma, notifications, {
+        type: NotificationType.QUEUE_STATUS_UPDATE,
+        context: {
+          queueEntryId: result.createdEntry.id,
+          ticketNumber: result.ticketNumber,
+          status: result.createdEntry.status,
+        },
+      });
 
       return {
         queue_entry_id: result.createdEntry.id,
@@ -168,7 +180,11 @@ export class QueueWalkInService {
     return { createdEntry, ticketNumber, rawTrackingToken, queueSession };
   }
 
-  async joinOnline(queueId: number, dto: WalkInDto) {
+  async joinOnline(
+    queueId: number,
+    dto: WalkInDto,
+    notifications?: NotificationsService,
+  ) {
     if (dto.patientId && this.prisma.appointment?.findFirst) {
       const activeAppointment = await this.prisma.appointment.findFirst({
         where: { patientId: dto.patientId, status: 'BOOKED' },
@@ -180,14 +196,22 @@ export class QueueWalkInService {
         });
       }
     }
-    return this.createQueueEntry(queueId, dto, QueueSource.ONLINE);
+    return this.createQueueEntry(queueId, dto, QueueSource.ONLINE, notifications);
   }
 
-  async joinWalkIn(queueId: number, dto: WalkInDto) {
-    return this.createQueueEntry(queueId, dto, QueueSource.WALK_IN);
+  async joinWalkIn(
+    queueId: number,
+    dto: WalkInDto,
+    notifications?: NotificationsService,
+  ) {
+    return this.createQueueEntry(queueId, dto, QueueSource.WALK_IN, notifications);
   }
 
-  async joinStaffGenerated(queueId: number, dto: WalkInDto) {
-    return this.createQueueEntry(queueId, dto, QueueSource.STAFF_GENERATED);
+  async joinStaffGenerated(
+    queueId: number,
+    dto: WalkInDto,
+    notifications?: NotificationsService,
+  ) {
+    return this.createQueueEntry(queueId, dto, QueueSource.STAFF_GENERATED, notifications);
   }
 }

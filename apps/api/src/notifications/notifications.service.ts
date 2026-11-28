@@ -73,6 +73,7 @@ export class NotificationsService {
   async createForRecipients(
     event: NotificationEvent,
     recipientIdsByRole: NotificationRecipientIds,
+    options?: { skipEmail?: boolean },
   ): Promise<number> {
     const allowedRoles: readonly NotificationRecipientRole[] =
       NOTIFICATION_EVENT_RULES[event.type].recipients;
@@ -122,7 +123,11 @@ export class NotificationsService {
       });
     }
 
-    void this.dispatchExternalChannels(recipients, payload).catch((error) => {
+    void this.dispatchExternalChannels(
+      recipients,
+      payload,
+      options?.skipEmail,
+    ).catch((error) => {
       const reason = error instanceof Error ? error.message : String(error);
       this.logger.warn(`External notification dispatch error: ${reason}`);
     });
@@ -149,11 +154,12 @@ export class NotificationsService {
   private async dispatchExternalChannels(
     recipients: readonly NotificationRecipientRecord[],
     payload: NotificationPayload,
+    skipEmail = false,
   ): Promise<void> {
     const tasks: Promise<unknown>[] = [];
 
     for (const recipient of recipients) {
-      if (recipient.email && this.emailChannel?.isEnabled()) {
+      if (!skipEmail && recipient.email && this.emailChannel?.isEnabled()) {
         tasks.push(
           this.emailChannel.send({
             to: recipient.email,

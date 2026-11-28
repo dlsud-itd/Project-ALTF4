@@ -4,8 +4,10 @@ import {
   ElementRef,
   HostListener,
   inject,
+  OnInit,
   signal,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NavigationEnd,
@@ -16,7 +18,16 @@ import {
 } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Button } from 'primeng/button';
+import { Tag } from 'primeng/tag';
+import { NotificationType } from '@core/models';
 import { AuthService } from '@core/services';
+import {
+  StaffNotificationTagSeverity,
+  staffNotificationLinkLabel,
+  staffNotificationRoute,
+  staffNotificationTypeSeverity,
+  StaffNotificationsStore,
+} from '../../pages/staff/notifications/staff-notifications.store';
 
 const WALK_IN_ROUTE = '/staff/walk-in';
 const WALK_IN_TITLE = 'Walk-in';
@@ -32,6 +43,11 @@ const PROFILE_ROUTE = '/staff/profile';
 const PROFILE_TITLE = 'Staff Profile';
 const PROFILE_SUBTITLE =
   'Manage clinic staff credentials, duty assignments, and station preferences';
+const NOTIFICATIONS_ROUTE = '/staff/notifications';
+const NOTIFICATIONS_TITLE = 'Notifications';
+const NOTIFICATIONS_SUBTITLE =
+  'Live updates on bookings, cancellations, and clinic queue activity';
+const MAX_BADGE_COUNT = 9;
 const DASHBOARD_ROUTE = '/staff/dashboard';
 const DASHBOARD_TITLE = 'Dashboard';
 const DASHBOARD_SUBTITLE = 'Walk-in queue with a 3-minute grace period';
@@ -64,13 +80,14 @@ interface PageHeader {
 @Component({
   selector: 'app-staff-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button, Tag, DatePipe],
   templateUrl: './staff-layout.component.html',
   styleUrl: './staff-layout.component.scss',
 })
-export class StaffLayoutComponent {
+export class StaffLayoutComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly notificationsStore = inject(StaffNotificationsStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly staffName = computed(
@@ -140,6 +157,9 @@ export class StaffLayoutComponent {
     if (url.startsWith(PROFILE_ROUTE)) {
       return { title: PROFILE_TITLE, subtitle: PROFILE_SUBTITLE };
     }
+    if (url.startsWith(NOTIFICATIONS_ROUTE)) {
+      return { title: NOTIFICATIONS_TITLE, subtitle: NOTIFICATIONS_SUBTITLE };
+    }
     return null;
   });
 
@@ -158,6 +178,23 @@ export class StaffLayoutComponent {
   // page when expanded instead of pushing it aside.
   readonly isSidePanelOpen = signal<boolean>(false);
   private wasCollapsedBeforePanel = false;
+
+  readonly notifications = this.notificationsStore.notifications;
+  readonly unreadCount = this.notificationsStore.unreadCount;
+  readonly notificationsLoading = this.notificationsStore.isLoading;
+  readonly notificationsError = this.notificationsStore.loadError;
+  readonly notificationActionError = this.notificationsStore.actionError;
+  readonly isNotificationsOpen = signal<boolean>(false);
+  readonly unreadLabel = computed((): string =>
+    this.unreadCount() > MAX_BADGE_COUNT
+      ? `${MAX_BADGE_COUNT}+`
+      : String(this.unreadCount()),
+  );
+
+  ngOnInit(): void {
+    this.notificationsStore.load();
+    this.notificationsStore.connectLiveUpdates();
+  }
 
   toggleMobileMenu(): void {
     this.isMobileMenuOpen.update((open: boolean): boolean => !open);
@@ -187,6 +224,7 @@ export class StaffLayoutComponent {
   }
 
   toggleProfileMenu(): void {
+    this.isNotificationsOpen.set(false);
     this.isProfileMenuOpen.update((open: boolean): boolean => !open);
   }
 
@@ -194,17 +232,56 @@ export class StaffLayoutComponent {
     this.isProfileMenuOpen.set(false);
   }
 
-  // Closes the profile dropdown on an outside click or the Escape key.
+  toggleNotifications(): void {
+    this.isProfileMenuOpen.set(false);
+    this.isNotificationsOpen.update((open: boolean): boolean => !open);
+  }
+
+  closeNotifications(): void {
+    this.isNotificationsOpen.set(false);
+  }
+
+  markNotificationRead(id: number): void {
+    this.notificationsStore.markAsRead(id);
+  }
+
+  markAllNotificationsRead(): void {
+    this.notificationsStore.markAllAsRead();
+  }
+
+  retryNotifications(): void {
+    this.notificationsStore.load(true);
+  }
+
+  typeSeverity(type: NotificationType): StaffNotificationTagSeverity {
+    return staffNotificationTypeSeverity(type);
+  }
+
+  routeFor(type: NotificationType): string | null {
+    return staffNotificationRoute(type);
+  }
+
+  linkLabel(type: NotificationType): string {
+    return staffNotificationLinkLabel(type);
+  }
+
+  // Closes the profile/notifications dropdown on an outside click or Escape.
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
-    const menu = this.host.nativeElement.querySelector('.profile-menu');
-    if (menu && !menu.contains(event.target as Node)) {
+    const root = this.host.nativeElement;
+    const target = event.target as Node;
+    const menu = root.querySelector('.profile-menu');
+    const bell = root.querySelector('.notifications-menu');
+    if (menu && !menu.contains(target)) {
       this.closeProfileMenu();
+    }
+    if (bell && !bell.contains(target)) {
+      this.closeNotifications();
     }
 
     // With a side panel open, a click outside the sidebar collapses it again.
-    const sidebar = this.host.nativeElement.querySelector('.portal-sidebar');
-    if (this.isSidePanelOpen() && !sidebar?.contains(event.target as Node)) {
+    const sidebar = root.querySelector('.portal-sidebar');
+    if (this.isSidePanelOpen() && !sidebar?.contains(target)) {
       this.isCollapsed.set(true);
     }
   }
@@ -212,6 +289,7 @@ export class StaffLayoutComponent {
   @HostListener('document:keydown.escape')
   onEscape(): void {
     this.closeProfileMenu();
+    this.closeNotifications();
   }
 
   onLogout(): void {

@@ -35,15 +35,15 @@ export class QueueService {
   }
 
   async joinOnline(queueId: number, dto: WalkInDto) {
-    return this.walkIn.joinOnline(queueId, dto);
+    return this.walkIn.joinOnline(queueId, dto, this.notifications);
   }
 
   async joinWalkIn(queueId: number, dto: WalkInDto) {
-    return this.walkIn.joinWalkIn(queueId, dto);
+    return this.walkIn.joinWalkIn(queueId, dto, this.notifications);
   }
 
   async joinStaffGenerated(queueId: number, dto: WalkInDto) {
-    return this.walkIn.joinStaffGenerated(queueId, dto);
+    return this.walkIn.joinStaffGenerated(queueId, dto, this.notifications);
   }
 
   async getTodayQueue() {

@@ -6,6 +6,22 @@
       <span class="brand-title">ClinicQueue</span>
     </div>
     <div class="mobile-actions">
+      <a
+        routerLink="/staff/notifications"
+        class="mobile-bell"
+        [attr.aria-label]="
+          unreadCount() > 0
+            ? 'Notifications, ' + unreadCount() + ' unread'
+            : 'Notifications'
+        "
+      >
+        <i class="pi pi-bell" aria-hidden="true"></i>
+        @if (unreadCount() > 0) {
+          <span class="unread-badge" aria-hidden="true">
+            {{ unreadLabel() }}
+          </span>
+        }
+      </a>
       <button type="button" class="mobile-menu-toggle" (click)="toggleMobileMenu()" aria-label="Toggle navigation menu">
         <i [class]="isMobileMenuOpen() ? 'pi pi-times' : 'pi pi-bars'"></i>
       </button>
@@ -175,6 +191,133 @@
       </div>
 
       <div class="topbar-actions">
+        <div class="notifications-menu">
+          <button
+            type="button"
+            class="topbar-icon-button"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="isNotificationsOpen()"
+            [attr.aria-label]="
+              unreadCount() > 0
+                ? 'Notifications, ' + unreadCount() + ' unread'
+                : 'Notifications'
+            "
+            (click)="toggleNotifications()"
+          >
+            <i class="pi pi-bell" aria-hidden="true"></i>
+            @if (unreadCount() > 0) {
+              <span class="topbar-dot" aria-hidden="true"></span>
+            }
+          </button>
+
+          @if (isNotificationsOpen()) {
+            <section
+              class="notifications-panel"
+              role="dialog"
+              aria-label="Notifications"
+            >
+              <header class="panel-header">
+                <h2 class="panel-title">
+                  Notifications
+                  @if (unreadCount() > 0) {
+                    <span class="panel-count">{{ unreadCount() }}</span>
+                  }
+                </h2>
+                <a
+                  routerLink="/staff/notifications"
+                  class="panel-link"
+                  (click)="closeNotifications()"
+                >
+                  View all notifications
+                </a>
+              </header>
+
+              <div class="panel-tabs" role="tablist">
+                <span class="panel-tab" role="tab" aria-selected="true">
+                  View all
+                  @if (unreadCount() > 0) {
+                    <span class="panel-count">{{ unreadCount() }}</span>
+                  }
+                </span>
+              </div>
+
+              @if (notificationActionError(); as error) {
+                <p class="panel-state" role="alert">{{ error }}</p>
+              }
+              @if (notificationsLoading()) {
+                <p class="panel-state" role="status">Loading notifications…</p>
+              } @else if (notificationsError()) {
+                <p class="panel-state" role="alert">
+                  {{ notificationsError() }}
+                  <button type="button" class="panel-action" (click)="retryNotifications()">
+                    Retry
+                  </button>
+                </p>
+              } @else if (notifications().length === 0) {
+                <p class="panel-state" role="status">No notifications yet.</p>
+              } @else {
+                <ul class="panel-list">
+                  @for (item of notifications(); track item.id) {
+                    <li class="panel-item" [class.unread]="!item.isRead">
+                      <div class="panel-item-body">
+                        <div class="panel-item-meta">
+                          <p-tag
+                            [value]="item.title"
+                            [severity]="typeSeverity(item.type)"
+                          />
+                          @if (!item.isRead) {
+                            <span class="visually-hidden">Unread</span>
+                          }
+                        </div>
+                        <p class="panel-item-message">{{ item.message }}</p>
+                        <time
+                          class="panel-item-time"
+                          [attr.datetime]="item.createdAt"
+                        >
+                          {{ item.createdAt | date: 'MMM d, h:mm a' }}
+                        </time>
+                        <div class="panel-item-actions">
+                          @if (routeFor(item.type); as route) {
+                            <a
+                              class="panel-action primary"
+                              [routerLink]="route"
+                              (click)="closeNotifications()"
+                            >
+                              {{ linkLabel(item.type) }}
+                            </a>
+                          }
+                          @if (!item.isRead) {
+                            <button
+                              type="button"
+                              class="panel-action"
+                              (click)="markNotificationRead(item.id)"
+                            >
+                              Mark as read
+                            </button>
+                          }
+                        </div>
+                      </div>
+                      <span class="panel-item-dot" aria-hidden="true"></span>
+                    </li>
+                  }
+                </ul>
+              }
+
+              @if (unreadCount() > 0) {
+                <footer class="panel-footer">
+                  <button
+                    type="button"
+                    class="panel-action"
+                    (click)="markAllNotificationsRead()"
+                  >
+                    Mark all as read
+                  </button>
+                </footer>
+              }
+            </section>
+          }
+        </div>
+
         <div class="profile-menu">
           <button type="button" class="profile-trigger" aria-haspopup="menu" [attr.aria-expanded]="isProfileMenuOpen()"
             [attr.aria-label]="'Account menu for ' + staffName()" (click)="toggleProfileMenu()">

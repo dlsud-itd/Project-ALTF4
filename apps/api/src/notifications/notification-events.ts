@@ -71,7 +71,10 @@ export const NOTIFICATION_EVENT_RULES: {
   [Type in NotificationEventType]: NotificationEventRule<Type>;
 } = {
   [NotificationType.BOOKING_CONFIRMATION]: {
-    recipients: [NotificationRecipientRole.PATIENT],
+    recipients: [
+      NotificationRecipientRole.PATIENT,
+      NotificationRecipientRole.STAFF,
+    ],
     referenceFields: ['appointmentId'],
     title: 'Booking confirmed',
     message: ({ appointmentDate, appointmentTime }) =>
@@ -101,7 +104,10 @@ export const NOTIFICATION_EVENT_RULES: {
     references: ({ appointmentId }) => ({ appointmentId }),
   },
   [NotificationType.QUEUE_STATUS_UPDATE]: {
-    recipients: [NotificationRecipientRole.PATIENT],
+    recipients: [
+      NotificationRecipientRole.PATIENT,
+      NotificationRecipientRole.STAFF,
+    ],
     referenceFields: ['queueEntryId'],
     title: 'Queue status updated',
     message: ({ ticketNumber, status }) =>
@@ -109,7 +115,10 @@ export const NOTIFICATION_EVENT_RULES: {
     references: ({ queueEntryId }) => ({ queueEntryId }),
   },
   [NotificationType.APPROACHING_TURN]: {
-    recipients: [NotificationRecipientRole.PATIENT],
+    recipients: [
+      NotificationRecipientRole.PATIENT,
+      NotificationRecipientRole.STAFF,
+    ],
     referenceFields: ['queueEntryId'],
     title: 'Your turn is approaching',
     message: ({ ticketNumber }) =>

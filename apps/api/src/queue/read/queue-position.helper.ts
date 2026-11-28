@@ -11,6 +11,7 @@ import {
 } from '../../common/queue-wait.util';
 import { QueueEventsService } from '../queue-events.service';
 import { QueueLifecycleService } from '../queue-lifecycle.service';
+import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 
 // Sentinel: averaging helper reports unknown wait instead of guessing.
 export const NO_FALLBACK = 0;
@@ -108,6 +109,14 @@ export async function expireCalledEntriesFlow(
 
     if (notifications) {
       await notifyNoShow(notifications, updated);
+      await notifyActiveStaffInApp(prisma, notifications, {
+        type: NotificationType.QUEUE_STATUS_UPDATE,
+        context: {
+          queueEntryId: updated.id,
+          ticketNumber: updated.ticketNumber,
+          status: QueueStatus.NO_SHOW,
+        },
+      });
     }
   }
   return newlyNoShowTickets;

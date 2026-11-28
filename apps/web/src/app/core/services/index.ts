@@ -9,3 +9,4 @@ export * from './appointments.service';
 export * from './patient-appointments.store';
 export * from './admin.service';
 export * from './notifications.service';
+export * from './staff-notifications.service';

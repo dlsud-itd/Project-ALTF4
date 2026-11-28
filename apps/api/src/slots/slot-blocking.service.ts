@@ -3,16 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AppointmentStatus, NotificationType } from '@prisma/client';
+import { AccessRole, AppointmentStatus, NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientRole } from '../notifications/notification-events';
 import { isSlotPast } from '../common/is-slot-past.util';
 import { toUtcDate } from './slot-date.util';
 
-// Blocks or reopens one slot and notifies any patient holding a BOOKED
-// appointment in it. The appointment keeps its status; staff resolve the
-// move manually, matching the notification-only policy.
 @Injectable()
 export class SlotBlockingService {
   constructor(
@@ -56,10 +53,6 @@ export class SlotBlockingService {
     };
   }
 
-  // Applies the block to every upcoming slot on a clinic date so a full-day
-  // closure is a single action. Past slots are left untouched so the schedule
-  // keeps an accurate record of what already happened. Returns counts so the
-  // UI can report what changed.
   async setDayBlocked(clinicDate: string, isBlocked: boolean) {
     const date = toUtcDate(clinicDate, 'clinicDate');
 
@@ -122,23 +115,40 @@ export class SlotBlockingService {
     }
 
     const appointmentDate = slot.clinicDate.toISOString().slice(0, 10);
+    let staffIds: number[] = [];
+    try {
+      if (this.prisma.user?.findMany) {
+        const staffUsers = await this.prisma.user.findMany({
+          where: { role: AccessRole.STAFF, isActive: true },
+          select: { id: true },
+        });
+        staffIds = staffUsers?.map((user) => user.id) ?? [];
+      }
+    } catch {
+      staffIds = [];
+    }
+
     let sent = 0;
 
     for (const appointment of slot.appointments) {
-      sent += await this.notifications.createForRecipients(
-        {
-          type: NotificationType.BOOKING_RESCHEDULE,
-          context: {
-            appointmentId: appointment.id,
-            appointmentDate,
-            appointmentTime: slot.startTime,
+      try {
+        sent += await this.notifications.createForRecipients(
+          {
+            type: NotificationType.BOOKING_RESCHEDULE,
+            context: {
+              appointmentId: appointment.id,
+              appointmentDate,
+              appointmentTime: slot.startTime,
+            },
           },
-        },
-        {
-          [NotificationRecipientRole.PATIENT]: [appointment.patientId],
-          [NotificationRecipientRole.STAFF]: [],
-        },
-      );
+          {
+            [NotificationRecipientRole.PATIENT]: [appointment.patientId],
+            [NotificationRecipientRole.STAFF]: staffIds,
+          },
+        );
+      } catch {
+        // Notifications are non-blocking
+      }
     }
 
     return sent;

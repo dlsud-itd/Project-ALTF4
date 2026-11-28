@@ -10,6 +10,7 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { NotificationRecipientRole } from '../../notifications/notification-events';
 import { findClinicClosedReason } from '../../common/clinic-hours';
 import { CallNextDto } from '../dto/call-next.dto';
+import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 import { QueueEventsService } from '../queue-events.service';
 import { GRACE_PERIOD_MS, QueueReadService } from '../queue-read.service';
 import { QueueLifecycleService } from '../queue-lifecycle.service';
@@ -196,6 +197,10 @@ export class QueueCallService {
           type: NotificationType.APPROACHING_TURN,
           context: { queueEntryId: entry.id, ticketNumber: entry.ticketNumber },
         }, notifications);
+        await notifyActiveStaffInApp(this.prisma, notifications, {
+          type: NotificationType.APPROACHING_TURN,
+          context: { queueEntryId: entry.id, ticketNumber: entry.ticketNumber },
+        });
       }
     } catch {
     }
