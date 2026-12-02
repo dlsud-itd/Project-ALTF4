@@ -294,6 +294,16 @@ export function buildPasswordResetOtpEmail(
   };
 }
 
+export function buildPasswordResetOtpSms(
+  code: string,
+  expiryMinutes: number,
+): { title: string; message: string } {
+  return {
+    title: 'Password Reset Code',
+    message: `Your code is ${code}. It expires in ${expiryMinutes} min. Do not share this code.`,
+  };
+}
+
 export function buildEmailVerificationOtpEmail(
   code: string,
   expiryMinutes: number,
@@ -301,5 +311,15 @@ export function buildEmailVerificationOtpEmail(
   return {
     title: 'Verify Your ClinicQueue Email',
     message: `Your ClinicQueue email verification code is ${code}. It expires in ${expiryMinutes} minutes. Do not share this code with anyone.`,
+  };
+}
+
+export function buildEmailVerificationOtpSms(
+  code: string,
+  expiryMinutes: number,
+): { title: string; message: string } {
+  return {
+    title: 'Account Verification Code',
+    message: `Your code is ${code}. It expires in ${expiryMinutes} min. Do not share this code.`,
   };
 }

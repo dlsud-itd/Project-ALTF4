@@ -3,13 +3,15 @@ import {
   IsEmail,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ClinicAffiliation } from '@prisma/client';
+import { OtpDeliveryChannel } from '../otp-delivery.util';
 import { normalizeString } from './normalize-string';
 import {
   normalizePhMobile,
@@ -85,4 +87,16 @@ export class RegisterDto {
   )
   @IsEnum(ClinicAffiliation)
   affiliation!: ClinicAffiliation;
+
+  @ApiPropertyOptional({
+    enum: OtpDeliveryChannel,
+    default: OtpDeliveryChannel.EMAIL,
+    description: 'Preferred channel for receiving the 6-digit verification code',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    normalizeString(value, (input) => input.trim().toUpperCase()),
+  )
+  @IsEnum(OtpDeliveryChannel)
+  verificationChannel?: OtpDeliveryChannel;
 }

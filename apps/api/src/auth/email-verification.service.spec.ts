@@ -1,7 +1,9 @@
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmailVerificationService } from './email-verification.service';
+import { OtpDeliveryChannel } from './otp-delivery.util';
 import { EmailChannelService } from '../notifications/channels/email-channel.service';
+import { SmsChannelService } from '../notifications/channels/sms-channel.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { hashOtpOrToken } from './otp.util';
 
@@ -25,6 +27,7 @@ describe('EmailVerificationService', () => {
 
   let mockConfig: ConfigService;
   let mockEmailChannel: { send: jest.Mock };
+  let mockSmsChannel: { isEnabled: jest.Mock; send: jest.Mock };
   let service: EmailVerificationService;
 
   beforeEach(() => {
@@ -60,10 +63,16 @@ describe('EmailVerificationService', () => {
       send: jest.fn().mockResolvedValue(true),
     };
 
+    mockSmsChannel = {
+      isEnabled: jest.fn().mockReturnValue(true),
+      send: jest.fn().mockResolvedValue(true),
+    };
+
     service = new EmailVerificationService(
       mockPrisma as unknown as PrismaService,
       mockConfig,
       mockEmailChannel as unknown as EmailChannelService,
+      mockSmsChannel as unknown as SmsChannelService,
     );
   });
 
@@ -146,5 +155,49 @@ describe('EmailVerificationService', () => {
       where: { id: 12 },
       data: { attempts: 1 },
     });
+  });
+
+  it('sends initial verification OTP via SMS when SMS channel is chosen', async () => {
+    const sent = await service.sendInitialVerification(
+      {
+        id: 7,
+        email: 'student@dlsud.edu.ph',
+        fullName: 'Juan Dela Cruz',
+        phoneNumber: '+639171234567',
+      },
+      OtpDeliveryChannel.SMS,
+    );
+
+    expect(sent).toBe(true);
+    expect(mockEmailChannel.send).not.toHaveBeenCalled();
+    expect(mockSmsChannel.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: '+639171234567',
+        title: 'Account Verification Code',
+      }),
+    );
+  });
+
+  it('resends verification OTP via SMS when channel is SMS', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 7,
+      email: 'student@dlsud.edu.ph',
+      fullName: 'Juan Dela Cruz',
+      phoneNumber: '+639171234567',
+      isActive: true,
+      emailVerified: false,
+    });
+
+    const res = await service.resendVerification(
+      'student@dlsud.edu.ph',
+      '127.0.0.1',
+      OtpDeliveryChannel.SMS,
+    );
+
+    expect(res.message).toContain('SMS verification code');
+    expect(mockEmailChannel.send).not.toHaveBeenCalled();
+    expect(mockSmsChannel.send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '+639171234567' }),
+    );
   });
 });
