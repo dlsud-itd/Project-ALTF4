@@ -61,7 +61,6 @@ describe('StaffDashboardComponent queue lifecycle actions', () => {
       ticket ? { ...ticket, status: QueueStatus.CALLED } : null,
     );
     component.dashboard.completeNotes.setValue('previous notes');
-    component.dashboard.onMarkNoShow();
     expect(component.dashboard.isStatusDialogOpen()).toBeTrue();
     expect(spyOnQueueUpdate()).not.toHaveBeenCalled();
 
@@ -102,7 +101,6 @@ describe('StaffDashboardComponent queue lifecycle actions', () => {
     component.dashboard.currentTicket.update((ticket) =>
       ticket ? { ...ticket, status: QueueStatus.CALLED } : null,
     );
-    component.dashboard.onMarkNoShow();
     component.dashboard.onConfirmStatusAction();
     fixture.detectChanges();
 

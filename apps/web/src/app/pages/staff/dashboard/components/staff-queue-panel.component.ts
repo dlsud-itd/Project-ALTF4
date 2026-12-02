@@ -52,10 +52,6 @@ export class StaffQueuePanelComponent {
     this.patientArrived.emit();
   }
 
-  onMarkNoShow(): void {
-    this.markNoShow.emit();
-  }
-
   onCancelEntry(): void {
     this.cancelEntry.emit();
   }

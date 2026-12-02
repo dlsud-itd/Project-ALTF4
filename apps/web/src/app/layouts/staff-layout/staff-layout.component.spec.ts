@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '@core/services';
 import { StaffLayoutComponent } from './staff-layout.component';
 
 describe('StaffLayoutComponent', () => {
@@ -47,5 +48,24 @@ describe('StaffLayoutComponent', () => {
 
     component.closeMobileMenu();
     expect(component.isMobileMenuOpen()).toBeFalse();
+  });
+
+  it('shows Reports nav link and routes notifications to /admin/notifications for admins', () => {
+    const authService = TestBed.inject(AuthService);
+    authService.currentUser.set({
+      id: 1,
+      fullName: 'Admin User',
+      email: 'admin@dlsud.edu.ph',
+      role: 'ADMIN',
+      isActive: true,
+    });
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const hrefs = Array.from(element.querySelectorAll('.sidebar-nav a')).map(
+      (a) => a.getAttribute('href'),
+    );
+    expect(hrefs).toContain('/admin/reports');
+    expect(component.notificationsRoute()).toBe('/admin/notifications');
   });
 });

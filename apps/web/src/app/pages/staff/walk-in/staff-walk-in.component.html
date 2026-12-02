@@ -1,4 +1,4 @@
-<header class="page-top">
+  <header class="page-top">
   <div class="welcome-banner">
     <h2>Walk-in</h2>
     <p>Create a ticket for a patient who is on site</p>
@@ -113,13 +113,6 @@
             ticket.status === QueueStatus.WAITING ? "Waiting" : ticket.status
           }}</span>
         </div>
-        <p-button
-          type="button"
-          label="New walk-in"
-          icon="pi pi-plus"
-          [outlined]="true"
-          (onClick)="onNewWalkIn()"
-        />
       </div>
     } @else {
       <div class="ticket-placeholder">
