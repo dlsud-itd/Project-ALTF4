@@ -3,8 +3,12 @@
     <app-auth-brand />
   </aside>
 
-  <app-auth-card title="Verify Email">
-    <p class="auth-subtitle">Enter the 6-digit verification code sent to your email address.</p>
+  <app-auth-card title="Verify Account">
+    @if (form.controls.channel.value === Channel.SMS) {
+      <p class="auth-subtitle">Enter the 6-digit verification code sent via SMS to your registered mobile number.</p>
+    } @else {
+      <p class="auth-subtitle">Enter the 6-digit verification code sent to your email address.</p>
+    }
 
     @if (infoMessage(); as info) {
       <p-message severity="info" [text]="info" />
@@ -35,6 +39,11 @@
       </div>
 
       <div class="field">
+        <span class="field-label">Verification method</span>
+        <app-verification-channel-selector [control]="form.controls.channel" />
+      </div>
+
+      <div class="field">
         <label for="otp">6-digit verification code</label>
         <input
           id="otp"
@@ -59,7 +68,7 @@
 
       <div class="verify-actions">
         @if (resendCooldown() > 0) {
-          <span class="resend-countdown">Resend email in {{ resendCooldown() }}s</span>
+          <span class="resend-countdown">Resend code in {{ resendCooldown() }}s</span>
         } @else {
           <button
             type="button"
@@ -67,14 +76,14 @@
             [disabled]="resending() || loading()"
             (click)="onResend()"
           >
-            {{ resending() ? 'Sending...' : 'Resend verification email' }}
+            {{ resending() ? 'Sending...' : 'Resend verification code' }}
           </button>
         }
       </div>
 
       <p-button
         type="submit"
-        label="Verify email"
+        label="Verify account"
         icon="pi pi-check"
         iconPos="right"
         styleClass="auth-submit"

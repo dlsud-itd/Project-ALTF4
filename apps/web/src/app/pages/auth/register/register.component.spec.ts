@@ -4,7 +4,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { ClinicAffiliation, RegisterResponse } from '@core/models';
+import {
+  ClinicAffiliation,
+  RegisterResponse,
+  VerificationChannel,
+} from '@core/models';
 import { AuthService } from '@core/services';
 import { RegisterComponent } from './register.component';
 
@@ -23,6 +27,7 @@ describe('RegisterComponent', () => {
     password: 'Password123!',
     confirmPassword: 'Password123!',
     affiliation: ClinicAffiliation.STUDENT,
+    verificationChannel: VerificationChannel.EMAIL,
   };
 
   beforeEach(async () => {
@@ -149,9 +154,19 @@ describe('RegisterComponent', () => {
       expect(component.form.touched).toBeTrue();
     });
 
-    it('should call authService.register with combined fullName on valid submission', () => {
+    it('should render Email and SMS verification channel options', () => {
+      const channelLabels = Array.from(
+        fixture.nativeElement.querySelectorAll(
+          'app-verification-channel-selector .p-togglebutton',
+        ),
+      ).map((el) => (el as HTMLElement).textContent?.trim());
+
+      expect(channelLabels).toEqual(['Email', 'SMS']);
+    });
+
+    it('should call authService.register with chosen verificationChannel and navigate to /verify-email', () => {
       const registerResponse: RegisterResponse = {
-        message: 'User registered successfully',
+        message: 'Account created',
         userId: 10,
       };
       const registerSpy = spyOn(authService, 'register').and.returnValue(
@@ -159,7 +174,10 @@ describe('RegisterComponent', () => {
       );
       const navigateSpy = spyOn(router, 'navigate').and.resolveTo(true);
 
-      component.form.setValue(validFormValues);
+      component.form.setValue({
+        ...validFormValues,
+        verificationChannel: VerificationChannel.SMS,
+      });
       component.onSubmit();
 
       expect(registerSpy).toHaveBeenCalledWith({
@@ -168,9 +186,14 @@ describe('RegisterComponent', () => {
         phoneNumber: '+639171234567',
         password: 'Password123!',
         affiliation: ClinicAffiliation.STUDENT,
+        verificationChannel: VerificationChannel.SMS,
       });
-      expect(navigateSpy).toHaveBeenCalledWith(['/login'], {
-        queryParams: { registered: '1' },
+      expect(navigateSpy).toHaveBeenCalledWith(['/verify-email'], {
+        queryParams: {
+          email: 'juan@dlsud.edu.ph',
+          channel: VerificationChannel.SMS,
+          sent: '1',
+        },
       });
     });
 

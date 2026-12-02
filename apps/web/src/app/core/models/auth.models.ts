@@ -15,6 +15,12 @@ export enum ClinicAffiliation {
   STAFF = 'STAFF',
 }
 
+// Supported delivery channels for registration verification and password reset OTPs.
+export enum VerificationChannel {
+  EMAIL = 'EMAIL',
+  SMS = 'SMS',
+}
+
 // Authenticated user model stored in client session state.
 export type AuthUser = {
   id: number;
@@ -59,6 +65,7 @@ export type RegisterRequest = {
   phoneNumber: string;
   password: string;
   affiliation: ClinicAffiliation;
+  verificationChannel?: VerificationChannel;
 };
 
 // Response payload returned upon successful account registration.
@@ -66,10 +73,11 @@ export type RegisterResponse = {
   message: string;
   userId: number;
   email?: string;
+  verificationChannel?: VerificationChannel;
   requiresEmailVerification?: boolean;
 };
 
-// Request payload to verify a newly registered email with OTP.
+// Request payload to verify a newly registered account with OTP.
 export type VerifyEmailRequest = {
   email: string;
   otp: string;
@@ -80,20 +88,22 @@ export type VerifyEmailResponse = {
   message: string;
 };
 
-// Request payload to resend email verification OTP.
+// Request payload to resend account verification OTP.
 export type ResendVerificationRequest = {
   email: string;
+  channel?: VerificationChannel;
 };
 
-// Response payload returned after resending email verification OTP.
+// Response payload returned after resending verification OTP.
 export type ResendVerificationResponse = {
   message: string;
   cooldownSeconds: number;
 };
 
-// Request payload to initiate email OTP password reset.
+// Request payload to initiate email or SMS OTP password reset.
 export type RequestPasswordResetRequest = {
   email: string;
+  channel?: VerificationChannel;
 };
 
 // Response payload returned after requesting a password reset OTP.

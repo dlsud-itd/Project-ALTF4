@@ -247,8 +247,9 @@ p-message {
     }
   }
 
-  // Affiliation toggle on the register page: teal instead of blue.
-  app-affiliation-selector {
+  // Affiliation & verification channel toggles on auth pages: teal instead of blue.
+  app-affiliation-selector,
+  app-verification-channel-selector {
     --p-togglebutton-checked-background: #e4f2ef;
     --p-togglebutton-hover-background: #f3f6f5;
   }

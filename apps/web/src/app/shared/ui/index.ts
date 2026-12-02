@@ -7,4 +7,5 @@ export * from './loading-skeleton/loading-skeleton.component';
 export * from './notice/notice.component';
 export * from './paginator/paginator.component';
 export * from './session-timeout-modal/session-timeout-modal.component';
+export * from './verification-channel-selector/verification-channel-selector.component';
 export * from './view-toggle/view-toggle.component';

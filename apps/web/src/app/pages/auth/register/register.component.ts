@@ -15,7 +15,11 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_STRENGTH_PATTERN,
 } from '@core/config/clinic.constants';
-import { ClinicAffiliation, RegisterResponse } from '@core/models';
+import {
+  ClinicAffiliation,
+  RegisterResponse,
+  VerificationChannel,
+} from '@core/models';
 import { AuthService } from '@core/services';
 import {
   getErrorMessage,
@@ -28,6 +32,7 @@ import {
   AffiliationSelectorComponent,
   AuthBrandComponent,
   AuthCardComponent,
+  VerificationChannelSelectorComponent,
 } from '@shared/ui';
 
 // Password and name validation constraints
@@ -49,6 +54,7 @@ const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors |
   imports: [
     ReactiveFormsModule, RouterLink, Button, InputText, Message, Password,
     AuthBrandComponent, AuthCardComponent, AffiliationSelectorComponent,
+    VerificationChannelSelectorComponent,
   ],
   templateUrl: './register.component.html',
   styleUrls: ['../auth-form.scss', './register.component.scss'],
@@ -139,6 +145,9 @@ export class RegisterComponent {
         },
       ],
       affiliation: this.fb.nonNullable.control<ClinicAffiliation>(ClinicAffiliation.STUDENT),
+      verificationChannel: this.fb.nonNullable.control<VerificationChannel>(
+        VerificationChannel.EMAIL,
+      ),
     },
     { validators: [passwordsMatch] },
   );
@@ -186,6 +195,7 @@ export class RegisterComponent {
       phoneNumber,
       password,
       affiliation,
+      verificationChannel,
     } = this.form.getRawValue();
     const fullName = [firstName.trim(), middleName.trim(), lastName.trim()]
       .filter(Boolean)
@@ -201,6 +211,7 @@ export class RegisterComponent {
         phoneNumber: normalizePhMobile(phoneNumber),
         password,
         affiliation,
+        verificationChannel,
       })
       .subscribe({
       next: (_response: RegisterResponse): void => {
@@ -208,6 +219,7 @@ export class RegisterComponent {
         void this.router.navigate(['/verify-email'], {
           queryParams: {
             email: email.trim().toLowerCase(),
+            channel: verificationChannel,
             sent: '1',
           },
         });

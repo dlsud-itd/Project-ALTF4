@@ -9,7 +9,7 @@
       <p-message severity="success" text="Account created. You can sign in now." />
     }
     @if (emailVerifiedSuccess) {
-      <p-message severity="success" text="Email verified successfully. You can now sign in." />
+      <p-message severity="success" text="Account verified successfully. You can now sign in." />
     }
     @if (passwordResetSuccess) {
       <p-message severity="success" text="Password reset successfully. Sign in with your new password." />
@@ -37,7 +37,7 @@
           [disabled]="resendingVerification()"
           (click)="onResendVerification()"
         >
-          {{ resendingVerification() ? 'Sending verification email...' : 'Resend verification email' }}
+          {{ resendingVerification() ? 'Sending verification code...' : 'Resend verification email' }}
         </button>
         <a class="forgot-link" [routerLink]="['/verify-email']" [queryParams]="{ email: pendingEmail }">
           Enter verification code

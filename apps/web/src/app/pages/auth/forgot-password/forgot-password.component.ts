@@ -25,11 +25,16 @@ import {
 } from '@core/config/clinic.constants';
 import {
   RequestPasswordResetResponse,
+  VerificationChannel,
   VerifyPasswordResetOtpResponse,
 } from '@core/models';
 import { AuthService } from '@core/services';
 import { getErrorMessage } from '@core/utils';
-import { AuthBrandComponent, AuthCardComponent } from '@shared/ui';
+import {
+  AuthBrandComponent,
+  AuthCardComponent,
+  VerificationChannelSelectorComponent,
+} from '@shared/ui';
 
 export enum ForgotPasswordStep {
   REQUEST = 'REQUEST',
@@ -59,6 +64,7 @@ const resetPasswordsMatch: ValidatorFn = (
     Password,
     AuthBrandComponent,
     AuthCardComponent,
+    VerificationChannelSelectorComponent,
   ],
   templateUrl: './forgot-password.component.html',
   styleUrls: ['../auth-form.scss', './forgot-password.component.scss'],
@@ -74,12 +80,16 @@ export class ForgotPasswordComponent {
   private resetToken = '';
 
   readonly Step = ForgotPasswordStep;
+  readonly Channel = VerificationChannel;
   readonly otpLength = PASSWORD_RESET_OTP_LENGTH;
   readonly minPasswordLength = PASSWORD_MIN_LENGTH;
   readonly maxPasswordLength = PASSWORD_MAX_LENGTH;
   readonly missingPasswordMessage = missingPasswordMessage;
 
   readonly step = signal<ForgotPasswordStep>(ForgotPasswordStep.REQUEST);
+  readonly selectedChannel = signal<VerificationChannel>(
+    VerificationChannel.EMAIL,
+  );
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(null);
@@ -96,6 +106,9 @@ export class ForgotPasswordComponent {
         ],
       },
     ],
+    channel: this.fb.nonNullable.control<VerificationChannel>(
+      VerificationChannel.EMAIL,
+    ),
   });
 
   readonly verifyForm = this.fb.nonNullable.group({
@@ -173,16 +186,18 @@ export class ForgotPasswordComponent {
       return;
     }
 
-    const email = this.requestForm.getRawValue().email.trim().toLowerCase();
+    const { email: rawEmail, channel } = this.requestForm.getRawValue();
+    const email = rawEmail.trim().toLowerCase();
     this.normalizedEmail = email;
-    this.sendOtpRequest(email, true);
+    this.selectedChannel.set(channel);
+    this.sendOtpRequest(email, channel, true);
   }
 
   onResendOtp(): void {
     if (this.resendCooldown() > 0 || this.loading() || !this.normalizedEmail) {
       return;
     }
-    this.sendOtpRequest(this.normalizedEmail, false);
+    this.sendOtpRequest(this.normalizedEmail, this.selectedChannel(), false);
   }
 
   onChangeEmail(): void {
@@ -260,12 +275,16 @@ export class ForgotPasswordComponent {
       });
   }
 
-  private sendOtpRequest(email: string, advanceStep: boolean): void {
+  private sendOtpRequest(
+    email: string,
+    channel: VerificationChannel,
+    advanceStep: boolean,
+  ): void {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.infoMessage.set(null);
 
-    this.authService.requestPasswordReset({ email }).subscribe({
+    this.authService.requestPasswordReset({ email, channel }).subscribe({
       next: (res: RequestPasswordResetResponse): void => {
         this.loading.set(false);
         this.infoMessage.set(res.message);

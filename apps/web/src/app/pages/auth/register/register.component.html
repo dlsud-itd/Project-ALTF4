@@ -161,6 +161,13 @@
         />
       </div>
 
+      <div class="field">
+        <span class="field-label">Verify account via</span>
+        <app-verification-channel-selector
+          [control]="form.controls.verificationChannel"
+        />
+      </div>
+
       <p-button
         type="submit"
         label="Create account"
