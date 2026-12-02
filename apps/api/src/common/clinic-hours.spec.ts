@@ -26,9 +26,9 @@ describe('getClinicClosedReason', () => {
 
   it('is closed at lunch even with a booked slot', () => {
     const lunchSlot = [{ startTime: '12:00', endTime: '12:30' }];
-    expect(
-      getClinicClosedReason(lunchSlot, manila(FRIDAY, '12:15')),
-    ).toContain('lunch');
+    expect(getClinicClosedReason(lunchSlot, manila(FRIDAY, '12:15'))).toContain(
+      'lunch',
+    );
   });
 
   it('is closed on weekends and holidays without bookings', () => {

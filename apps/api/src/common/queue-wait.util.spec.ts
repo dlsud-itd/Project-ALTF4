@@ -19,7 +19,8 @@ const entry = (
   status: QueueStatus,
   minutesAgo: number | null = null,
 ): QueueEntryForEstimate => {
-  const stageStart = minutesAgo === null ? null : new Date(Date.now() - minutesAgo * MINUTE);
+  const stageStart =
+    minutesAgo === null ? null : new Date(Date.now() - minutesAgo * MINUTE);
   return {
     status,
     calledAt: stageStart,
@@ -56,7 +57,9 @@ describe('getAverageServiceDurationMinutes', () => {
 
 describe('estimateWaitFromQueue', () => {
   it('returns null when the day has too few samples to average', () => {
-    expect(estimateWaitFromQueue([entry(QueueStatus.WAITING)], null)).toBeNull();
+    expect(
+      estimateWaitFromQueue([entry(QueueStatus.WAITING)], null),
+    ).toBeNull();
   });
 
   it('charges a full average for each waiting patient ahead', () => {
@@ -107,9 +110,9 @@ describe('estimateWaitFromQueue', () => {
 
 describe('isQueueRunningLate', () => {
   it('flags an overrunning consultation so the UI can explain a zero wait', () => {
-    expect(isQueueRunningLate([entry(QueueStatus.IN_CONSULTATION, 20)], 5)).toBe(
-      true,
-    );
+    expect(
+      isQueueRunningLate([entry(QueueStatus.IN_CONSULTATION, 20)], 5),
+    ).toBe(true);
   });
 
   it('does not flag a queue that still owes time', () => {
@@ -121,9 +124,9 @@ describe('isQueueRunningLate', () => {
   });
 
   it('does not flag a queue with an unknown average', () => {
-    expect(isQueueRunningLate([entry(QueueStatus.IN_CONSULTATION, 20)], null)).toBe(
-      false,
-    );
+    expect(
+      isQueueRunningLate([entry(QueueStatus.IN_CONSULTATION, 20)], null),
+    ).toBe(false);
   });
 });
 

@@ -120,4 +120,3 @@ export const isQueueRunningLate = (
     estimateWaitFromQueue(entriesAhead, averageMinutes, now) === 0
   );
 };
-
