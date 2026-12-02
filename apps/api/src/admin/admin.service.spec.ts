@@ -21,6 +21,7 @@ describe('AdminService', () => {
     user: {
       findMany: jest.Mock;
       findUnique: jest.Mock;
+      findFirst: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
       count: jest.Mock;
@@ -48,6 +49,7 @@ describe('AdminService', () => {
       user: {
         findMany: jest.fn(),
         findUnique: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn(),
         update: jest.fn(),
         count: jest.fn(),
@@ -159,6 +161,23 @@ describe('AdminService', () => {
           affiliation: ClinicAffiliation.STUDENT,
         }),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('should throw ConflictException if phone number is already in use', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.findFirst.mockResolvedValue({ id: 5 });
+
+      await expect(
+        service.createUser(99, {
+          fullName: 'Dup Phone',
+          email: 'unique@dlsud.edu.ph',
+          phoneNumber: '+639171234567',
+          password: 'Password123!',
+          role: AccessRole.PATIENT,
+          affiliation: ClinicAffiliation.STUDENT,
+        }),
+      ).rejects.toThrow('Phone number is already registered');
+      expect(prisma.user.create).not.toHaveBeenCalled();
     });
   });
 

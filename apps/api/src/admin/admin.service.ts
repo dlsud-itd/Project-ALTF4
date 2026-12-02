@@ -19,6 +19,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AdminCreateUserDto } from './dto/create-user.dto';
 import { AdminUpdateUserDto } from './dto/update-user.dto';
 import { successResponse } from '../common/api-response';
+import {
+  getPhPhoneLookupVariants,
+  normalizePhMobile,
+} from '../common/phone-number.util';
 
 @Injectable()
 export class AdminService {
@@ -125,6 +129,17 @@ export class AdminService {
       throw new ConflictException('Email is already registered');
     }
 
+    const phoneVariants = getPhPhoneLookupVariants(dto.phoneNumber);
+    if (phoneVariants.length > 0 && this.prisma.user.findFirst) {
+      const phoneConflict = await this.prisma.user.findFirst({
+        where: { phoneNumber: { in: phoneVariants } },
+        select: { id: true },
+      });
+      if (phoneConflict) {
+        throw new ConflictException('Phone number is already registered');
+      }
+    }
+
     const passwordHash = await argon2.hash(dto.password);
 
     const user = await this.prisma.user.create({
@@ -215,6 +230,26 @@ export class AdminService {
       if (emailConflict) {
         throw new ConflictException(
           'Email is already registered to another user',
+        );
+      }
+    }
+
+    if (
+      dto.phoneNumber &&
+      normalizePhMobile(dto.phoneNumber) !==
+        normalizePhMobile(existing.phoneNumber) &&
+      this.prisma.user.findFirst
+    ) {
+      const phoneConflict = await this.prisma.user.findFirst({
+        where: {
+          id: { not: targetUserId },
+          phoneNumber: { in: getPhPhoneLookupVariants(dto.phoneNumber) },
+        },
+        select: { id: true },
+      });
+      if (phoneConflict) {
+        throw new ConflictException(
+          'Phone number is already registered to another user',
         );
       }
     }

@@ -13,7 +13,9 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { AccessRole } from '@prisma/client';
 import { successResponse } from '../common/api-response';
+import { getPhPhoneLookupVariants } from '../common/phone-number.util';
 import { EmailVerificationService } from './email-verification.service';
+import { OtpDeliveryChannel } from './otp-delivery.util';
 import { hashPassword, verifyPassword } from './password.util';
 
 @Injectable()
@@ -34,9 +36,25 @@ export class AuthService {
       throw new ConflictException('Email is already registered');
     }
 
+    const phoneVariants = getPhPhoneLookupVariants(dto.phoneNumber);
+    if (phoneVariants.length > 0 && this.prisma.user.findFirst) {
+      const existingByPhone = await this.prisma.user.findFirst({
+        where: { phoneNumber: { in: phoneVariants } },
+        select: { id: true },
+      });
+      if (existingByPhone) {
+        throw new ConflictException('Phone number is already registered');
+      }
+    }
+
     const passwordHash = await hashPassword(dto.password);
 
-    let user: { id: number; email: string; fullName: string };
+    let user: {
+      id: number;
+      email: string;
+      fullName: string;
+      phoneNumber: string | null;
+    };
     try {
       user = await this.prisma.user.create({
         data: {
@@ -49,7 +67,7 @@ export class AuthService {
           isActive: true,
           emailVerified: false,
         },
-        select: { id: true, email: true, fullName: true },
+        select: { id: true, email: true, fullName: true, phoneNumber: true },
       });
     } catch (error) {
       const target =
@@ -59,6 +77,10 @@ export class AuthService {
       const emailConflict =
         (Array.isArray(target) && target.includes('email')) ||
         (typeof target === 'string' && target.toLowerCase().includes('email'));
+      const phoneConflict =
+        (Array.isArray(target) &&
+          (target.includes('phoneNumber') || target.includes('phone_number'))) ||
+        (typeof target === 'string' && target.toLowerCase().includes('phone'));
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002' &&
@@ -66,21 +88,36 @@ export class AuthService {
       ) {
         throw new ConflictException('Email is already registered');
       }
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        phoneConflict
+      ) {
+        throw new ConflictException('Phone number is already registered');
+      }
       throw error;
     }
 
+    const verificationChannel =
+      dto.verificationChannel ?? OtpDeliveryChannel.EMAIL;
     if (this.emailVerificationService) {
-      await this.emailVerificationService.sendInitialVerification(user);
+      await this.emailVerificationService.sendInitialVerification(
+        user,
+        verificationChannel,
+      );
     }
 
-    return successResponse(
-      'Account created. Please check your email for the 6-digit verification code.',
-      {
-        userId: user.id,
-        email: user.email,
-        requiresEmailVerification: true,
-      },
-    );
+    const verificationMessage =
+      verificationChannel === OtpDeliveryChannel.SMS
+        ? 'Account created. Please check your mobile phone for the 6-digit verification code.'
+        : 'Account created. Please check your email for the 6-digit verification code.';
+
+    return successResponse(verificationMessage, {
+      userId: user.id,
+      email: user.email,
+      verificationChannel,
+      requiresEmailVerification: true,
+    });
   }
 
   async login(dto: LoginDto) {
@@ -107,7 +144,7 @@ export class AuthService {
     if (!user.emailVerified) {
       throw new ForbiddenException({
         code: 'EMAIL_NOT_VERIFIED',
-        message: 'Please verify your email first.',
+        message: 'Please verify your account first.',
       });
     }
 
