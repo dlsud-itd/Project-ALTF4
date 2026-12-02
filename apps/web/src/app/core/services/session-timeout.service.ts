@@ -11,6 +11,7 @@ import { fromEvent, merge, Subscription, timer } from 'rxjs';
 import { throttleTime } from 'rxjs/operators';
 import { AuthService } from './auth.service';
 import { SseService } from './sse.service';
+import { getHomeRoute } from '../utils/role-route.util';
 
 // 14 minutes of inactivity before the warning modal is shown
 export const DEFAULT_IDLE_TIMEOUT_MS = 14 * 60 * 1000;
@@ -173,19 +174,48 @@ export class SessionTimeoutService {
     this.secondsRemaining.set(DEFAULT_COUNTDOWN_SECONDS);
   }
 
-  // Synchronizes session termination across multiple browser tabs via storage events.
+  // Synchronizes session termination and account switches across multiple browser tabs via storage events.
   private initCrossTabSync(): void {
     if (typeof window === 'undefined') {
       return;
     }
     window.addEventListener('storage', (event: StorageEvent) => {
-      if (event.key === 'clinicqueue_token' && !event.newValue) {
+      if (event.key !== 'clinicqueue_token') {
+        return;
+      }
+
+      if (!event.newValue) {
         // Token was cleared in another tab (e.g. user logged out)
         this.ngZone.run(() => {
           this.cleanup();
+          this.sseService.disconnect();
           this.authService.clearSession();
           void this.router.navigate(['/login'], {
             queryParams: { reason: 'session_terminated' },
+          });
+        });
+        return;
+      }
+
+      if (
+        event.newValue !== event.oldValue &&
+        typeof this.authService.hydrateSession === 'function'
+      ) {
+        // Another tab signed in (potentially as a different user); sync this tab without clearing the new token.
+        this.ngZone.run(() => {
+          this.sseService.disconnect();
+          this.authService.hydrateSession().subscribe((user) => {
+            if (!user) {
+              this.cleanup();
+              void this.router.navigate(['/login'], {
+                queryParams: { reason: 'session_terminated' },
+              });
+              return;
+            }
+            const targetRoute = getHomeRoute(user.role);
+            if (!this.router.url.startsWith(targetRoute)) {
+              void this.router.navigateByUrl(targetRoute);
+            }
           });
         });
       }

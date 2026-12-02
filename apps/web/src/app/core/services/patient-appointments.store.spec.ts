@@ -1,5 +1,15 @@
-import { PatientAppointment, QueueStatus } from '../models';
+import { provideHttpClient } from '@angular/common/http';
 import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { AuthUser, PatientAppointment, QueueStatus } from '../models';
+import { ApiConfigService } from './api-config.service';
+import { AuthService } from './auth.service';
+import {
+  PatientAppointmentsStore,
   selectActiveQueueEntries,
   selectActiveQueueEntry,
 } from './patient-appointments.store';
@@ -100,5 +110,63 @@ describe('selectActiveQueueEntries', () => {
         ({ queueEntry }) => queueEntry.ticketNumber,
       ),
     ).toEqual(['A-011', 'A-012']);
+  });
+});
+
+describe('PatientAppointmentsStore session isolation', () => {
+  let store: PatientAppointmentsStore;
+  let authService: AuthService;
+  let httpMock: HttpTestingController;
+  let appointmentsUrl: string;
+
+  const userA: AuthUser = {
+    id: 1,
+    fullName: 'Patient A',
+    email: 'a@dlsud.edu.ph',
+    role: 'PATIENT',
+    isActive: true,
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    authService = TestBed.inject(AuthService);
+    httpMock = TestBed.inject(HttpTestingController);
+    appointmentsUrl = `${TestBed.inject(ApiConfigService).apiUrl}/appointments`;
+    store = TestBed.inject(PatientAppointmentsStore);
+  });
+
+  afterEach(() => {
+    store.reset();
+    httpMock.verify();
+    localStorage.clear();
+  });
+
+  it('clears cached appointments and counts when the user logs out', () => {
+    authService.currentUser.set(userA);
+    TestBed.flushEffects();
+
+    store.load();
+    httpMock.expectOne(appointmentsUrl).flush({
+      appointments: [appointment(1, '2026-11-28', '09:00')],
+      activeBookingCount: 1,
+      maxActiveBookings: 3,
+    });
+
+    expect(store.appointments().length).toBe(1);
+    expect(store.activeBookingCount()).toBe(1);
+
+    authService.clearSession();
+    TestBed.flushEffects();
+
+    expect(store.appointments()).toEqual([]);
+    expect(store.activeBookingCount()).toBeNull();
+    expect(store.maxActiveBookings()).toBeNull();
   });
 });
