@@ -7,6 +7,7 @@ import {
   estimateQueueWaitMinutes,
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
+import { formatTicketNumber } from '../../common/ticket-number.util';
 
 export async function createQueueEntryForAppointmentTx(
   tx: Prisma.TransactionClient,
@@ -43,7 +44,7 @@ export async function createQueueEntryForAppointmentTx(
     data: { nextNumber: { increment: 1 } },
   });
   const nextNumber = allocatedQueue.nextNumber - 1;
-  const ticketNumber = `A-${String(nextNumber).padStart(3, '0')}`;
+  const ticketNumber = formatTicketNumber(nextNumber, QueueSource.ONLINE);
   const createdQueueEntry = await tx.queueEntry.create({
     data: {
       dailyQueueId: dailyQueue.id,

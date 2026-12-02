@@ -209,6 +209,47 @@ describe('StaffScheduleComponent', () => {
     );
   });
 
+  it('asks for confirmation before blocking any slot, including unbooked slots', () => {
+    const emptySlot = buildSlot({ id: 2, capacity: 2, remainingCapacity: 2 });
+    const bookedSlot = buildSlot({ id: 3, capacity: 3, remainingCapacity: 1 });
+    flushSlots([emptySlot, bookedSlot]);
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    const spy = spyOn(confirmation, 'confirm');
+
+    component.onRequestSlotBlock(emptySlot);
+    expect(spy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        header: 'Block slot',
+        acceptButtonProps: jasmine.objectContaining({ severity: 'danger' }),
+      }),
+    );
+
+    component.onRequestSlotBlock(bookedSlot);
+    expect(spy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        header: 'Block slot',
+        message: jasmine.stringMatching(/cancelled.*schedule an appointment on another time or day/i),
+      }),
+    );
+  });
+
+  it('asks for confirmation before blocking a clinic day from the day form', () => {
+    flushSlots([buildSlot({ clinicDate: '2099-05-01', capacity: 3, remainingCapacity: 2 })]);
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    const spy = spyOn(confirmation, 'confirm');
+
+    component.onDayFormSave({ clinicDate: '2099-05-01', isBlocked: true });
+
+    expect(spy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        header: 'Block day',
+        acceptButtonProps: jasmine.objectContaining({ severity: 'danger' }),
+        message: jasmine.stringMatching(/cancelled.*schedule an appointment on another time or day/i),
+      }),
+    );
+    http.expectNone((r) => r.url.endsWith('/slots/block-day'));
+  });
+
   it('shows the empty state when there are no slots', () => {
     flushSlots([]);
     const element = fixture.nativeElement as HTMLElement;

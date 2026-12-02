@@ -446,8 +446,6 @@
       }
   </ng-template>
 
-  <p-confirmdialog />
-
   <app-slot-form
     [isVisible]="isFormOpen()"
     [slot]="editingSlot()"
@@ -466,4 +464,6 @@
     (save)="onDayFormSave($event)"
     (cancel)="onDayFormCancel()"
   />
+
+  <p-confirmdialog />
 </div>

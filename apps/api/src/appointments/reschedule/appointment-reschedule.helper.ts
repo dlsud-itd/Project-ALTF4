@@ -11,6 +11,7 @@ import {
   QueueStatus,
 } from '@prisma/client';
 import { DEFAULT_SERVICE_DURATION_MINUTES } from '../../common/clinic.constants';
+import { formatTicketNumber } from '../../common/ticket-number.util';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RescheduleAppointmentDto } from '../dto/reschedule-appointment.dto';
@@ -118,7 +119,7 @@ export async function rescheduleAppointmentFlow(
       data: { nextNumber: { increment: 1 } },
     });
     const nextNumber = allocatedQueue.nextNumber - 1;
-    const ticketNumber = `A-${String(nextNumber).padStart(3, '0')}`;
+    const ticketNumber = formatTicketNumber(nextNumber, QueueSource.ONLINE);
     const patientRecord = await prisma.user.findUnique({
       where: { id: patientId },
       select: { fullName: true, phoneNumber: true },

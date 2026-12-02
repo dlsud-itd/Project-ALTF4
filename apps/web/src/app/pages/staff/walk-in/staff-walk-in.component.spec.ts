@@ -34,7 +34,7 @@ describe('StaffWalkInComponent', () => {
       of({
         queue_entry_id: 43,
         queue_id: 1,
-        ticket_number: 'A-106',
+        ticket_number: 'W-106',
         position_in_queue: 2,
         estimated_wait_minutes: 30,
         status: QueueStatus.WAITING,
@@ -87,7 +87,7 @@ describe('StaffWalkInComponent', () => {
       reasonForVisit: 'Headache',
     });
     expect(component.issuedTicket()).toEqual({
-      ticketNumber: 'A-106',
+      ticketNumber: 'W-106',
       patientName: 'Jane Doe',
       visitReason: 'Headache',
       issuedAt: '2026-11-06T00:00:00.000Z',
@@ -96,7 +96,7 @@ describe('StaffWalkInComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.ticket-number')
         ?.textContent,
-    ).toContain('A-106');
+    ).toContain('W-106');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.ticket-patient')
         ?.textContent,

@@ -9,6 +9,7 @@ import { NotificationType, Prisma, QueueSource, QueueStatus } from '@prisma/clie
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
+import { formatTicketNumber } from '../../common/ticket-number.util';
 import { WalkInDto } from '../dto/walk-in.dto';
 import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 import { GRACE_PERIOD_MS, QueueReadService } from '../queue-read.service';
@@ -155,7 +156,7 @@ export class QueueWalkInService {
       await tx.dailyQueue.update({ where: { id: queueId }, data: { nextNumber: nextNumber + 1 } });
     }
 
-    const ticketNumber = `A-${String(nextNumber).padStart(3, '0')}`;
+    const ticketNumber = formatTicketNumber(nextNumber, source);
     const rawTrackingToken = `trk_${randomBytes(8).toString('hex')}`;
     const trackingTokenHash = this.queueRead.hashTrackingToken(rawTrackingToken);
 

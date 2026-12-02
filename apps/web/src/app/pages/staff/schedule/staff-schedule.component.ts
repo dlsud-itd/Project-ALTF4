@@ -533,6 +533,40 @@ export class StaffScheduleComponent implements OnInit {
       this.dayError.set(`The clinic is closed for ${holiday}.`);
       return;
     }
+    if (!value.isBlocked) {
+      this.executeDayBlock(value);
+      return;
+    }
+
+    const activeSlots = (
+      this.view() === 'calendar' ? this.calendarSlots() : this.slots()
+    ).filter((slot) => slot.clinicDate === value.clinicDate && !slot.isExpired);
+    const day: string = this.formatDisplayDate(value.clinicDate);
+    const booked: number = activeSlots.reduce(
+      (total, slot) => total + (slot.capacity - slot.remainingCapacity),
+      0,
+    );
+    const count = `${activeSlots.length} ${activeSlots.length === 1 ? 'slot' : 'slots'}`;
+    const message =
+      activeSlots.length === 0
+        ? `Are you sure you want to block all upcoming slots on ${day}? Any active appointments will be cancelled and patients will be notified to schedule an appointment on another time or day.`
+        : booked > 0
+          ? `Are you sure you want to block ${day}? This affects ${count}. ${booked} active appointment(s) will be cancelled and those patients will be notified to schedule an appointment on another time or day.`
+          : `Are you sure you want to block ${day}? This affects ${count}.`;
+
+    this.confirmationService.confirm({
+      header: 'Block day',
+      message,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Block day',
+      rejectLabel: 'Cancel',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: (): void => this.executeDayBlock(value),
+    });
+  }
+
+  private executeDayBlock(value: BlockDayValue): void {
     this.isDaySaving.set(true);
     this.slotsService
       .blockDay(value)
@@ -569,20 +603,25 @@ export class StaffScheduleComponent implements OnInit {
       });
   }
 
-  // Blocking a slot with bookings notifies those patients, so ask first.
+  // Blocking a slot is destructive, so always ask for confirmation first.
   onRequestSlotBlock(slot: ClinicSlot): void {
-    if (!this.isSlotOpen(slot) && this.rejectHoliday(slot.clinicDate)) {
-      return;
-    }
-    const booked: number = slot.capacity - slot.remainingCapacity;
-    if (!this.isSlotOpen(slot) || booked === 0) {
+    if (!this.isSlotOpen(slot)) {
+      if (this.rejectHoliday(slot.clinicDate)) {
+        return;
+      }
       this.onToggleSlotBlock(slot);
       return;
     }
 
+    const booked: number = slot.capacity - slot.remainingCapacity;
+    const message =
+      booked > 0
+        ? `Are you sure you want to block the ${slot.clinicDate} slot at ${this.formatTime(slot.startTime)}? ${booked} active appointment(s) will be cancelled and those patients will be notified to schedule an appointment on another time or day.`
+        : `Are you sure you want to block the ${slot.clinicDate} slot at ${this.formatTime(slot.startTime)}? Patients will no longer be able to book this slot.`;
+
     this.confirmationService.confirm({
       header: 'Block slot',
-      message: `Block the ${slot.clinicDate} slot at ${this.formatTime(slot.startTime)}? ${booked} booked patient(s) will be notified to reschedule.`,
+      message,
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Block slot',
       rejectLabel: 'Cancel',
@@ -762,7 +801,7 @@ export class StaffScheduleComponent implements OnInit {
     const count = `${slots.length} ${slots.length === 1 ? 'slot' : 'slots'}`;
     const notice =
       isBlocking && booked > 0
-        ? ` ${booked} booked patient(s) will be notified to reschedule.`
+        ? ` ${booked} active appointment(s) will be cancelled and those patients will be notified to schedule an appointment on another time or day.`
         : '';
     const action = isBlocking ? 'Block' : 'Reopen';
 
