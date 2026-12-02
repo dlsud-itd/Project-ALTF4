@@ -307,12 +307,16 @@ export class StaffDashboardFacade {
 
   readonly graceRemainingSeconds = computed((): number => {
     const ticket = this.currentTicket();
-    if (ticket?.status !== QueueStatus.CALLED || !ticket.called_at) {
+    if (
+      ticket?.status !== QueueStatus.CALLED ||
+      (!ticket.grace_expires_at && !ticket.called_at)
+    ) {
       return 0;
     }
 
-    const deadline =
-      new Date(ticket.called_at).getTime() + this.gracePeriodMs();
+    const deadline = ticket.grace_expires_at
+      ? new Date(ticket.grace_expires_at).getTime()
+      : new Date(ticket.called_at!).getTime() + this.gracePeriodMs();
     return Math.max(
       0,
       Math.ceil((deadline - this.currentTimeMs()) / MILLISECONDS_PER_SECOND),

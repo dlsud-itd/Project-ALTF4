@@ -1,5 +1,11 @@
 import { createHash } from 'crypto';
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 import { Prisma, PrismaClient, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -10,6 +16,7 @@ import {
   expireCalledEntriesFlow,
   getOrderedWaitingEntriesFlow,
   getQueuePositionAndWaitFlow,
+  sweepOverdueEntriesFlow,
   toLocalDateStr,
 } from './read/queue-position.helper';
 import {
@@ -23,14 +30,33 @@ import {
 
 export { GRACE_PERIOD_MS };
 
+const OVERDUE_SWEEP_INTERVAL_MS = 30_000;
+
 @Injectable()
-export class QueueReadService {
+export class QueueReadService implements OnModuleInit, OnModuleDestroy {
+  private expirySweepTimer: ReturnType<typeof setInterval> | null = null;
+  private isSweepingOverdue = false;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: QueueEventsService,
     private readonly lifecycle: QueueLifecycleService,
     @Optional() private readonly notifications?: NotificationsService,
   ) {}
+
+  onModuleInit(): void {
+    this.expirySweepTimer = setInterval(() => {
+      void this.sweepOverdueEntries();
+    }, OVERDUE_SWEEP_INTERVAL_MS);
+    this.expirySweepTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.expirySweepTimer !== null) {
+      clearInterval(this.expirySweepTimer);
+      this.expirySweepTimer = null;
+    }
+  }
 
   async getQueueOrThrow(queueId: number) {
     const queue = await this.prisma.dailyQueue.findUnique({
@@ -86,7 +112,33 @@ export class QueueReadService {
       },
       queueId,
       now,
+      GRACE_PERIOD_MS,
     );
+  }
+
+  async sweepOverdueEntries(
+    now = new Date(),
+  ): Promise<{ expiredCalledCount: number; expiredBookingCount: number }> {
+    if (this.isSweepingOverdue) {
+      return { expiredCalledCount: 0, expiredBookingCount: 0 };
+    }
+    this.isSweepingOverdue = true;
+    try {
+      return await sweepOverdueEntriesFlow(
+        {
+          prisma: this.prisma,
+          events: this.events,
+          lifecycle: this.lifecycle,
+          notifications: this.notifications,
+        },
+        now,
+        GRACE_PERIOD_MS,
+      );
+    } catch {
+      return { expiredCalledCount: 0, expiredBookingCount: 0 };
+    } finally {
+      this.isSweepingOverdue = false;
+    }
   }
 
   async getQueuePositionAndWait(

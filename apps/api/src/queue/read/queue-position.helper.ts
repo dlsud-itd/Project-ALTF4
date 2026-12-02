@@ -132,15 +132,51 @@ export async function expireCalledEntriesFlow(
   },
   queueId: number,
   now = new Date(),
+  gracePeriodMs = 3 * 60 * 1000,
 ): Promise<string[]> {
   const { prisma, events, lifecycle, notifications } = deps;
-  const expiredEntries = await prisma.queueEntry.findMany({
+  const legacyCutoff = new Date(now.getTime() - gracePeriodMs);
+  const calledCandidates = await prisma.queueEntry.findMany({
     where: {
       dailyQueueId: queueId,
       status: QueueStatus.CALLED,
-      graceExpiresAt: { lte: now },
+      OR: [
+        { graceExpiresAt: { lte: now } },
+        { graceExpiresAt: null, calledAt: { lte: legacyCutoff } },
+        { appointment: { isNot: null } },
+      ],
     },
-    select: { id: true, ticketNumber: true },
+    select: {
+      id: true,
+      ticketNumber: true,
+      calledAt: true,
+      graceExpiresAt: true,
+      appointment: {
+        select: {
+          status: true,
+          slot: { select: { clinicDate: true, endTime: true } },
+        },
+      },
+    },
+  });
+  const expiredEntries = (calledCandidates ?? []).filter((entry) => {
+    const typed = entry as {
+      id: number;
+      ticketNumber: string;
+      calledAt?: Date | null;
+      graceExpiresAt?: Date | null;
+      appointment?: QueueAppointmentReference;
+    };
+    if (typed.graceExpiresAt && typed.graceExpiresAt.getTime() <= now.getTime()) {
+      return true;
+    }
+    if (
+      !typed.graceExpiresAt &&
+      (!typed.calledAt || typed.calledAt.getTime() <= legacyCutoff.getTime())
+    ) {
+      return true;
+    }
+    return isQueueBookingExpired(typed.appointment, now);
   });
   const newlyNoShowTickets: string[] = [];
 
@@ -157,28 +193,207 @@ export async function expireCalledEntriesFlow(
     if (!updated) continue;
 
     newlyNoShowTickets.push(updated.ticketNumber);
-    events.emit(queueId, 'queue:updated', {
+    await emitAndNotifyNoShow(
+      deps,
       queueId,
-      queueEntryId: updated.id,
-      ticketNumber: updated.ticketNumber,
-      status: QueueStatus.NO_SHOW,
-      timestamp: now.toISOString(),
-      noShowAt: updated.noShowAt?.toISOString() ?? null,
-    });
-
-    if (notifications) {
-      await notifyNoShow(notifications, updated);
-      await notifyActiveStaffInApp(prisma, notifications, {
-        type: NotificationType.QUEUE_STATUS_UPDATE,
-        context: {
-          queueEntryId: updated.id,
-          ticketNumber: updated.ticketNumber,
-          status: QueueStatus.NO_SHOW,
-        },
-      });
-    }
+      {
+        id: updated.id,
+        patientId: updated.patientId,
+        phoneNumber: updated.phoneNumber,
+        ticketNumber: updated.ticketNumber,
+        noShowAt: updated.noShowAt,
+      },
+      now,
+    );
   }
   return newlyNoShowTickets;
+}
+
+export async function sweepOverdueEntriesFlow(
+  deps: {
+    prisma: PrismaService;
+    events: QueueEventsService;
+    lifecycle: QueueLifecycleService;
+    notifications?: NotificationsService;
+  },
+  now = new Date(),
+  gracePeriodMs = 3 * 60 * 1000,
+): Promise<{ expiredCalledCount: number; expiredBookingCount: number }> {
+  const { prisma } = deps;
+  const legacyCutoff = new Date(now.getTime() - gracePeriodMs);
+
+  const calledQueues = await prisma.queueEntry.findMany({
+    where: {
+      status: QueueStatus.CALLED,
+      OR: [
+        { graceExpiresAt: { lte: now } },
+        { graceExpiresAt: null, calledAt: { lte: legacyCutoff } },
+        { appointment: { isNot: null } },
+      ],
+    },
+    select: { dailyQueueId: true },
+  });
+
+  const uniqueQueueIds = Array.from(
+    new Set((calledQueues ?? []).map((row) => row.dailyQueueId)),
+  );
+  let expiredCalledCount = 0;
+  for (const queueId of uniqueQueueIds) {
+    const expiredTickets = await expireCalledEntriesFlow(
+      deps,
+      queueId,
+      now,
+      gracePeriodMs,
+    );
+    expiredCalledCount += expiredTickets.length;
+  }
+
+  let expiredBookingCount = 0;
+  if (!prisma.appointment?.findMany) {
+    return { expiredCalledCount, expiredBookingCount };
+  }
+
+  const bookedAppointments = await prisma.appointment.findMany({
+    where: { status: AppointmentStatus.BOOKED },
+    select: {
+      id: true,
+      slot: { select: { clinicDate: true, endTime: true } },
+      queueEntries: {
+        select: {
+          id: true,
+          dailyQueueId: true,
+          ticketNumber: true,
+          status: true,
+          patientId: true,
+          phoneNumber: true,
+        },
+      },
+    },
+  });
+
+  const overdueAppointments = (bookedAppointments ?? []).filter((appt) => {
+    if (!isSlotPast(appt.slot.clinicDate, appt.slot.endTime, now)) {
+      return false;
+    }
+    return !appt.queueEntries.some(
+      (entry) =>
+        entry.status === QueueStatus.IN_CONSULTATION ||
+        entry.status === QueueStatus.COMPLETED,
+    );
+  });
+
+  for (const appt of overdueAppointments) {
+    const expiredQueueEntries = await prisma.$transaction(async (tx) => {
+      const updatedAppt = await tx.appointment.updateMany({
+        where: { id: appt.id, status: AppointmentStatus.BOOKED },
+        data: { status: AppointmentStatus.NO_SHOW },
+      });
+      if (updatedAppt.count !== 1) {
+        return [];
+      }
+
+      const transitioned: {
+        id: number;
+        dailyQueueId: number;
+        ticketNumber: string;
+        patientId: number | null;
+        phoneNumber: string | null;
+      }[] = [];
+
+      for (const entry of appt.queueEntries) {
+        if (
+          entry.status !== QueueStatus.WAITING &&
+          entry.status !== QueueStatus.CALLED
+        ) {
+          continue;
+        }
+        const changed = await tx.queueEntry.updateMany({
+          where: {
+            id: entry.id,
+            status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] },
+          },
+          data: {
+            status: QueueStatus.NO_SHOW,
+            noShowAt: now,
+            graceExpiresAt: null,
+          },
+        });
+        if (changed.count === 1) {
+          await tx.queueStatusHistory.create({
+            data: { queueEntryId: entry.id, status: QueueStatus.NO_SHOW },
+          });
+          transitioned.push({
+            id: entry.id,
+            dailyQueueId: entry.dailyQueueId,
+            ticketNumber: entry.ticketNumber,
+            patientId: entry.patientId,
+            phoneNumber: entry.phoneNumber,
+          });
+        }
+      }
+
+      return transitioned;
+    });
+
+    if (expiredQueueEntries.length > 0) {
+      expiredBookingCount += 1;
+      for (const entry of expiredQueueEntries) {
+        await emitAndNotifyNoShow(
+          deps,
+          entry.dailyQueueId,
+          {
+            id: entry.id,
+            patientId: entry.patientId,
+            phoneNumber: entry.phoneNumber,
+            ticketNumber: entry.ticketNumber,
+            noShowAt: now,
+          },
+          now,
+        );
+      }
+    }
+  }
+
+  return { expiredCalledCount, expiredBookingCount };
+}
+
+async function emitAndNotifyNoShow(
+  deps: {
+    prisma: PrismaService;
+    events: QueueEventsService;
+    notifications?: NotificationsService;
+  },
+  queueId: number,
+  entry: {
+    id: number;
+    patientId?: number | null;
+    phoneNumber?: string | null;
+    ticketNumber: string;
+    noShowAt?: Date | null;
+  },
+  now: Date,
+): Promise<void> {
+  const { prisma, events, notifications } = deps;
+  events.emit(queueId, 'queue:updated', {
+    queueId,
+    queueEntryId: entry.id,
+    ticketNumber: entry.ticketNumber,
+    status: QueueStatus.NO_SHOW,
+    timestamp: now.toISOString(),
+    noShowAt: entry.noShowAt?.toISOString() ?? null,
+  });
+
+  if (notifications) {
+    await notifyNoShow(notifications, entry);
+    await notifyActiveStaffInApp(prisma, notifications, {
+      type: NotificationType.QUEUE_STATUS_UPDATE,
+      context: {
+        queueEntryId: entry.id,
+        ticketNumber: entry.ticketNumber,
+        status: QueueStatus.NO_SHOW,
+      },
+    });
+  }
 }
 
 export async function getQueuePositionAndWaitFlow(

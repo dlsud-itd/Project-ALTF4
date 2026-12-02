@@ -161,4 +161,165 @@ describe('QueueReadService patient response', () => {
 
     expect(entries.map((entry) => entry.ticketNumber)).toEqual(['A-002']);
   });
+
+  it('hides currently_serving when the linked same-day booking has expired', async () => {
+    const expiredServing = {
+      id: 8,
+      ticketNumber: 'A-008',
+      status: QueueStatus.IN_CONSULTATION,
+      calledAt: new Date('2020-01-01T08:00:00.000Z'),
+      graceExpiresAt: null,
+      roomNumber: 'Counter 1',
+      provider: 'Nurse',
+      firstName: 'Late Patient',
+      lastName: null,
+      reasonForVisit: 'Checkup',
+      appointment: {
+        status: 'BOOKED',
+        slot: {
+          clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+          endTime: '08:30',
+        },
+      },
+    };
+    const prisma = {
+      dailyQueue: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 4,
+          clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+          isOpen: true,
+          fallbackServiceMinutes: 15,
+        }),
+      },
+      queueEntry: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(expiredServing),
+        count: jest.fn().mockResolvedValue(0),
+      },
+    };
+    const service = new QueueReadService(
+      prisma as unknown as PrismaService,
+      new QueueEventsService(),
+      new QueueLifecycleService(prisma as unknown as PrismaService),
+    );
+
+    const status = await service.getQueueStatus(4);
+
+    expect(status.currently_serving).toBeNull();
+  });
+
+  it('expires overdue CALLED entries with missing graceExpiresAt or expired bookings', async () => {
+    const now = new Date('2026-12-03T10:20:00.000Z');
+    const calledLegacy = {
+      id: 11,
+      ticketNumber: 'W-001',
+      status: QueueStatus.CALLED,
+      calledAt: new Date('2026-12-03T10:00:00.000Z'),
+      graceExpiresAt: null,
+      appointmentId: null,
+      notes: null,
+      appointment: null,
+    };
+    const tx = {
+      queueEntry: {
+        findFirst: jest.fn().mockResolvedValue(calledLegacy),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUnique: jest.fn().mockResolvedValue({
+          ...calledLegacy,
+          status: QueueStatus.NO_SHOW,
+          noShowAt: now,
+        }),
+      },
+      queueStatusHistory: { create: jest.fn().mockResolvedValue({ id: 1 }) },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (cb: (client: typeof tx) => Promise<unknown>) =>
+        cb(tx),
+      ),
+      queueEntry: {
+        findMany: jest.fn().mockResolvedValue([calledLegacy]),
+      },
+    };
+    const service = new QueueReadService(
+      prisma as unknown as PrismaService,
+      new QueueEventsService(),
+      new QueueLifecycleService(prisma as unknown as PrismaService),
+    );
+
+    const expired = await service.expireCalledEntries(4, now);
+
+    expect(expired).toEqual(['W-001']);
+    expect(tx.queueEntry.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: QueueStatus.NO_SHOW }),
+      }),
+    );
+  });
+
+  it('sweeps overdue BOOKED appointments and WAITING queue entries to NO_SHOW', async () => {
+    const now = new Date('2026-12-03T10:30:00.000Z');
+    const tx = {
+      appointment: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      queueEntry: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      queueStatusHistory: { create: jest.fn().mockResolvedValue({ id: 1 }) },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (cb: (client: typeof tx) => Promise<unknown>) =>
+        cb(tx),
+      ),
+      queueEntry: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      appointment: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 77,
+            slot: {
+              clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+              endTime: '08:30',
+            },
+            queueEntries: [
+              {
+                id: 55,
+                dailyQueueId: 4,
+                ticketNumber: 'A-010',
+                status: QueueStatus.WAITING,
+                patientId: 12,
+                phoneNumber: '+639171234567',
+              },
+            ],
+          },
+        ]),
+      },
+    };
+    const events = new QueueEventsService();
+    const emitSpy = jest.spyOn(events, 'emit');
+    const service = new QueueReadService(
+      prisma as unknown as PrismaService,
+      events,
+      new QueueLifecycleService(prisma as unknown as PrismaService),
+    );
+
+    const summary = await service.sweepOverdueEntries(now);
+
+    expect(summary).toEqual({ expiredCalledCount: 0, expiredBookingCount: 1 });
+    expect(tx.appointment.updateMany).toHaveBeenCalledWith({
+      where: { id: 77, status: 'BOOKED' },
+      data: { status: 'NO_SHOW' },
+    });
+    expect(tx.queueEntry.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 55,
+          status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] },
+        },
+        data: expect.objectContaining({ status: QueueStatus.NO_SHOW }),
+      }),
+    );
+    expect(emitSpy).toHaveBeenCalledWith(
+      4,
+      'queue:updated',
+      expect.objectContaining({ ticketNumber: 'A-010', status: QueueStatus.NO_SHOW }),
+    );
+  });
 });

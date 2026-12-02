@@ -279,4 +279,31 @@ describe('QueueService – updateEntryStatus', () => {
       data: { status: 'NO_SHOW' },
     });
   });
+
+  it('returns the NO_SHOW entry cleanly when grace expiration runs at the start of the request', async () => {
+    const expiredCalled = makeEntry({
+      id: 10,
+      ticketNumber: 'W-010',
+      status: QueueStatus.CALLED,
+      graceExpiresAt: new Date(Date.now() - 5_000),
+    });
+    const autoNoShow = makeEntry({
+      ...expiredCalled,
+      status: QueueStatus.NO_SHOW,
+      graceExpiresAt: null,
+      noShowAt: now,
+    });
+    prisma.queueEntry.findMany.mockResolvedValueOnce([expiredCalled]);
+    tx.queueEntry.findFirst.mockResolvedValueOnce(expiredCalled);
+    tx.queueEntry.updateMany.mockResolvedValueOnce({ count: 1 });
+    tx.queueEntry.findUnique.mockResolvedValueOnce(autoNoShow);
+    prisma.queueEntry.findFirst.mockResolvedValueOnce(autoNoShow);
+
+    const result = await service.updateEntryStatus(1, 10, {
+      status: QueueStatus.NO_SHOW,
+    });
+
+    expect(result.status).toBe(QueueStatus.NO_SHOW);
+    expect(result.ticket_number).toBe('W-010');
+  });
 });
