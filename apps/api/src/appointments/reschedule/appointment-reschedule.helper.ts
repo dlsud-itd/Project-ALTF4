@@ -1,12 +1,12 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import {
   AppointmentStatus,
   NotificationType,
+  Prisma,
   QueueSource,
   QueueStatus,
 } from '@prisma/client';
@@ -16,8 +16,13 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { PrismaService } from '../../prisma/prisma.service';
 import { RescheduleAppointmentDto } from '../dto/reschedule-appointment.dto';
 import {
+  APPOINTMENT_ERROR_CODES,
+  DuplicateBookingError,
+  SlotUnavailableError,
+} from '../shared/appointment.errors';
+import {
+  lockAndValidateSlotTx,
   notifyBookingEvent,
-  validateTargetSlot,
 } from '../shared/appointment.helpers';
 
 export async function rescheduleAppointmentFlow(
@@ -54,38 +59,46 @@ export async function rescheduleAppointmentFlow(
     );
   }
 
-  const slot = await prisma.clinicSlot.findUnique({
-    where: { id: dto.slotId },
-    include: {
-      appointments: {
-        where: { status: AppointmentStatus.BOOKED },
-      },
-    },
-  });
+  let slot;
+  try {
+    slot = await prisma.$transaction(async (tx) => {
+      // Lock the target slot row so concurrent bookings/reschedules serialize on capacity.
+      const lockedSlot = await lockAndValidateSlotTx(tx, dto.slotId, patientId);
 
-  validateTargetSlot(slot, patientId);
+      const duplicateTime = await tx.appointment.findFirst({
+        where: {
+          id: { not: appointmentId },
+          patientId,
+          status: AppointmentStatus.BOOKED,
+          slot: {
+            clinicDate: lockedSlot.clinicDate,
+            startTime: lockedSlot.startTime,
+          },
+        },
+      });
+      if (duplicateTime) {
+        throw new DuplicateBookingError(
+          APPOINTMENT_ERROR_CODES.DUPLICATE_TIME_BOOKING,
+          'You already have an appointment booked at this date and time',
+        );
+      }
 
-  const duplicateTime = await prisma.appointment.findFirst({
-    where: {
-      id: { not: appointmentId },
-      patientId,
-      status: AppointmentStatus.BOOKED,
-      slot: {
-        clinicDate: slot.clinicDate,
-        startTime: slot.startTime,
-      },
-    },
-  });
-  if (duplicateTime) {
-    throw new ConflictException(
-      'You already have an appointment booked at this date and time',
-    );
+      await tx.appointment.update({
+        where: { id: appointmentId },
+        data: { slotId: lockedSlot.id },
+      });
+
+      return lockedSlot;
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw new SlotUnavailableError();
+    }
+    throw error;
   }
-
-  await prisma.appointment.update({
-    where: { id: appointmentId },
-    data: { slotId: slot.id },
-  });
 
   // Cancel old date's queue entry and issue a new queue entry for the new slot
   try {

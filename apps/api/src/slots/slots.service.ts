@@ -3,12 +3,14 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { getManilaCalendarDate, isSlotPast } from '../common/is-slot-past.util';
 import { CreateSlotDto } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
+import { SlotBlockingService } from './slot-blocking.service';
 import { SlotGenerationService } from './slot-generation.service';
 import { toUtcDate } from './slot-date.util';
 
@@ -23,6 +25,7 @@ export class SlotsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly slotGeneration: SlotGenerationService,
+    @Optional() private readonly slotBlocking?: SlotBlockingService,
   ) {}
 
   async findSlots(from?: string, to?: string, availableOnly = false) {
@@ -160,6 +163,11 @@ export class SlotsService {
       where: { id },
       data: updateData,
     });
+
+    // Blocking a slot via PATCH /slots/:id cancels active bookings without rescheduling and notifies patients.
+    if (dto.isBookable === false && existing.isBookable && this.slotBlocking) {
+      await this.slotBlocking.setSlotBlocked(id, true);
+    }
 
     return {
       message: 'Slot updated successfully',
