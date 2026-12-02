@@ -10,6 +10,7 @@ export const PASSWORD_MAX_LENGTH = 100;
 export const PASSWORD_NON_WHITESPACE_REGEX = /\S/;
 export const ALLOWED_REGISTRATION_EMAIL_REGEX =
   /^[a-zA-Z0-9._%+-]+@(dlsud\.edu\.ph|gmail\.com)$/i;
+export const DLSUD_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@dlsud\.edu\.ph$/i;
 
 export const EMAIL_VERIFICATION_OTP_EXPIRY_MINUTES = 15;
 export const EMAIL_VERIFICATION_MAX_ATTEMPTS = 5;

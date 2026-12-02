@@ -9,6 +9,7 @@ import {
   ACTIVE_APPOINTMENT_STATUSES,
   MAX_ACTIVE_BOOKINGS,
 } from '../../common/clinic.constants';
+import { AdminNotificationsService } from '../../notifications/admin/admin-notifications.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { QueueEventsService } from '../../queue/queue-events.service';
@@ -30,11 +31,12 @@ export async function bookAppointmentFlow(
     prisma: PrismaService;
     events: QueueEventsService;
     notifications?: NotificationsService;
+    adminNotifications?: AdminNotificationsService;
   },
   patientId: number,
   dto: CreateAppointmentDto,
 ) {
-  const { prisma, events, notifications } = deps;
+  const { prisma, events, notifications, adminNotifications } = deps;
 
   let txResult;
   try {
@@ -164,6 +166,41 @@ export async function bookAppointmentFlow(
     patientId,
     true,
   );
+
+  if (
+    adminNotifications &&
+    slot.appointments.length + 1 >= slot.capacity &&
+    prisma.clinicSlot?.findMany
+  ) {
+    try {
+      const daySlots = await prisma.clinicSlot.findMany({
+        where: { clinicDate: slot.clinicDate, isBookable: true },
+        select: {
+          capacity: true,
+          _count: {
+            select: {
+              appointments: { where: { status: AppointmentStatus.BOOKED } },
+            },
+          },
+        },
+      });
+      if (
+        daySlots.length > 0 &&
+        daySlots.every((s) => s._count.appointments >= s.capacity)
+      ) {
+        const dateLabel = slot.clinicDate.toISOString().slice(0, 10);
+        await adminNotifications.notifyActiveAdmins({
+          type: NotificationType.ADMIN_SYSTEM_ALERT,
+          context: {
+            title: 'Daily capacity reached',
+            summary: `All bookable clinic slots on ${dateLabel} have reached full capacity.`,
+          },
+        });
+      }
+    } catch {
+      // Admin alert is non-blocking
+    }
+  }
 
   return {
     message: 'Appointment booked successfully',

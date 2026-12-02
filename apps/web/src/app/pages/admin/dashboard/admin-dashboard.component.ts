@@ -334,43 +334,4 @@ export class AdminDashboardComponent implements OnInit {
       this.monthRange.set(Number(target.value));
     }
   }
-
-  // Downloads the totals and chart figures shown on this page as a CSV file.
-  onExportReport(): void {
-    const s = this.stats();
-    if (!s) {
-      return;
-    }
-    const rows: (string | number)[][] = [
-      ['ClinicQueue admin report', toDateParam(new Date())],
-      [],
-      ['Metric', 'Value'],
-      ['Total registered users', s.totalUsers],
-      ['Patients', s.totalPatients],
-      ['Staff', s.totalStaff],
-      ['System administrators', s.totalAdmins],
-      ['Appointments today', s.todayAppointments],
-      ['Lifetime appointments', s.totalAppointments],
-      ['Waiting in queue', s.waitingQueueCount],
-      ['In consultation', s.inConsultationCount],
-      ['Audit trail events', s.totalAuditLogs],
-      [],
-      ['Month', 'Appointments (not cancelled)', 'New patients'],
-      ...this.monthPoints().map((p) => [p.fullLabel, p.visits, p.newPatients]),
-      [],
-      ['This week', 'Scheduled (not cancelled)', 'Completed'],
-      ...this.weekPoints().map((d) => [d.label, d.scheduled, d.completed]),
-    ];
-    const csv = rows
-      .map((row) => row.map((cell) => `"${cell}"`).join(','))
-      .join('\r\n');
-    const url = URL.createObjectURL(
-      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `clinicqueue-report-${toDateParam(new Date())}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
 }

@@ -9,7 +9,7 @@
     />
   } @else {
     @if (stats(); as s) {
-      <!-- Page actions; on desktop they sit in the top bar beside the avatar -->
+      <!-- Chart date-range control sits cleanly below the top bar -->
       <div class="admin-actions">
         <label class="range-control">
           <i class="pi pi-calendar" aria-hidden="true"></i>
@@ -22,15 +22,6 @@
             }
           </select>
         </label>
-        <button
-          type="button"
-          class="export-button"
-          [disabled]="isChartLoading() || chartError() !== null"
-          (click)="onExportReport()"
-        >
-          <i class="pi pi-download" aria-hidden="true"></i>
-          Export Report
-        </button>
       </div>
 
       <section class="stats-grid" aria-label="System statistics">

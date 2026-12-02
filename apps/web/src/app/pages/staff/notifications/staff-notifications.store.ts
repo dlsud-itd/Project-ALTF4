@@ -13,10 +13,13 @@ const TYPE_SEVERITIES: Record<NotificationType, StaffNotificationTagSeverity> = 
   APPROACHING_TURN: 'warn',
   QUEUE_CALL: 'warn',
   APPOINTMENT_REMINDER: 'info',
+  ADMIN_ACCOUNT_EVENT: 'info',
+  ADMIN_CLINIC_DISRUPTION: 'warn',
+  ADMIN_SYSTEM_ALERT: 'warn',
   GENERAL: 'secondary',
 };
 
-const STAFF_TYPE_ROUTES: Record<NotificationType, string | null> = {
+const TYPE_ROUTES: Record<NotificationType, string | null> = {
   BOOKING_CONFIRMATION: '/staff/schedule',
   BOOKING_CANCELLATION: '/staff/schedule',
   BOOKING_RESCHEDULE: '/staff/schedule',
@@ -24,17 +27,9 @@ const STAFF_TYPE_ROUTES: Record<NotificationType, string | null> = {
   APPROACHING_TURN: '/staff/dashboard',
   QUEUE_CALL: '/staff/dashboard',
   APPOINTMENT_REMINDER: '/staff/schedule',
-  GENERAL: null,
-};
-
-const ADMIN_TYPE_ROUTES: Record<NotificationType, string | null> = {
-  BOOKING_CONFIRMATION: '/admin/appointments',
-  BOOKING_CANCELLATION: '/admin/appointments',
-  BOOKING_RESCHEDULE: '/admin/appointments',
-  QUEUE_STATUS_UPDATE: '/staff/dashboard',
-  APPROACHING_TURN: '/staff/dashboard',
-  QUEUE_CALL: '/staff/dashboard',
-  APPOINTMENT_REMINDER: '/admin/appointments',
+  ADMIN_ACCOUNT_EVENT: null,
+  ADMIN_CLINIC_DISRUPTION: null,
+  ADMIN_SYSTEM_ALERT: null,
   GENERAL: null,
 };
 
@@ -46,15 +41,10 @@ const TYPE_LINK_LABELS: Record<NotificationType, string> = {
   APPROACHING_TURN: 'View queue',
   QUEUE_CALL: 'View queue',
   APPOINTMENT_REMINDER: 'View schedule',
+  ADMIN_ACCOUNT_EVENT: '',
+  ADMIN_CLINIC_DISRUPTION: '',
+  ADMIN_SYSTEM_ALERT: '',
   GENERAL: '',
-};
-
-const ADMIN_LINK_LABELS: Record<NotificationType, string> = {
-  ...TYPE_LINK_LABELS,
-  BOOKING_CONFIRMATION: 'View appointments',
-  BOOKING_CANCELLATION: 'View appointments',
-  BOOKING_RESCHEDULE: 'View appointments',
-  APPOINTMENT_REMINDER: 'View appointments',
 };
 
 export const staffNotificationTypeSeverity = (
@@ -63,23 +53,17 @@ export const staffNotificationTypeSeverity = (
 
 export const staffNotificationRoute = (
   type: NotificationType,
-  role?: string | null,
-): string | null =>
-  role?.toUpperCase() === 'ADMIN'
-    ? ADMIN_TYPE_ROUTES[type]
-    : STAFF_TYPE_ROUTES[type];
+  _role?: string,
+): string | null => TYPE_ROUTES[type];
 
 export const staffNotificationLinkLabel = (
   type: NotificationType,
-  role?: string | null,
-): string =>
-  role?.toUpperCase() === 'ADMIN'
-    ? ADMIN_LINK_LABELS[type]
-    : TYPE_LINK_LABELS[type];
+  _role?: string,
+): string => TYPE_LINK_LABELS[type];
 
 @Injectable({ providedIn: 'root' })
 export class StaffNotificationsStore extends UserNotificationsStoreBase {
   constructor() {
-    super(inject(StaffNotificationsService), ['STAFF', 'ADMIN']);
+    super(inject(StaffNotificationsService), ['STAFF']);
   }
 }

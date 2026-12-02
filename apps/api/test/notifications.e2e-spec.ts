@@ -32,6 +32,8 @@ describe('Notifications user isolation (e2e)', () => {
   let patient2Token: string;
   let staff1Token: string;
   let staff2Token: string;
+  let admin1Token: string;
+  let admin2Token: string;
 
   const users = new Map<number, MockUser>([
     [
@@ -78,6 +80,30 @@ describe('Notifications user isolation (e2e)', () => {
         email: 'staff2@dlsud.edu.ph',
         affiliation: ClinicAffiliation.STAFF,
         role: AccessRole.STAFF,
+        isActive: true,
+        passwordChangedAt: null,
+      },
+    ],
+    [
+      50,
+      {
+        id: 50,
+        fullName: 'Admin One',
+        email: 'admin1@dlsud.edu.ph',
+        affiliation: ClinicAffiliation.STAFF,
+        role: AccessRole.ADMIN,
+        isActive: true,
+        passwordChangedAt: null,
+      },
+    ],
+    [
+      60,
+      {
+        id: 60,
+        fullName: 'Admin Two',
+        email: 'admin2@dlsud.edu.ph',
+        affiliation: ClinicAffiliation.STAFF,
+        role: AccessRole.ADMIN,
         isActive: true,
         passwordChangedAt: null,
       },
@@ -137,6 +163,32 @@ describe('Notifications user isolation (e2e)', () => {
       readAt: null,
       createdAt: new Date('2026-11-28T08:15:00.000Z'),
     },
+    {
+      id: 5,
+      userId: 50,
+      recipientRole: AccessRole.ADMIN,
+      type: NotificationType.ADMIN_ACCOUNT_EVENT,
+      title: 'Account activity',
+      message: 'Private notification for Admin One',
+      appointmentId: null,
+      queueEntryId: null,
+      isRead: false,
+      readAt: null,
+      createdAt: new Date('2026-11-28T08:20:00.000Z'),
+    },
+    {
+      id: 6,
+      userId: 60,
+      recipientRole: AccessRole.ADMIN,
+      type: NotificationType.ADMIN_SYSTEM_ALERT,
+      title: 'System alert',
+      message: 'Private notification for Admin Two',
+      appointmentId: null,
+      queueEntryId: null,
+      isRead: false,
+      readAt: null,
+      createdAt: new Date('2026-11-28T08:25:00.000Z'),
+    },
   ];
 
   const prismaMock = {
@@ -150,28 +202,56 @@ describe('Notifications user isolation (e2e)', () => {
     },
     notification: {
       findMany: jest.fn(
-        ({ where }: { where: { userId: number; isRead?: boolean } }) => {
+        ({
+          where,
+        }: {
+          where: {
+            userId: number;
+            recipientRole?: AccessRole;
+            isRead?: boolean;
+          };
+        }) => {
           return notifications.filter(
             (n) =>
               n.userId === where.userId &&
+              (where.recipientRole === undefined ||
+                n.recipientRole === where.recipientRole) &&
               (where.isRead === undefined || n.isRead === where.isRead),
           );
         },
       ),
       count: jest.fn(
-        ({ where }: { where: { userId: number; isRead?: boolean } }) => {
+        ({
+          where,
+        }: {
+          where: {
+            userId: number;
+            recipientRole?: AccessRole;
+            isRead?: boolean;
+          };
+        }) => {
           return notifications.filter(
             (n) =>
               n.userId === where.userId &&
+              (where.recipientRole === undefined ||
+                n.recipientRole === where.recipientRole) &&
               (where.isRead === undefined || n.isRead === where.isRead),
           ).length;
         },
       ),
       findFirst: jest.fn(
-        ({ where }: { where: { userId: number; id: number } }) => {
+        ({
+          where,
+        }: {
+          where: { userId: number; recipientRole?: AccessRole; id: number };
+        }) => {
           return (
             notifications.find(
-              (n) => n.userId === where.userId && n.id === where.id,
+              (n) =>
+                n.userId === where.userId &&
+                (where.recipientRole === undefined ||
+                  n.recipientRole === where.recipientRole) &&
+                n.id === where.id,
             ) ?? null
           );
         },
@@ -181,13 +261,20 @@ describe('Notifications user isolation (e2e)', () => {
           where,
           data,
         }: {
-          where: { userId: number; id?: number; isRead?: boolean };
+          where: {
+            userId: number;
+            recipientRole?: AccessRole;
+            id?: number;
+            isRead?: boolean;
+          };
           data: { isRead: boolean; readAt: Date };
         }) => {
           let count = 0;
           for (const item of notifications) {
             if (
               item.userId === where.userId &&
+              (where.recipientRole === undefined ||
+                item.recipientRole === where.recipientRole) &&
               (where.id === undefined || item.id === where.id) &&
               (where.isRead === undefined || item.isRead === where.isRead)
             ) {
@@ -248,6 +335,18 @@ describe('Notifications user isolation (e2e)', () => {
       email: 'staff2@dlsud.edu.ph',
       role: AccessRole.STAFF,
       jti: 's2-jti',
+    });
+    admin1Token = jwtService.sign({
+      sub: 50,
+      email: 'admin1@dlsud.edu.ph',
+      role: AccessRole.ADMIN,
+      jti: 'a1-jti',
+    });
+    admin2Token = jwtService.sign({
+      sub: 60,
+      email: 'admin2@dlsud.edu.ph',
+      role: AccessRole.ADMIN,
+      jti: 'a2-jti',
     });
   });
 
@@ -337,5 +436,48 @@ describe('Notifications user isolation (e2e)', () => {
       .expect(200);
 
     expect(s1Unread.body).toEqual({ unreadCount: 1 });
+  });
+
+  it('isolates admin notifications per user and separates staff vs admin routes', async () => {
+    type ListBody = { notifications: Array<{ message: string }> };
+
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/notifications')
+      .set('Authorization', `Bearer ${staff1Token}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/staff/notifications')
+      .set('Authorization', `Bearer ${admin1Token}`)
+      .expect(403);
+
+    const a1List = await request(app.getHttpServer())
+      .get('/api/v1/admin/notifications')
+      .set('Authorization', `Bearer ${admin1Token}`)
+      .expect(200);
+    const a1Body = a1List.body as ListBody;
+
+    expect(a1Body.notifications).toHaveLength(1);
+    expect(a1Body.notifications[0].message).toBe(
+      'Private notification for Admin One',
+    );
+
+    await request(app.getHttpServer())
+      .patch('/api/v1/admin/notifications/5/read')
+      .set('Authorization', `Bearer ${admin2Token}`)
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .patch('/api/v1/admin/notifications/read-all')
+      .set('Authorization', `Bearer ${admin2Token}`)
+      .expect(200)
+      .expect({ updatedCount: 1 });
+
+    const a1Unread = await request(app.getHttpServer())
+      .get('/api/v1/admin/notifications/unread-count')
+      .set('Authorization', `Bearer ${admin1Token}`)
+      .expect(200);
+
+    expect(a1Unread.body).toEqual({ unreadCount: 1 });
   });
 });

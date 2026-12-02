@@ -34,7 +34,7 @@ import { StaffNotificationsService } from './staff-notifications.service';
 @ApiTags('Staff Notifications')
 @Controller('staff/notifications')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(AccessRole.STAFF, AccessRole.ADMIN)
+@Roles(AccessRole.STAFF)
 @ApiBearerAuth()
 export class StaffNotificationsController {
   constructor(
@@ -42,7 +42,9 @@ export class StaffNotificationsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: "List the authenticated staff user's notifications" })
+  @ApiOperation({
+    summary: "List the authenticated staff user's notifications",
+  })
   @ApiResponse({ status: 200, type: NotificationsListResponseDto })
   async list(
     @Request() request: { user: AuthenticatedUser },

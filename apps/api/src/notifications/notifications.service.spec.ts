@@ -121,4 +121,93 @@ describe('NotificationsService – channel dispatch', () => {
       sub99.unsubscribe();
     }
   });
+
+  it('alerts active admins when repeated external email/SMS delivery failures occur', async () => {
+    const emailChannel = {
+      isEnabled: jest.fn().mockReturnValue(true),
+      send: jest.fn().mockResolvedValue(false),
+    };
+    const serviceWithFailures = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+      emailChannel as unknown as EmailChannelService,
+    );
+
+    mockPrisma.user.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 7,
+          email: 'p1@dlsud.edu.ph',
+          fullName: 'Patient 1',
+          role: AccessRole.PATIENT,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 8,
+          email: 'p2@dlsud.edu.ph',
+          fullName: 'Patient 2',
+          role: AccessRole.PATIENT,
+        },
+      ])
+      .mockResolvedValueOnce([{ id: 99 }])
+      .mockResolvedValueOnce([
+        {
+          id: 99,
+          email: 'admin@dlsud.edu.ph',
+          fullName: 'Admin One',
+          role: AccessRole.ADMIN,
+        },
+      ]);
+    mockPrisma.notification.createMany.mockResolvedValue({ count: 1 });
+
+    await serviceWithFailures.createForRecipients(
+      {
+        type: NotificationType.BOOKING_CONFIRMATION,
+        context: {
+          appointmentId: 1,
+          appointmentDate: '2026-12-03',
+          appointmentTime: '09:00',
+        },
+      },
+      { [NotificationRecipientRole.PATIENT]: [7] },
+    );
+    await serviceWithFailures.createForRecipients(
+      {
+        type: NotificationType.BOOKING_CONFIRMATION,
+        context: {
+          appointmentId: 2,
+          appointmentDate: '2026-12-03',
+          appointmentTime: '10:00',
+        },
+      },
+      { [NotificationRecipientRole.PATIENT]: [8] },
+    );
+
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const createManyCalls = mockPrisma.notification.createMany.mock
+      .calls as unknown as Array<
+      [
+        {
+          data: Array<{
+            userId: number;
+            type: NotificationType;
+            recipientRole: AccessRole;
+          }>;
+        },
+      ]
+    >;
+    const adminCall = createManyCalls.find((call) =>
+      call[0].data.some(
+        (row) => row.type === NotificationType.ADMIN_SYSTEM_ALERT,
+      ),
+    );
+    expect(adminCall).toBeDefined();
+    expect(adminCall![0].data[0]).toMatchObject({
+      userId: 99,
+      type: NotificationType.ADMIN_SYSTEM_ALERT,
+      recipientRole: AccessRole.ADMIN,
+    });
+  });
 });

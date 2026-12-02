@@ -207,9 +207,9 @@
                   <button
                     type="button"
                     class="action-icon-btn toggle-status-btn"
-                    [title]="user.isActive ? 'Deactivate user' : 'Activate user'"
+                    [title]="deactivationTitle(user)"
                     [attr.aria-label]="user.isActive ? 'Deactivate user' : 'Activate user'"
-                    [disabled]="user.id === currentUserId()"
+                    [disabled]="cannotDeactivate(user)"
                     (click)="toggleActive(user)"
                   >
                     <i [class]="user.isActive ? 'pi pi-ban text-warn' : 'pi pi-check-circle text-success'"></i>
@@ -287,7 +287,8 @@
                     [severity]="user.isActive ? 'warn' : 'success'"
                     [outlined]="true"
                     size="small"
-                    [disabled]="user.id === currentUserId()"
+                    [title]="deactivationTitle(user)"
+                    [disabled]="cannotDeactivate(user)"
                     (onClick)="toggleActive(user)"
                   />
                 </div>
@@ -351,7 +352,11 @@
           placeholder="e.g. mclara@dlsud.edu.ph"
         />
         @if (createForm.get('email')?.touched && createForm.get('email')?.errors) {
-          <span class="field-error">A valid email address is required</span>
+          @if (createForm.get('email')?.errors?.['dlsudDomain']) {
+            <span class="field-error">Only &#64;dlsud.edu.ph email addresses are allowed</span>
+          } @else {
+            <span class="field-error">A valid &#64;dlsud.edu.ph email address is required</span>
+          }
         }
       </div>
 
@@ -468,13 +473,13 @@
         </div>
 
         <div class="form-field">
-          <label for="edit-phone">Mobile Number *</label>
+          <label for="edit-phone">Mobile Number (leave blank to keep current)</label>
           <input
             id="edit-phone"
             pInputText
             type="tel"
             formControlName="phoneNumber"
-            placeholder="e.g. 09171234567"
+            [placeholder]="user.phoneNumber ? 'Current: ' + user.phoneNumber : 'e.g. 09171234567'"
           />
           @if (editForm.get('phoneNumber')?.touched && editForm.get('phoneNumber')?.errors) {
             <span class="field-error">Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX)</span>
@@ -502,7 +507,6 @@
               id="edit-role"
               formControlName="role"
               class="form-select"
-              [disabled]="user.id === currentUserId()"
             >
               @for (r of availableRoles; track r.value) {
                 <option [value]="r.value">{{ r.label }}</option>
@@ -528,12 +532,15 @@
             <input
               type="checkbox"
               formControlName="isActive"
-              [disabled]="user.id === currentUserId()"
             />
             <span>Account is Active and authorized to sign in</span>
           </label>
           @if (user.id === currentUserId()) {
             <span class="field-hint">Self-deactivation is restricted</span>
+          } @else if (user.isActive && hasActiveBookings(user)) {
+            <span class="field-hint">
+              Cannot deactivate while user has {{ user.activeBookingCount }} active booking(s) or queue visit(s)
+            </span>
           }
         </div>
 

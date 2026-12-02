@@ -25,6 +25,8 @@ import {
   AdminUsersComponent,
   AdminAppointmentsComponent,
   AdminAuditLogsComponent,
+  AdminReportsComponent,
+  AdminNotificationsComponent,
 } from '@pages';
 import { authGuard, guestGuard, roleGuard } from '@core/guards';
 
@@ -104,7 +106,9 @@ export const routes: Routes = [
       { path: 'dashboard', component: AdminDashboardComponent },
       { path: 'users', component: AdminUsersComponent },
       { path: 'appointments', component: AdminAppointmentsComponent },
+      { path: 'reports', component: AdminReportsComponent },
       { path: 'audit-logs', component: AdminAuditLogsComponent },
+      { path: 'notifications', component: AdminNotificationsComponent },
     ],
   },
 

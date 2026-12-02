@@ -5,7 +5,12 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { AccessRole, Notification, Prisma } from '@prisma/client';
+import {
+  AccessRole,
+  Notification,
+  NotificationType,
+  Prisma,
+} from '@prisma/client';
 import { Observable, Subject, filter, interval, map, merge } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailChannelService } from './channels/email-channel.service';
@@ -24,6 +29,8 @@ import {
 } from './dto/notification-response.dto';
 
 const SSE_HEARTBEAT_INTERVAL_MS = 25_000;
+const EXTERNAL_FAILURE_THRESHOLD = 2;
+const EXTERNAL_FAILURE_WINDOW_MS = 10 * 60_000;
 
 const ACCESS_ROLE_BY_RECIPIENT_ROLE: Record<
   NotificationRecipientRole,
@@ -68,6 +75,7 @@ export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly userNotificationEvents$ =
     new Subject<UserNotificationStreamItem>();
+  private externalFailureTimestamps: number[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -239,7 +247,65 @@ export class NotificationsService {
     }
 
     if (tasks.length > 0) {
-      await Promise.allSettled(tasks);
+      const settled = await Promise.allSettled(tasks);
+      const failureCount = settled.filter(
+        (res) => res.status === 'rejected' || res.value === false,
+      ).length;
+      if (
+        failureCount > 0 &&
+        payload.type !== NotificationType.ADMIN_SYSTEM_ALERT
+      ) {
+        await this.recordExternalDeliveryFailure(failureCount, payload.type);
+      }
+    }
+  }
+
+  private async recordExternalDeliveryFailure(
+    failureCount: number,
+    sourceType: NotificationType,
+  ): Promise<void> {
+    const now = Date.now();
+    const cutoff = now - EXTERNAL_FAILURE_WINDOW_MS;
+    this.externalFailureTimestamps = this.externalFailureTimestamps.filter(
+      (ts) => ts >= cutoff,
+    );
+    for (let i = 0; i < failureCount; i += 1) {
+      this.externalFailureTimestamps.push(now);
+    }
+
+    if (this.externalFailureTimestamps.length < EXTERNAL_FAILURE_THRESHOLD) {
+      return;
+    }
+
+    const totalFailures = this.externalFailureTimestamps.length;
+    this.externalFailureTimestamps = [];
+
+    try {
+      if (!this.prisma.user?.findMany) {
+        return;
+      }
+      const adminUsers = await this.prisma.user.findMany({
+        where: { role: AccessRole.ADMIN, isActive: true },
+        select: { id: true },
+      });
+      const adminIds = adminUsers.map((user) => user.id);
+      if (adminIds.length === 0) {
+        return;
+      }
+
+      await this.createForRecipients(
+        {
+          type: NotificationType.ADMIN_SYSTEM_ALERT,
+          context: {
+            title: 'Notification delivery failures',
+            summary: `${totalFailures} external email/SMS notification delivery failures occurred recently (latest event: ${sourceType}).`,
+          },
+        },
+        { [NotificationRecipientRole.ADMIN]: adminIds },
+        { skipEmail: true },
+      );
+    } catch {
+      // System alerts are non-blocking
     }
   }
 

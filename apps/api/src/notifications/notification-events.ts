@@ -10,6 +10,7 @@ export interface AppointmentNotificationContext {
   appointmentId: number;
   appointmentDate: string;
   appointmentTime: string;
+  cancelledByClinic?: boolean;
 }
 
 export interface QueueNotificationContext {
@@ -29,6 +30,13 @@ export interface QueueCallContext {
   roomNumber?: string;
 }
 
+export interface AdminAlertContext {
+  title: string;
+  summary: string;
+  appointmentId?: number;
+  queueEntryId?: number;
+}
+
 export interface NotificationContextByType {
   [NotificationType.BOOKING_CONFIRMATION]: AppointmentNotificationContext;
   [NotificationType.BOOKING_CANCELLATION]: AppointmentNotificationContext;
@@ -36,6 +44,9 @@ export interface NotificationContextByType {
   [NotificationType.QUEUE_STATUS_UPDATE]: QueueNotificationContext;
   [NotificationType.APPROACHING_TURN]: ApproachingTurnContext;
   [NotificationType.QUEUE_CALL]: QueueCallContext;
+  [NotificationType.ADMIN_ACCOUNT_EVENT]: AdminAlertContext;
+  [NotificationType.ADMIN_CLINIC_DISRUPTION]: AdminAlertContext;
+  [NotificationType.ADMIN_SYSTEM_ALERT]: AdminAlertContext;
 }
 
 type NotificationEventType = keyof NotificationContextByType;
@@ -94,11 +105,15 @@ export const NOTIFICATION_EVENT_RULES: {
     ],
     referenceFields: ['appointmentId'],
     title: 'Booking cancelled',
-    staffTitle: 'Patient booking cancelled',
-    message: ({ appointmentDate, appointmentTime }) =>
-      `The appointment scheduled for ${appointmentDate} at ${appointmentTime} was cancelled.`,
-    staffMessage: ({ appointmentDate, appointmentTime }) =>
-      `A patient cancelled the appointment for ${appointmentDate} at ${appointmentTime}.`,
+    staffTitle: 'Appointment cancelled',
+    message: ({ appointmentDate, appointmentTime, cancelledByClinic }) =>
+      cancelledByClinic
+        ? `Your appointment scheduled for ${appointmentDate} at ${appointmentTime} has been cancelled because this clinic slot is no longer available. Please schedule an appointment on another time or day.`
+        : `The appointment scheduled for ${appointmentDate} at ${appointmentTime} was cancelled.`,
+    staffMessage: ({ appointmentDate, appointmentTime, cancelledByClinic }) =>
+      cancelledByClinic
+        ? `The appointment scheduled for ${appointmentDate} at ${appointmentTime} was cancelled because the clinic slot was blocked.`
+        : `A patient cancelled the appointment for ${appointmentDate} at ${appointmentTime}.`,
     references: ({ appointmentId }) => ({ appointmentId }),
   },
   [NotificationType.BOOKING_RESCHEDULE]: {
@@ -151,6 +166,30 @@ export const NOTIFICATION_EVENT_RULES: {
         : `Ticket ${ticketNumber} is now called. Please proceed to the counter.`,
     references: ({ queueEntryId }) => ({ queueEntryId }),
   },
+  [NotificationType.ADMIN_ACCOUNT_EVENT]: {
+    recipients: [NotificationRecipientRole.ADMIN],
+    referenceFields: [],
+    title: 'Account activity',
+    message: ({ summary }) => summary,
+    references: () => ({}),
+  },
+  [NotificationType.ADMIN_CLINIC_DISRUPTION]: {
+    recipients: [NotificationRecipientRole.ADMIN],
+    referenceFields: ['appointmentId', 'queueEntryId'],
+    title: 'Clinic schedule alert',
+    message: ({ summary }) => summary,
+    references: ({ appointmentId, queueEntryId }) => ({
+      ...(appointmentId !== undefined ? { appointmentId } : {}),
+      ...(queueEntryId !== undefined ? { queueEntryId } : {}),
+    }),
+  },
+  [NotificationType.ADMIN_SYSTEM_ALERT]: {
+    recipients: [NotificationRecipientRole.ADMIN],
+    referenceFields: [],
+    title: 'System alert',
+    message: ({ summary }) => summary,
+    references: () => ({}),
+  },
 };
 
 function buildPayloadForEvent<Type extends NotificationEventType>(
@@ -162,9 +201,15 @@ function buildPayloadForEvent<Type extends NotificationEventType>(
   recipientRole: NotificationRecipientRole,
 ): NotificationPayload {
   const isClinicRole = recipientRole !== NotificationRecipientRole.PATIENT;
+  const customTitle =
+    'title' in event.context && typeof event.context.title === 'string'
+      ? event.context.title
+      : undefined;
   return {
     type: event.type,
-    title: isClinicRole && rule.staffTitle ? rule.staffTitle : rule.title,
+    title:
+      customTitle ??
+      (isClinicRole && rule.staffTitle ? rule.staffTitle : rule.title),
     message:
       isClinicRole && rule.staffMessage
         ? rule.staffMessage(event.context)
@@ -209,6 +254,24 @@ export function buildNotificationPayload(
         recipientRole,
       );
     case NotificationType.QUEUE_CALL:
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
+    case NotificationType.ADMIN_ACCOUNT_EVENT:
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
+    case NotificationType.ADMIN_CLINIC_DISRUPTION:
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
+    case NotificationType.ADMIN_SYSTEM_ALERT:
       return buildPayloadForEvent(
         event,
         NOTIFICATION_EVENT_RULES[event.type],

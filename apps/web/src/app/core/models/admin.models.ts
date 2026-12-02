@@ -14,6 +14,7 @@ export interface AdminUser {
   updatedAt?: string;
   appointmentCount?: number;
   queueCount?: number;
+  activeBookingCount?: number;
 }
 
 export interface AdminUsersResponse {
