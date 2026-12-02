@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
@@ -88,6 +89,7 @@ export class StaffLayoutComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly notificationsStore = inject(StaffNotificationsStore);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly staffName = computed(
@@ -194,6 +196,9 @@ export class StaffLayoutComponent implements OnInit {
   ngOnInit(): void {
     this.notificationsStore.load();
     this.notificationsStore.connectLiveUpdates();
+    this.destroyRef.onDestroy(() =>
+      this.notificationsStore.disconnectLiveUpdates(),
+    );
   }
 
   toggleMobileMenu(): void {

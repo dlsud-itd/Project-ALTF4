@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
@@ -69,6 +70,7 @@ export class PatientLayoutComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly notificationsStore = inject(PatientNotificationsStore);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly patientName = computed(
@@ -150,6 +152,9 @@ export class PatientLayoutComponent implements OnInit {
   ngOnInit(): void {
     this.notificationsStore.load();
     this.notificationsStore.connectLiveUpdates();
+    this.destroyRef.onDestroy(() =>
+      this.notificationsStore.disconnectLiveUpdates(),
+    );
   }
 
   toggleMobileMenu(): void {
