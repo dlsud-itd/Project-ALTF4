@@ -77,4 +77,48 @@ describe('NotificationsService – channel dispatch', () => {
       }),
     );
   });
+
+  it('streams real-time notifications only to the matching recipient userId', async () => {
+    const service = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+    );
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: 7,
+        email: 'patient7@dlsud.edu.ph',
+        fullName: 'Patient Seven',
+        role: AccessRole.PATIENT,
+      },
+    ]);
+    mockPrisma.notification.createMany.mockResolvedValue({ count: 1 });
+
+    const user7Events: unknown[] = [];
+    const user99Events: unknown[] = [];
+    const sub7 = service
+      .getUserNotificationStream(7)
+      .subscribe((event) => user7Events.push(event));
+    const sub99 = service
+      .getUserNotificationStream(99)
+      .subscribe((event) => user99Events.push(event));
+
+    try {
+      await service.createForRecipients(
+        {
+          type: NotificationType.BOOKING_CONFIRMATION,
+          context: {
+            appointmentId: 55,
+            appointmentDate: '2026-11-28',
+            appointmentTime: '10:00',
+          },
+        },
+        { [NotificationRecipientRole.PATIENT]: [7] },
+      );
+
+      expect(user7Events).toHaveLength(1);
+      expect(user99Events).toHaveLength(0);
+    } finally {
+      sub7.unsubscribe();
+      sub99.unsubscribe();
+    }
+  });
 });

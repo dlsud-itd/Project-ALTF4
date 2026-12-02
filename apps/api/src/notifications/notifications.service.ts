@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { AccessRole, Notification, Prisma } from '@prisma/client';
-import { Observable, Subject, filter, map } from 'rxjs';
+import { Observable, Subject, filter, interval, map, merge } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailChannelService } from './channels/email-channel.service';
 import { SmsChannelService } from './channels/sms-channel.service';
@@ -22,6 +22,8 @@ import {
   NotificationResponseDto,
   NotificationsListResponseDto,
 } from './dto/notification-response.dto';
+
+const SSE_HEARTBEAT_INTERVAL_MS = 25_000;
 
 export interface NotificationRecipientIds {
   [NotificationRecipientRole.PATIENT]?: readonly number[];
@@ -54,7 +56,7 @@ export class NotificationsService {
   ) {}
 
   getUserNotificationStream(userId: number): Observable<MessageEvent> {
-    return this.userNotificationEvents$.pipe(
+    const notifications$ = this.userNotificationEvents$.pipe(
       filter((item) => item.userId === userId),
       map((item) => ({
         type: 'notification:created',
@@ -68,6 +70,14 @@ export class NotificationsService {
         },
       })),
     );
+    const heartbeat$ = interval(SSE_HEARTBEAT_INTERVAL_MS).pipe(
+      map((): MessageEvent => ({
+        type: 'heartbeat',
+        data: { timestamp: new Date().toISOString() },
+      })),
+    );
+
+    return merge(notifications$, heartbeat$);
   }
 
   async createForRecipients(

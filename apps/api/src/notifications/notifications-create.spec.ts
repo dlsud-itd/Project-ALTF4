@@ -27,7 +27,10 @@ describe('NotificationsService – createForRecipients', () => {
           appointmentTime: '09:30',
         },
       },
-      recipientRoles: [NotificationRecipientRole.PATIENT],
+      recipientRoles: [
+        NotificationRecipientRole.PATIENT,
+        NotificationRecipientRole.STAFF,
+      ],
     },
     {
       event: {
@@ -66,14 +69,20 @@ describe('NotificationsService – createForRecipients', () => {
           status: QueueStatus.CALLED,
         },
       },
-      recipientRoles: [NotificationRecipientRole.PATIENT],
+      recipientRoles: [
+        NotificationRecipientRole.PATIENT,
+        NotificationRecipientRole.STAFF,
+      ],
     },
     {
       event: {
         type: NotificationType.APPROACHING_TURN,
         context: { queueEntryId: 41, ticketNumber: 'A-041' },
       },
-      recipientRoles: [NotificationRecipientRole.PATIENT],
+      recipientRoles: [
+        NotificationRecipientRole.PATIENT,
+        NotificationRecipientRole.STAFF,
+      ],
     },
     {
       event: {
@@ -140,11 +149,11 @@ describe('NotificationsService – createForRecipients', () => {
   it('does not query or create when there are no eligible recipient IDs', async () => {
     const count = await service.createForRecipients(
       {
-        type: NotificationType.BOOKING_CONFIRMATION,
+        type: NotificationType.QUEUE_CALL,
         context: {
-          appointmentId: 31,
-          appointmentDate: '2026-11-21',
-          appointmentTime: '09:30',
+          queueEntryId: 41,
+          ticketNumber: 'A-041',
+          roomNumber: 'Room 1',
         },
       },
       { [NotificationRecipientRole.STAFF]: [8] },
