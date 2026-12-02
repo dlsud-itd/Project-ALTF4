@@ -21,6 +21,7 @@ import {
   normalizePhMobile,
   phMobileValidator,
   requiredTextValidator,
+  toPhLocalDigits,
 } from '@core/utils';
 
 const NAME_PATTERN = /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u;
@@ -103,6 +104,17 @@ export class StaffWalkInComponent implements OnInit {
           this.queueError.set("Could not load today's queue. Please try again.");
         },
       });
+  }
+
+  // The field shows a fixed +63, so it takes only the 10 digits that follow.
+  onPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digits = toPhLocalDigits(input.value);
+    input.value = digits;
+
+    const control = this.walkInForm.controls.phoneNumber;
+    control.setValue(digits ? `+63${digits}` : '');
+    control.markAsDirty();
   }
 
   onGenerateQueueNumber(): void {

@@ -16,10 +16,12 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import {
+  missingPasswordMessage,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_RESET_OTP_LENGTH,
   PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,
+  PASSWORD_STRENGTH_PATTERN,
 } from '@core/config/clinic.constants';
 import {
   RequestPasswordResetResponse,
@@ -36,7 +38,6 @@ export enum ForgotPasswordStep {
 }
 
 const OTP_PATTERN = /^\d{6}$/;
-const NON_WHITESPACE_PATTERN = /\S/;
 
 const resetPasswordsMatch: ValidatorFn = (
   group: AbstractControl,
@@ -76,6 +77,7 @@ export class ForgotPasswordComponent {
   readonly otpLength = PASSWORD_RESET_OTP_LENGTH;
   readonly minPasswordLength = PASSWORD_MIN_LENGTH;
   readonly maxPasswordLength = PASSWORD_MAX_LENGTH;
+  readonly missingPasswordMessage = missingPasswordMessage;
 
   readonly step = signal<ForgotPasswordStep>(ForgotPasswordStep.REQUEST);
   readonly loading = signal<boolean>(false);
@@ -114,7 +116,7 @@ export class ForgotPasswordComponent {
             Validators.required,
             Validators.minLength(PASSWORD_MIN_LENGTH),
             Validators.maxLength(PASSWORD_MAX_LENGTH),
-            Validators.pattern(NON_WHITESPACE_PATTERN),
+            Validators.pattern(PASSWORD_STRENGTH_PATTERN),
           ],
         },
       ],

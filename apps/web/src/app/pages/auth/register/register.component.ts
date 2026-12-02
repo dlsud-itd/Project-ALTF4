@@ -9,9 +9,20 @@ import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
+import {
+  missingPasswordMessage,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_STRENGTH_PATTERN,
+} from '@core/config/clinic.constants';
 import { ClinicAffiliation, RegisterResponse } from '@core/models';
 import { AuthService } from '@core/services';
-import { getErrorMessage, normalizePhMobile, phMobileValidator } from '@core/utils';
+import {
+  getErrorMessage,
+  normalizePhMobile,
+  phMobileValidator,
+  toPhLocalDigits,
+} from '@core/utils';
 import {
   AffiliationOption,
   AffiliationSelectorComponent,
@@ -20,14 +31,11 @@ import {
 } from '@shared/ui';
 
 // Password and name validation constraints
-const MIN_PASSWORD_LENGTH = 6;
-const MAX_PASSWORD_LENGTH = 100;
 const MAX_NAME_LENGTH = 50;
 const MAX_EMAIL_LENGTH = 100;
 const NAME_PATTERN = /^[a-zA-ZÀ-ÿ\s'-]+$/;
 const OPTIONAL_NAME_PATTERN = /^[a-zA-ZÀ-ÿ\s'-]*$/;
-const ALLOWED_EMAIL_PATTERN =
-  /^[a-zA-Z0-9._%+-]+@(dlsud\.edu\.ph|gmail\.com)$/i;
+const ALLOWED_EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@dlsud\.edu\.ph$/i;
 
 const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
   const password: unknown = group.get('password')?.value;
@@ -50,6 +58,7 @@ export class RegisterComponent {
   private readonly authService: AuthService = inject(AuthService);
   private readonly router: Router = inject(Router);
 
+  readonly missingPasswordMessage = missingPasswordMessage;
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -114,8 +123,9 @@ export class RegisterComponent {
         {
           validators: [
             Validators.required,
-            Validators.minLength(MIN_PASSWORD_LENGTH),
-            Validators.maxLength(MAX_PASSWORD_LENGTH),
+            Validators.minLength(PASSWORD_MIN_LENGTH),
+            Validators.maxLength(PASSWORD_MAX_LENGTH),
+            Validators.pattern(PASSWORD_STRENGTH_PATTERN),
           ],
         },
       ],
@@ -124,7 +134,7 @@ export class RegisterComponent {
         {
           validators: [
             Validators.required,
-            Validators.maxLength(MAX_PASSWORD_LENGTH),
+            Validators.maxLength(PASSWORD_MAX_LENGTH),
           ],
         },
       ],
@@ -145,6 +155,17 @@ export class RegisterComponent {
   ): boolean {
     const control = this.form.controls[controlName];
     return control.invalid && (control.touched || control.dirty);
+  }
+
+  // The field shows a fixed +63, so it takes only the 10 digits that follow.
+  onPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digits = toPhLocalDigits(input.value);
+    input.value = digits;
+
+    const control = this.form.controls.phoneNumber;
+    control.setValue(digits ? `+63${digits}` : '');
+    control.markAsDirty();
   }
 
   showMismatch(): boolean {

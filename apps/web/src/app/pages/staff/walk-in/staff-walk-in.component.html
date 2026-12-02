@@ -36,14 +36,19 @@
       }
 
       <label for="walk-in-phone">Mobile number <span>(required)</span></label>
-      <input
-        id="walk-in-phone"
-        type="tel"
-        formControlName="phoneNumber"
-        placeholder="e.g. 09171234567"
-        maxlength="30"
-        autocomplete="off"
-      />
+      <div class="phone-input">
+        <span class="phone-prefix" aria-hidden="true">+63</span>
+        <input
+          id="walk-in-phone"
+          type="tel"
+          inputmode="numeric"
+          placeholder="9171234567"
+          autocomplete="off"
+          [value]="walkInForm.controls.phoneNumber.value.replace('+63', '')"
+          (input)="onPhoneInput($event)"
+          (blur)="walkInForm.controls.phoneNumber.markAsTouched()"
+        />
+      </div>
       @if (
         walkInForm.controls.phoneNumber.touched &&
         walkInForm.controls.phoneNumber.invalid
@@ -52,7 +57,7 @@
           @if (walkInForm.controls.phoneNumber.hasError('required')) {
             A mobile number is required.
           } @else {
-            Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).
+            Enter a 10-digit mobile number starting with 9.
           }
         </small>
       }
