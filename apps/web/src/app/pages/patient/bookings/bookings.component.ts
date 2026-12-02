@@ -394,6 +394,7 @@ export class BookingsComponent implements OnInit {
   }
 
   executeConfirmedBooking(): void {
+    if (this.isBooking()) return;
     const slot = this.selectedSlot();
     if (!slot) return;
     if (
@@ -439,6 +440,7 @@ export class BookingsComponent implements OnInit {
         error: (err: HttpErrorResponse): void => {
           this.isBooking.set(false);
           if (err.status === 409) {
+            this.selectedSlotId.set(null);
             this.bookingConflictError.set(
               getErrorMessage(
                 err,
@@ -494,6 +496,7 @@ export class BookingsComponent implements OnInit {
         error: (err: HttpErrorResponse): void => {
           this.isBooking.set(false);
           if (err.status === 409) {
+            this.selectedSlotId.set(null);
             this.bookingConflictError.set(
               getErrorMessage(
                 err,

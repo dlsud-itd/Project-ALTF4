@@ -3,6 +3,7 @@ import { NotificationType, QueueStatus } from '@prisma/client';
 export enum NotificationRecipientRole {
   PATIENT = 'PATIENT',
   STAFF = 'STAFF',
+  ADMIN = 'ADMIN',
 }
 
 export interface AppointmentNotificationContext {
@@ -61,7 +62,9 @@ export interface NotificationEventRule<Type extends NotificationEventType> {
   recipients: readonly NotificationRecipientRole[];
   referenceFields: readonly (keyof NotificationReferenceFields)[];
   title: string;
+  staffTitle?: string;
   message: (context: NotificationContextByType[Type]) => string;
+  staffMessage?: (context: NotificationContextByType[Type]) => string;
   references: (
     context: NotificationContextByType[Type],
   ) => NotificationReferenceFields;
@@ -77,8 +80,11 @@ export const NOTIFICATION_EVENT_RULES: {
     ],
     referenceFields: ['appointmentId'],
     title: 'Booking confirmed',
+    staffTitle: 'New patient booking',
     message: ({ appointmentDate, appointmentTime }) =>
       `Your appointment is confirmed for ${appointmentDate} at ${appointmentTime}.`,
+    staffMessage: ({ appointmentDate, appointmentTime }) =>
+      `A patient booked an appointment for ${appointmentDate} at ${appointmentTime}.`,
     references: ({ appointmentId }) => ({ appointmentId }),
   },
   [NotificationType.BOOKING_CANCELLATION]: {
@@ -88,8 +94,11 @@ export const NOTIFICATION_EVENT_RULES: {
     ],
     referenceFields: ['appointmentId'],
     title: 'Booking cancelled',
+    staffTitle: 'Patient booking cancelled',
     message: ({ appointmentDate, appointmentTime }) =>
       `The appointment scheduled for ${appointmentDate} at ${appointmentTime} was cancelled.`,
+    staffMessage: ({ appointmentDate, appointmentTime }) =>
+      `A patient cancelled the appointment for ${appointmentDate} at ${appointmentTime}.`,
     references: ({ appointmentId }) => ({ appointmentId }),
   },
   [NotificationType.BOOKING_RESCHEDULE]: {
@@ -99,8 +108,11 @@ export const NOTIFICATION_EVENT_RULES: {
     ],
     referenceFields: ['appointmentId'],
     title: 'Booking rescheduled',
+    staffTitle: 'Appointment rescheduled',
     message: ({ appointmentDate, appointmentTime }) =>
       `Appointment rescheduled to ${appointmentDate} at ${appointmentTime}.`,
+    staffMessage: ({ appointmentDate, appointmentTime }) =>
+      `An appointment was rescheduled to ${appointmentDate} at ${appointmentTime}.`,
     references: ({ appointmentId }) => ({ appointmentId }),
   },
   [NotificationType.QUEUE_STATUS_UPDATE]: {
@@ -110,6 +122,7 @@ export const NOTIFICATION_EVENT_RULES: {
     ],
     referenceFields: ['queueEntryId'],
     title: 'Queue status updated',
+    staffTitle: 'Queue ticket updated',
     message: ({ ticketNumber, status }) =>
       `Ticket ${ticketNumber} status: ${status}.`,
     references: ({ queueEntryId }) => ({ queueEntryId }),
@@ -121,8 +134,11 @@ export const NOTIFICATION_EVENT_RULES: {
     ],
     referenceFields: ['queueEntryId'],
     title: 'Your turn is approaching',
+    staffTitle: 'Patient turn approaching',
     message: ({ ticketNumber }) =>
       `Ticket ${ticketNumber} is approaching its turn.`,
+    staffMessage: ({ ticketNumber }) =>
+      `Ticket ${ticketNumber} is next in line.`,
     references: ({ queueEntryId }) => ({ queueEntryId }),
   },
   [NotificationType.QUEUE_CALL]: {
@@ -143,31 +159,61 @@ function buildPayloadForEvent<Type extends NotificationEventType>(
     context: NotificationContextByType[Type];
   },
   rule: NotificationEventRule<Type>,
+  recipientRole: NotificationRecipientRole,
 ): NotificationPayload {
+  const isClinicRole = recipientRole !== NotificationRecipientRole.PATIENT;
   return {
     type: event.type,
-    title: rule.title,
-    message: rule.message(event.context),
+    title: isClinicRole && rule.staffTitle ? rule.staffTitle : rule.title,
+    message:
+      isClinicRole && rule.staffMessage
+        ? rule.staffMessage(event.context)
+        : rule.message(event.context),
     ...rule.references(event.context),
   };
 }
 
 export function buildNotificationPayload(
   event: NotificationEvent,
+  recipientRole: NotificationRecipientRole = NotificationRecipientRole.PATIENT,
 ): NotificationPayload {
   switch (event.type) {
     case NotificationType.BOOKING_CONFIRMATION:
-      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
     case NotificationType.BOOKING_CANCELLATION:
-      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
     case NotificationType.BOOKING_RESCHEDULE:
-      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
     case NotificationType.QUEUE_STATUS_UPDATE:
-      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
     case NotificationType.APPROACHING_TURN:
-      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
     case NotificationType.QUEUE_CALL:
-      return buildPayloadForEvent(event, NOTIFICATION_EVENT_RULES[event.type]);
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
     default: {
       const unreachableEvent: never = event;
       return unreachableEvent;

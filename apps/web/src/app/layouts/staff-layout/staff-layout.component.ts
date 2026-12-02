@@ -263,11 +263,11 @@ export class StaffLayoutComponent implements OnInit {
   }
 
   routeFor(type: NotificationType): string | null {
-    return staffNotificationRoute(type);
+    return staffNotificationRoute(type, this.staffRole());
   }
 
   linkLabel(type: NotificationType): string {
-    return staffNotificationLinkLabel(type);
+    return staffNotificationLinkLabel(type, this.staffRole());
   }
 
   // Closes the profile/notifications dropdown on an outside click or Escape.

@@ -16,7 +16,7 @@ const TYPE_SEVERITIES: Record<NotificationType, StaffNotificationTagSeverity> = 
   GENERAL: 'secondary',
 };
 
-const TYPE_ROUTES: Record<NotificationType, string | null> = {
+const STAFF_TYPE_ROUTES: Record<NotificationType, string | null> = {
   BOOKING_CONFIRMATION: '/staff/schedule',
   BOOKING_CANCELLATION: '/staff/schedule',
   BOOKING_RESCHEDULE: '/staff/schedule',
@@ -24,6 +24,17 @@ const TYPE_ROUTES: Record<NotificationType, string | null> = {
   APPROACHING_TURN: '/staff/dashboard',
   QUEUE_CALL: '/staff/dashboard',
   APPOINTMENT_REMINDER: '/staff/schedule',
+  GENERAL: null,
+};
+
+const ADMIN_TYPE_ROUTES: Record<NotificationType, string | null> = {
+  BOOKING_CONFIRMATION: '/admin/appointments',
+  BOOKING_CANCELLATION: '/admin/appointments',
+  BOOKING_RESCHEDULE: '/admin/appointments',
+  QUEUE_STATUS_UPDATE: '/staff/dashboard',
+  APPROACHING_TURN: '/staff/dashboard',
+  QUEUE_CALL: '/staff/dashboard',
+  APPOINTMENT_REMINDER: '/admin/appointments',
   GENERAL: null,
 };
 
@@ -38,16 +49,33 @@ const TYPE_LINK_LABELS: Record<NotificationType, string> = {
   GENERAL: '',
 };
 
+const ADMIN_LINK_LABELS: Record<NotificationType, string> = {
+  ...TYPE_LINK_LABELS,
+  BOOKING_CONFIRMATION: 'View appointments',
+  BOOKING_CANCELLATION: 'View appointments',
+  BOOKING_RESCHEDULE: 'View appointments',
+  APPOINTMENT_REMINDER: 'View appointments',
+};
+
 export const staffNotificationTypeSeverity = (
   type: NotificationType,
 ): StaffNotificationTagSeverity => TYPE_SEVERITIES[type];
 
 export const staffNotificationRoute = (
   type: NotificationType,
-): string | null => TYPE_ROUTES[type];
+  role?: string | null,
+): string | null =>
+  role?.toUpperCase() === 'ADMIN'
+    ? ADMIN_TYPE_ROUTES[type]
+    : STAFF_TYPE_ROUTES[type];
 
-export const staffNotificationLinkLabel = (type: NotificationType): string =>
-  TYPE_LINK_LABELS[type];
+export const staffNotificationLinkLabel = (
+  type: NotificationType,
+  role?: string | null,
+): string =>
+  role?.toUpperCase() === 'ADMIN'
+    ? ADMIN_LINK_LABELS[type]
+    : TYPE_LINK_LABELS[type];
 
 @Injectable({ providedIn: 'root' })
 export class StaffNotificationsStore extends UserNotificationsStoreBase {

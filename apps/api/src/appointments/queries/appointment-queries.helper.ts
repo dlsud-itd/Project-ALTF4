@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { AccessRole, QueueStatus } from '@prisma/client';
+import { AccessRole, AppointmentStatus, QueueStatus } from '@prisma/client';
 import {
   ACTIVE_QUEUE_STATUSES,
   DEFAULT_SERVICE_DURATION_MINUTES,
@@ -70,8 +70,26 @@ export async function findAppointmentsFlow(
   });
   const now = new Date();
 
+  const seenSingleCapacitySlots = new Set<number>();
+  const visibleAppointments =
+    role === AccessRole.PATIENT
+      ? appointments
+      : appointments.filter((appt) => {
+          if (
+            appt.status !== AppointmentStatus.BOOKED ||
+            appt.slot.capacity > 1
+          ) {
+            return true;
+          }
+          if (seenSingleCapacitySlots.has(appt.slot.id)) {
+            return false;
+          }
+          seenSingleCapacitySlots.add(appt.slot.id);
+          return true;
+        });
+
   const activeQueueIds = new Set(
-    appointments.flatMap((appointment) =>
+    visibleAppointments.flatMap((appointment) =>
       appointment.queueEntries.map((entry) => entry.dailyQueueId),
     ),
   );
@@ -93,7 +111,7 @@ export async function findAppointmentsFlow(
   );
 
   const formattedAppointments = await Promise.all(
-    appointments.map(async (appt) => {
+    visibleAppointments.map(async (appt) => {
       const isPast = isSlotPast(appt.slot.clinicDate, appt.slot.endTime, now);
       const activeEntries = isPast ? [] : appt.queueEntries;
       const reservedQueueEntries = await Promise.all(

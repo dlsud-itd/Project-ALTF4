@@ -88,6 +88,7 @@ describe('Notifications user isolation (e2e)', () => {
     {
       id: 1,
       userId: 10,
+      recipientRole: AccessRole.PATIENT,
       type: NotificationType.BOOKING_CONFIRMATION,
       title: 'Booking confirmed',
       message: 'Private notification for Patient One',
@@ -100,6 +101,7 @@ describe('Notifications user isolation (e2e)', () => {
     {
       id: 2,
       userId: 20,
+      recipientRole: AccessRole.PATIENT,
       type: NotificationType.QUEUE_CALL,
       title: 'Your turn is here',
       message: 'Private notification for Patient Two',
@@ -112,6 +114,7 @@ describe('Notifications user isolation (e2e)', () => {
     {
       id: 3,
       userId: 30,
+      recipientRole: AccessRole.STAFF,
       type: NotificationType.BOOKING_CONFIRMATION,
       title: 'Booking confirmed',
       message: 'Private notification for Staff One',
@@ -124,6 +127,7 @@ describe('Notifications user isolation (e2e)', () => {
     {
       id: 4,
       userId: 40,
+      recipientRole: AccessRole.STAFF,
       type: NotificationType.BOOKING_CANCELLATION,
       title: 'Booking cancelled',
       message: 'Private notification for Staff Two',

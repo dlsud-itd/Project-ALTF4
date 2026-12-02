@@ -173,13 +173,24 @@ export class StaffDashboardFacade {
     this.appointmentsService.getAppointments().subscribe({
       next: (response): void => {
         const today = formatClinicDate(new Date());
+        const seenSingleCapacitySlots = new Set<number>();
         this.appointments.set(
           response.appointments
-            .filter(
-              (appointment) =>
-                appointment.status === UPCOMING_APPOINTMENT_STATUS &&
-                appointment.slot.clinicDate >= today,
-            )
+            .filter((appointment) => {
+              if (
+                appointment.status !== UPCOMING_APPOINTMENT_STATUS ||
+                appointment.slot.clinicDate < today
+              ) {
+                return false;
+              }
+              if (appointment.slot.capacity <= 1) {
+                if (seenSingleCapacitySlots.has(appointment.slot.id)) {
+                  return false;
+                }
+                seenSingleCapacitySlots.add(appointment.slot.id);
+              }
+              return true;
+            })
             .map((appointment): StaffAppointmentRow => ({
               id: appointment.id,
               patientName: appointment.patient.fullName,

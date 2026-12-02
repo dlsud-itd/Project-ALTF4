@@ -17,6 +17,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { AccessRole } from '@prisma/client';
 import { AuthenticatedUser } from '../auth/jwt.strategy';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ListNotificationsQueryDto } from './dto/list-notifications-query.dto';
@@ -42,7 +43,11 @@ export class NotificationsController {
     @Request() request: { user: AuthenticatedUser },
     @Query() query: ListNotificationsQueryDto,
   ): Promise<NotificationsListResponseDto> {
-    return this.notificationsService.listForUser(request.user.id, query);
+    return this.notificationsService.listForUser(
+      request.user.id,
+      query,
+      request.user.role as AccessRole,
+    );
   }
 
   @Get('unread-count')
@@ -51,7 +56,10 @@ export class NotificationsController {
   async getUnreadCount(
     @Request() request: { user: AuthenticatedUser },
   ): Promise<UnreadCountResponseDto> {
-    return this.notificationsService.getUnreadCount(request.user.id);
+    return this.notificationsService.getUnreadCount(
+      request.user.id,
+      request.user.role as AccessRole,
+    );
   }
 
   @Sse('stream')
@@ -61,7 +69,10 @@ export class NotificationsController {
   stream(
     @Request() request: { user: AuthenticatedUser },
   ): Observable<MessageEvent> {
-    return this.notificationsService.getUserNotificationStream(request.user.id);
+    return this.notificationsService.getUserNotificationStream(
+      request.user.id,
+      request.user.role as AccessRole,
+    );
   }
 
   @Patch('read-all')
@@ -70,7 +81,10 @@ export class NotificationsController {
   async markAllAsRead(
     @Request() request: { user: AuthenticatedUser },
   ): Promise<MarkAllNotificationsReadResponseDto> {
-    return this.notificationsService.markAllAsRead(request.user.id);
+    return this.notificationsService.markAllAsRead(
+      request.user.id,
+      request.user.role as AccessRole,
+    );
   }
 
   @Patch(':id/read')
@@ -84,6 +98,7 @@ export class NotificationsController {
     return this.notificationsService.markAsRead(
       request.user.id,
       notificationId,
+      request.user.role as AccessRole,
     );
   }
 }

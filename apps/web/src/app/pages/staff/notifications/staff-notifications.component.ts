@@ -9,6 +9,7 @@ import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Tag } from 'primeng/tag';
 import { NotificationType } from '@core/models';
+import { AuthService } from '@core/services';
 import {
   EmptyStateComponent,
   ErrorStateComponent,
@@ -42,6 +43,7 @@ const SKELETON_LINES = 5;
 })
 export class StaffNotificationsComponent implements OnInit {
   private readonly store = inject(StaffNotificationsStore);
+  private readonly authService = inject(AuthService);
 
   readonly skeletonLines = SKELETON_LINES;
   readonly notifications = this.store.notifications;
@@ -71,10 +73,13 @@ export class StaffNotificationsComponent implements OnInit {
   }
 
   routeFor(type: NotificationType): string | null {
-    return staffNotificationRoute(type);
+    return staffNotificationRoute(type, this.authService.currentUser()?.role);
   }
 
   linkLabel(type: NotificationType): string {
-    return staffNotificationLinkLabel(type);
+    return staffNotificationLinkLabel(
+      type,
+      this.authService.currentUser()?.role,
+    );
   }
 }

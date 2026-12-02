@@ -46,6 +46,7 @@ export const mockPrisma = {
 export const sharedNotification: Notification = {
   id: 12,
   userId: 7,
+  recipientRole: AccessRole.PATIENT,
   type: NotificationType.BOOKING_CONFIRMATION,
   title: 'Booking confirmed',
   message: 'Your appointment is confirmed for 2026-11-21 at 09:30.',

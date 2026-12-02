@@ -460,18 +460,19 @@ $transition-speed: 180ms;
 }
 
 // On wide desktops the queue controls sit in the layout header, just left of
-// the avatar. Narrower screens keep them in a row under the header so they do
-// not collide with the title.
+// the notification bell and avatar. Narrower screens keep them in a row under
+// the header so they do not collide with the title.
 $header-height: 88px;
 $header-side-padding: 2rem;
 $header-avatar-width: 44px;
+$header-bell-width: 44px;
 $header-gap: 0.75rem;
 
 @media (min-width: 1320px) {
   .page-top {
     position: absolute;
     top: 0;
-    right: calc(#{$header-side-padding} + #{$header-avatar-width} + #{$header-gap});
+    right: calc(#{$header-side-padding} + #{$header-avatar-width} + #{$header-bell-width} + (#{$header-gap} * 2));
     width: auto;
     max-width: none;
     height: $header-height;

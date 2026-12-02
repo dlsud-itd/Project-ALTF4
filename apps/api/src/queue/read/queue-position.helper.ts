@@ -50,17 +50,48 @@ export async function getOrderedWaitingEntriesFlow(
       firstName: true,
       lastName: true,
       reasonForVisit: true,
-      appointment: { select: { slot: { select: { clinicDate: true } } } },
+      appointment: {
+        select: {
+          status: true,
+          slotId: true,
+          slot: {
+            select: {
+              clinicDate: true,
+              capacity: true,
+            },
+          },
+        },
+      },
     },
   });
 
+  const seenSingleCapacitySlots = new Set<number>();
   return entries.filter((entry) => {
-    const apptDate = (
-      entry as { appointment?: { slot?: { clinicDate?: Date } } | null }
-    ).appointment?.slot?.clinicDate;
-    if (!apptDate) return true;
-    const apptDateStr = apptDate.toISOString().split('T')[0];
-    return apptDateStr === targetDateStr && apptDateStr === todayStr;
+    const appt = (
+      entry as {
+        appointment?: {
+          status?: string;
+          slotId?: number;
+          slot?: { clinicDate?: Date; capacity?: number };
+        } | null;
+      }
+    ).appointment;
+    if (!appt) return true;
+    if (appt.status && appt.status !== 'BOOKED') return false;
+    const apptDate = appt.slot?.clinicDate;
+    if (apptDate) {
+      const apptDateStr = apptDate.toISOString().split('T')[0];
+      if (apptDateStr !== targetDateStr || apptDateStr !== todayStr) {
+        return false;
+      }
+    }
+    if (appt.slotId && (appt.slot?.capacity ?? 1) <= 1) {
+      if (seenSingleCapacitySlots.has(appt.slotId)) {
+        return false;
+      }
+      seenSingleCapacitySlots.add(appt.slotId);
+    }
+    return true;
   });
 }
 

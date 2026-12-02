@@ -231,6 +231,7 @@ model QueueStatusHistory {
 model Notification {
   id            Int              @id @default(autoincrement())
   userId        Int              @map("user_id")
+  recipientRole AccessRole       @default(PATIENT) @map("recipient_role")
   type          NotificationType
   title         String           @db.VarChar(150)
   message       String           @db.Text
@@ -245,6 +246,7 @@ model Notification {
   queueEntry  QueueEntry?  @relation(fields: [queueEntryId], references: [id], onDelete: SetNull)
 
   @@index([userId, isRead, createdAt])
+  @@index([userId, recipientRole, isRead, createdAt])
   @@map("notification")
 }
 

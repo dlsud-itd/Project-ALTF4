@@ -22,30 +22,41 @@ export class StaffNotificationsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  getStreamForStaff(userId: number): Observable<MessageEvent> {
-    return this.notifications.getUserNotificationStream(userId);
+  getStreamForStaff(
+    userId: number,
+    recipientRole: AccessRole,
+  ): Observable<MessageEvent> {
+    return this.notifications.getUserNotificationStream(userId, recipientRole);
   }
 
   listForStaff(
     userId: number,
     query: ListNotificationsQueryDto,
+    recipientRole: AccessRole,
   ): Promise<NotificationsListResponseDto> {
-    return this.notifications.listForUser(userId, query);
+    return this.notifications.listForUser(userId, query, recipientRole);
   }
 
-  getUnreadCountForStaff(userId: number): Promise<{ unreadCount: number }> {
-    return this.notifications.getUnreadCount(userId);
+  getUnreadCountForStaff(
+    userId: number,
+    recipientRole: AccessRole,
+  ): Promise<{ unreadCount: number }> {
+    return this.notifications.getUnreadCount(userId, recipientRole);
   }
 
   markAsReadForStaff(
     userId: number,
     notificationId: number,
+    recipientRole: AccessRole,
   ): Promise<NotificationResponseDto> {
-    return this.notifications.markAsRead(userId, notificationId);
+    return this.notifications.markAsRead(userId, notificationId, recipientRole);
   }
 
-  markAllAsReadForStaff(userId: number): Promise<{ updatedCount: number }> {
-    return this.notifications.markAllAsRead(userId);
+  markAllAsReadForStaff(
+    userId: number,
+    recipientRole: AccessRole,
+  ): Promise<{ updatedCount: number }> {
+    return this.notifications.markAllAsRead(userId, recipientRole);
   }
 
   async notifyActiveStaff(

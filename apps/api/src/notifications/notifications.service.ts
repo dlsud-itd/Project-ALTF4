@@ -25,9 +25,28 @@ import {
 
 const SSE_HEARTBEAT_INTERVAL_MS = 25_000;
 
+const ACCESS_ROLE_BY_RECIPIENT_ROLE: Record<
+  NotificationRecipientRole,
+  AccessRole
+> = {
+  [NotificationRecipientRole.PATIENT]: AccessRole.PATIENT,
+  [NotificationRecipientRole.STAFF]: AccessRole.STAFF,
+  [NotificationRecipientRole.ADMIN]: AccessRole.ADMIN,
+};
+
+const RECIPIENT_ROLE_BY_ACCESS_ROLE: Record<
+  AccessRole,
+  NotificationRecipientRole
+> = {
+  [AccessRole.PATIENT]: NotificationRecipientRole.PATIENT,
+  [AccessRole.STAFF]: NotificationRecipientRole.STAFF,
+  [AccessRole.ADMIN]: NotificationRecipientRole.ADMIN,
+};
+
 export interface NotificationRecipientIds {
   [NotificationRecipientRole.PATIENT]?: readonly number[];
   [NotificationRecipientRole.STAFF]?: readonly number[];
+  [NotificationRecipientRole.ADMIN]?: readonly number[];
 }
 
 interface NotificationRecipientRecord {
@@ -40,6 +59,7 @@ interface NotificationRecipientRecord {
 
 interface UserNotificationStreamItem {
   userId: number;
+  recipientRole: AccessRole;
   payload: NotificationPayload;
 }
 
@@ -55,9 +75,16 @@ export class NotificationsService {
     @Optional() private readonly smsChannel?: SmsChannelService,
   ) {}
 
-  getUserNotificationStream(userId: number): Observable<MessageEvent> {
+  getUserNotificationStream(
+    userId: number,
+    recipientRole?: AccessRole,
+  ): Observable<MessageEvent> {
     const notifications$ = this.userNotificationEvents$.pipe(
-      filter((item) => item.userId === userId),
+      filter(
+        (item) =>
+          item.userId === userId &&
+          (!recipientRole || item.recipientRole === recipientRole),
+      ),
       map((item) => ({
         type: 'notification:created',
         data: {
@@ -101,11 +128,7 @@ export class NotificationsService {
       where: {
         id: { in: requestedIds },
         role: {
-          in: allowedRoles.map((role) =>
-            role === NotificationRecipientRole.PATIENT
-              ? AccessRole.PATIENT
-              : AccessRole.STAFF,
-          ),
+          in: allowedRoles.map((role) => ACCESS_ROLE_BY_RECIPIENT_ROLE[role]),
         },
       },
       select: {
@@ -121,26 +144,43 @@ export class NotificationsService {
       return 0;
     }
 
-    const payload = buildNotificationPayload(event);
-    const result = await this.prisma.notification.createMany({
-      data: recipients.map(({ id }) => ({ ...payload, userId: id })),
+    const rows = recipients.map((recipient) => {
+      const accessRole = recipient.role ?? AccessRole.PATIENT;
+      const payload = buildNotificationPayload(
+        event,
+        RECIPIENT_ROLE_BY_ACCESS_ROLE[accessRole],
+      );
+      return {
+        recipient,
+        accessRole,
+        payload,
+      };
     });
 
-    for (const recipient of recipients) {
+    const result = await this.prisma.notification.createMany({
+      data: rows.map(({ recipient, accessRole, payload }) => ({
+        ...payload,
+        userId: recipient.id,
+        recipientRole: accessRole,
+      })),
+    });
+
+    for (const { recipient, accessRole, payload } of rows) {
       this.userNotificationEvents$.next({
         userId: recipient.id,
+        recipientRole: accessRole,
         payload,
       });
-    }
 
-    void this.dispatchExternalChannels(
-      recipients,
-      payload,
-      options?.skipEmail,
-    ).catch((error) => {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`External notification dispatch error: ${reason}`);
-    });
+      void this.dispatchExternalChannels(
+        [recipient],
+        payload,
+        options?.skipEmail,
+      ).catch((error) => {
+        const reason = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`External notification dispatch error: ${reason}`);
+      });
+    }
 
     return result.count;
   }
@@ -206,9 +246,11 @@ export class NotificationsService {
   async listForUser(
     userId: number,
     query: ListNotificationsQueryDto,
+    recipientRole?: AccessRole,
   ): Promise<NotificationsListResponseDto> {
+    const scope = this.userScopeFilter(userId, recipientRole);
     const where: Prisma.NotificationWhereInput = {
-      ...this.userScopeFilter(userId),
+      ...scope,
       ...(query.unreadOnly === 'true' ? { isRead: false } : {}),
     };
     const [notifications, totalCount, unreadCount] = await Promise.all([
@@ -220,7 +262,7 @@ export class NotificationsService {
       }),
       this.prisma.notification.count({ where }),
       this.prisma.notification.count({
-        where: { ...this.userScopeFilter(userId), isRead: false },
+        where: { ...scope, isRead: false },
       }),
     ]);
 
@@ -235,9 +277,12 @@ export class NotificationsService {
     };
   }
 
-  async getUnreadCount(userId: number): Promise<{ unreadCount: number }> {
+  async getUnreadCount(
+    userId: number,
+    recipientRole?: AccessRole,
+  ): Promise<{ unreadCount: number }> {
     const unreadCount = await this.prisma.notification.count({
-      where: { ...this.userScopeFilter(userId), isRead: false },
+      where: { ...this.userScopeFilter(userId, recipientRole), isRead: false },
     });
     return { unreadCount };
   }
@@ -245,10 +290,12 @@ export class NotificationsService {
   async markAsRead(
     userId: number,
     notificationId: number,
+    recipientRole?: AccessRole,
   ): Promise<NotificationResponseDto> {
     const notification = await this.findOwnedNotificationOrThrow(
       userId,
       notificationId,
+      recipientRole,
     );
 
     if (notification.isRead) {
@@ -257,7 +304,7 @@ export class NotificationsService {
 
     await this.prisma.notification.updateMany({
       where: {
-        ...this.userScopeFilter(userId),
+        ...this.userScopeFilter(userId, recipientRole),
         id: notificationId,
         isRead: false,
       },
@@ -267,29 +314,37 @@ export class NotificationsService {
     const updatedNotification = await this.findOwnedNotificationOrThrow(
       userId,
       notificationId,
+      recipientRole,
     );
     return this.toResponseDto(updatedNotification);
   }
 
-  async markAllAsRead(userId: number): Promise<{ updatedCount: number }> {
+  async markAllAsRead(
+    userId: number,
+    recipientRole?: AccessRole,
+  ): Promise<{ updatedCount: number }> {
     const result = await this.prisma.notification.updateMany({
-      where: { ...this.userScopeFilter(userId), isRead: false },
+      where: { ...this.userScopeFilter(userId, recipientRole), isRead: false },
       data: { isRead: true, readAt: new Date() },
     });
     return { updatedCount: result.count };
   }
 
-  private userScopeFilter(userId: number): Prisma.NotificationWhereInput {
-    return { userId };
+  private userScopeFilter(
+    userId: number,
+    recipientRole?: AccessRole,
+  ): Prisma.NotificationWhereInput {
+    return recipientRole ? { userId, recipientRole } : { userId };
   }
 
   private async findOwnedNotificationOrThrow(
     userId: number,
     notificationId: number,
+    recipientRole?: AccessRole,
   ): Promise<Notification> {
     const notification = await this.prisma.notification.findFirst({
       where: {
-        ...this.userScopeFilter(userId),
+        ...this.userScopeFilter(userId, recipientRole),
         id: notificationId,
       },
     });

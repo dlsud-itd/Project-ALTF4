@@ -119,7 +119,7 @@ describe('AppointmentsService – bookAppointment', () => {
       startTime: '09:00', endTime: '09:30', capacity: 2, isBookable: true, appointments: [],
     });
     await expect(service.bookAppointment(patientId, dto)).rejects.toThrow(ConflictException);
-    expect(mockPrismaService.$transaction).not.toHaveBeenCalled();
+    expect(mockPrismaService.appointment.create).not.toHaveBeenCalled();
   });
 
   it('rejects booking when slot is full (capacity reached)', async () => {
@@ -145,6 +145,100 @@ describe('AppointmentsService – bookAppointment', () => {
     });
     mockPrismaService.appointment.findFirst.mockResolvedValue({ id: 42, patientId, status: AppointmentStatus.BOOKED });
     await expect(service.bookAppointment(patientId, dto)).rejects.toThrow(ConflictException);
+  });
+
+  it('allows only one of two concurrent bookings for a 1-capacity slot', async () => {
+    const slotRow = {
+      id: 10,
+      clinic_date: new Date('2026-11-12T00:00:00.000Z'),
+      start_time: '09:00',
+      end_time: '09:30',
+      capacity: 1,
+      is_bookable: true,
+    };
+    const createdAppointments: { id: number; patientId: number; slotId: number }[] = [];
+    const createdQueueEntries: { id: number; appointmentId: number }[] = [];
+
+    // Serialize transaction callbacks like PostgreSQL FOR UPDATE row locking.
+    let txLock = Promise.resolve();
+    mockPrismaService.$transaction.mockImplementation((...args: unknown[]) => {
+      const callback = args[0] as (tx: typeof mockPrismaService) => Promise<unknown>;
+      const next = txLock.then(() => callback(mockPrismaService));
+      txLock = next.then(
+        () => undefined,
+        () => undefined,
+      );
+      return next;
+    });
+
+    mockPrismaService.$queryRaw.mockImplementation((...args: unknown[]) => {
+      const sqlStrings = args[0] as TemplateStringsArray;
+      const sql = sqlStrings?.join(' ') ?? '';
+      if (sql.includes('FROM "clinic_slot"')) {
+        return Promise.resolve([slotRow]);
+      }
+      return Promise.resolve([]);
+    });
+    mockPrismaService.appointment.count.mockImplementation(() =>
+      Promise.resolve(createdAppointments.length),
+    );
+    mockPrismaService.appointment.findMany.mockResolvedValue([]);
+    mockPrismaService.appointment.findFirst.mockResolvedValue(null);
+    mockPrismaService.user.findUnique.mockResolvedValue({ fullName: 'Patient' });
+    mockPrismaService.dailyQueue.findUnique.mockResolvedValue({
+      id: 21,
+      nextNumber: 1,
+      fallbackServiceMinutes: 15,
+    });
+    mockPrismaService.dailyQueue.update.mockResolvedValue({
+      id: 21,
+      nextNumber: 2,
+      fallbackServiceMinutes: 15,
+    });
+    mockPrismaService.appointment.create.mockImplementation((...args: unknown[]) => {
+      const data = (args[0] as { data: { patientId: number; slotId: number } }).data;
+      const record = {
+        id: createdAppointments.length + 1,
+        patientId: data.patientId,
+        slotId: data.slotId,
+        status: AppointmentStatus.BOOKED,
+        createdAt: new Date('2026-10-31T00:00:00.000Z'),
+      };
+      createdAppointments.push(record);
+      return Promise.resolve(record);
+    });
+    mockPrismaService.queueEntry.create.mockImplementation((...args: unknown[]) => {
+      const data = (args[0] as { data: { appointmentId: number } }).data;
+      const entry = {
+        id: createdQueueEntries.length + 1,
+        appointmentId: data.appointmentId,
+        ticketNumber: 'A-001',
+        createdAt: new Date('2026-10-31T00:00:00.000Z'),
+      };
+      createdQueueEntries.push(entry);
+      return Promise.resolve(entry);
+    });
+    mockPrismaService.queueEntry.count.mockResolvedValue(0);
+    mockPrismaService.auditLog.create.mockResolvedValue({ id: 1 });
+
+    const outcomes = await Promise.allSettled([
+      service.bookAppointment(101, dto),
+      service.bookAppointment(102, dto),
+    ]);
+
+    const fulfilled = outcomes.filter((o) => o.status === 'fulfilled');
+    const rejected = outcomes.filter(
+      (o): o is PromiseRejectedResult => o.status === 'rejected',
+    );
+
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(createdAppointments).toHaveLength(1);
+    expect(createdQueueEntries).toHaveLength(1);
+    expect(rejected[0].reason).toMatchObject({
+      status: 409,
+      response: expect.objectContaining({ code: 'SLOT_UNAVAILABLE' }),
+    });
   });
 
   it('dispatches BOOKING_CONFIRMATION when a patient books an appointment', async () => {
@@ -178,7 +272,7 @@ describe('AppointmentsService – bookAppointment', () => {
 
     expect(notificationsMock.createForRecipients).toHaveBeenCalledWith(
       { type: NotificationType.BOOKING_CONFIRMATION, context: { appointmentId: 55, appointmentDate: '2026-12-01', appointmentTime: '09:00' } },
-      { [NotificationRecipientRole.PATIENT]: [101] },
+      expect.objectContaining({ [NotificationRecipientRole.PATIENT]: [101] }),
     );
   });
 });

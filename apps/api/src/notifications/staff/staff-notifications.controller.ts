@@ -48,7 +48,11 @@ export class StaffNotificationsController {
     @Request() request: { user: AuthenticatedUser },
     @Query() query: ListNotificationsQueryDto,
   ): Promise<NotificationsListResponseDto> {
-    return this.staffNotificationsService.listForStaff(request.user.id, query);
+    return this.staffNotificationsService.listForStaff(
+      request.user.id,
+      query,
+      request.user.role as AccessRole,
+    );
   }
 
   @Get('unread-count')
@@ -59,6 +63,7 @@ export class StaffNotificationsController {
   ): Promise<UnreadCountResponseDto> {
     return this.staffNotificationsService.getUnreadCountForStaff(
       request.user.id,
+      request.user.role as AccessRole,
     );
   }
 
@@ -69,7 +74,10 @@ export class StaffNotificationsController {
   stream(
     @Request() request: { user: AuthenticatedUser },
   ): Observable<MessageEvent> {
-    return this.staffNotificationsService.getStreamForStaff(request.user.id);
+    return this.staffNotificationsService.getStreamForStaff(
+      request.user.id,
+      request.user.role as AccessRole,
+    );
   }
 
   @Patch('read-all')
@@ -82,6 +90,7 @@ export class StaffNotificationsController {
   ): Promise<MarkAllNotificationsReadResponseDto> {
     return this.staffNotificationsService.markAllAsReadForStaff(
       request.user.id,
+      request.user.role as AccessRole,
     );
   }
 
@@ -96,6 +105,7 @@ export class StaffNotificationsController {
     return this.staffNotificationsService.markAsReadForStaff(
       request.user.id,
       notificationId,
+      request.user.role as AccessRole,
     );
   }
 }
