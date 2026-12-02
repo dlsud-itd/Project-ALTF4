@@ -3,10 +3,11 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NotificationType } from '@prisma/client';
 import {
   MILLISECONDS_PER_MINUTE,
   MILLISECONDS_PER_SECOND,
@@ -19,9 +20,15 @@ import {
   PASSWORD_RESET_TOKEN_EXPIRY_MINUTES,
 } from '../common/clinic.constants';
 import { successResponse } from '../common/api-response';
+import { isValidPhMobile } from '../common/phone-number.util';
 import { EmailChannelService } from '../notifications/channels/email-channel.service';
-import { buildPasswordResetOtpEmail } from '../notifications/notification-events';
+import { SmsChannelService } from '../notifications/channels/sms-channel.service';
+import {
+  buildPasswordResetOtpEmail,
+  buildPasswordResetOtpSms,
+} from '../notifications/notification-events';
 import { PrismaService } from '../prisma/prisma.service';
+import { deliverOtpCode, OtpDeliveryChannel } from './otp-delivery.util';
 import {
   generateNumericOtp,
   generateResetProofToken,
@@ -32,9 +39,12 @@ import { hashPassword } from './password.util';
 
 const GENERIC_OTP_SENT_MESSAGE =
   'If this email is registered, a verification code has been sent.';
+const GENERIC_SMS_OTP_SENT_MESSAGE =
+  'If this account is registered with a valid mobile number, an SMS verification code has been sent.';
 
 @Injectable()
 export class PasswordResetService {
+  private readonly logger = new Logger(PasswordResetService.name);
   private readonly otpExpiryMinutes: number;
   private readonly maxAttempts: number;
   private readonly resendCooldownSeconds: number;
@@ -48,6 +58,7 @@ export class PasswordResetService {
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     private readonly emailChannel: EmailChannelService,
+    @Optional() private readonly smsChannel?: SmsChannelService,
   ) {
     this.otpExpiryMinutes = this.parsePositiveInt(
       this.configService.get<string>('PASSWORD_RESET_OTP_EXPIRY_MINUTES'),
@@ -67,7 +78,11 @@ export class PasswordResetService {
       'clinicqueue-dev-secret-key-change-in-production';
   }
 
-  async requestReset(rawEmail: string, clientIp: string) {
+  async requestReset(
+    rawEmail: string,
+    clientIp: string,
+    channel: OtpDeliveryChannel = OtpDeliveryChannel.EMAIL,
+  ) {
     await this.cleanupExpiredRecords();
 
     const normalizedEmail = rawEmail.trim().toLowerCase();
@@ -98,9 +113,17 @@ export class PasswordResetService {
       nowMs + this.resendCooldownSeconds * MILLISECONDS_PER_SECOND,
     );
 
+    const genericMessage =
+      channel === OtpDeliveryChannel.SMS
+        ? GENERIC_SMS_OTP_SENT_MESSAGE
+        : GENERIC_OTP_SENT_MESSAGE;
+
     const user = await this.findActiveUserByEmail(normalizedEmail);
-    if (!user) {
-      return successResponse(GENERIC_OTP_SENT_MESSAGE, {
+    if (
+      !user ||
+      (channel === OtpDeliveryChannel.SMS && !isValidPhMobile(user.phoneNumber))
+    ) {
+      return successResponse(genericMessage, {
         cooldownSeconds: this.resendCooldownSeconds,
       });
     }
@@ -132,15 +155,29 @@ export class PasswordResetService {
       otpCode,
       this.otpExpiryMinutes,
     );
-    const sent = await this.emailChannel.send({
-      to: user.email,
-      recipientName: user.fullName,
-      type: NotificationType.GENERAL,
-      title: emailTemplate.title,
-      message: emailTemplate.message,
+    const smsTemplate = buildPasswordResetOtpSms(
+      otpCode,
+      this.otpExpiryMinutes,
+    );
+    const sent = await deliverOtpCode({
+      channel,
+      emailChannel: this.emailChannel,
+      smsChannel: this.smsChannel,
+      recipient: user,
+      emailTemplate,
+      smsTemplate,
     });
 
     if (!sent) {
+      if (channel === OtpDeliveryChannel.SMS && !this.smsChannel?.isEnabled()) {
+        this.logger.warn(
+          'Password reset SMS skipped: SmsChannelService is disabled (check SMS_ENABLED and SMS_API_KEY and restart the API if .env changed).',
+        );
+      } else {
+        this.logger.warn(
+          `Password reset delivery failed for userId=${user.id} via ${channel}.`,
+        );
+      }
       await this.prisma.passwordResetOtp.delete({
         where: { id: createdRecord.id },
       });
@@ -150,7 +187,7 @@ export class PasswordResetService {
       );
     }
 
-    return successResponse(GENERIC_OTP_SENT_MESSAGE, {
+    return successResponse(genericMessage, {
       cooldownSeconds: this.resendCooldownSeconds,
     });
   }
@@ -299,7 +336,7 @@ export class PasswordResetService {
         email: normalizedEmail,
         isActive: true,
       },
-      select: { id: true, email: true, fullName: true },
+      select: { id: true, email: true, fullName: true, phoneNumber: true },
     });
   }
 
