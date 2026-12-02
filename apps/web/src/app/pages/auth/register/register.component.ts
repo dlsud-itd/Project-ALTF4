@@ -13,6 +13,7 @@ import { ClinicAffiliation, RegisterResponse } from '@core/models';
 import { AuthService } from '@core/services';
 import { getErrorMessage, normalizePhMobile, phMobileValidator } from '@core/utils';
 import {
+  AffiliationOption,
   AffiliationSelectorComponent,
   AuthBrandComponent,
   AuthCardComponent,
@@ -51,6 +52,11 @@ export class RegisterComponent {
 
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+
+  readonly affiliationOptions: AffiliationOption[] = [
+    { label: 'Student', value: ClinicAffiliation.STUDENT },
+    { label: 'Faculty', value: ClinicAffiliation.FACULTY },
+  ];
 
   readonly form = this.fb.nonNullable.group(
     {

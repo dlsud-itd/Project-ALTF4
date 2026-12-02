@@ -149,7 +149,10 @@
 
       <div class="field">
         <span class="field-label">Affiliation</span>
-        <app-affiliation-selector [control]="form.controls.affiliation" />
+        <app-affiliation-selector
+          [control]="form.controls.affiliation"
+          [options]="affiliationOptions"
+        />
       </div>
 
       <p-button

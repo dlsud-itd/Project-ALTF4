@@ -47,6 +47,15 @@ describe('RegisterComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should only display Student and Faculty affiliation options', () => {
+    const labels = Array.from(
+      fixture.nativeElement.querySelectorAll('app-affiliation-selector .p-togglebutton')
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+
+    expect(labels).toEqual(['Student', 'Faculty']);
+    expect(labels).not.toContain('Staff');
+  });
+
   describe('form validation', () => {
     it('should initialize with an invalid empty form', () => {
       expect(component.form.valid).toBeFalse();

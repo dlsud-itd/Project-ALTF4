@@ -3,7 +3,13 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { SelectButton } from 'primeng/selectbutton';
 import { ClinicAffiliation } from '@core/models';
 
-type AffiliationOption = { label: string; value: ClinicAffiliation };
+export type AffiliationOption = { label: string; value: ClinicAffiliation };
+
+const DEFAULT_AFFILIATION_OPTIONS: AffiliationOption[] = [
+    { label: 'Student', value: ClinicAffiliation.STUDENT },
+    { label: 'Faculty', value: ClinicAffiliation.FACULTY },
+    { label: 'Staff', value: ClinicAffiliation.STAFF },
+];
 
 @Component({
     selector: 'app-affiliation-selector',
@@ -11,7 +17,7 @@ type AffiliationOption = { label: string; value: ClinicAffiliation };
     imports: [ReactiveFormsModule, SelectButton],
     template: `
     <p-selectbutton
-      [options]="options"
+      [options]="options()"
       optionLabel="label"
       optionValue="value"
       [allowEmpty]="false"
@@ -47,10 +53,5 @@ type AffiliationOption = { label: string; value: ClinicAffiliation };
 })
 export class AffiliationSelectorComponent {
     readonly control = input.required<FormControl<ClinicAffiliation>>();
-
-    readonly options: AffiliationOption[] = [
-        { label: 'Student', value: ClinicAffiliation.STUDENT },
-        { label: 'Faculty', value: ClinicAffiliation.FACULTY },
-        { label: 'Staff', value: ClinicAffiliation.STAFF },
-    ];
+    readonly options = input<AffiliationOption[]>(DEFAULT_AFFILIATION_OPTIONS);
 }
