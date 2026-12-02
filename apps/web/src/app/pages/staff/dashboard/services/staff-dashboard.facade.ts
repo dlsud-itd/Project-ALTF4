@@ -111,7 +111,8 @@ export class StaffDashboardFacade {
   readonly isAppointmentsLoading = signal<boolean>(false);
   readonly hasAppointmentsError = signal<boolean>(false);
   readonly hasAppointments = computed(
-    (): boolean => this.appointments().length > 0 || this.pastAppointments().length > 0,
+    (): boolean =>
+      this.appointments().length > 0 || this.pastAppointments().length > 0,
   );
   readonly isQueueActive = signal<boolean>(true);
   readonly callNextClosedReason = signal<string | null>(null);
@@ -179,7 +180,8 @@ export class StaffDashboardFacade {
             .filter((appointment) => {
               if (
                 appointment.status !== UPCOMING_APPOINTMENT_STATUS ||
-                appointment.slot.clinicDate < today
+                appointment.slot.clinicDate < today ||
+                Boolean(appointment.slot.isExpired)
               ) {
                 return false;
               }
@@ -212,7 +214,8 @@ export class StaffDashboardFacade {
             .filter(
               (appointment) =>
                 appointment.status !== UPCOMING_APPOINTMENT_STATUS ||
-                appointment.slot.clinicDate < today,
+                appointment.slot.clinicDate < today ||
+                Boolean(appointment.slot.isExpired),
             )
             .map((appointment): StaffAppointmentRow => ({
               id: appointment.id,
@@ -378,10 +381,6 @@ export class StaffDashboardFacade {
 
   onConfirmComplete(): void {
     this.actions.onConfirmComplete();
-  }
-
-  onMarkNoShow(): void {
-    this.actions.onMarkNoShow();
   }
 
   onCancelEntry(): void {

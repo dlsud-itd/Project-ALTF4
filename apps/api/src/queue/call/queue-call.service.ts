@@ -14,6 +14,25 @@ import { notifyActiveStaffInApp } from '../notifications/queue-staff-notificatio
 import { QueueEventsService } from '../queue-events.service';
 import { GRACE_PERIOD_MS, QueueReadService } from '../queue-read.service';
 import { QueueLifecycleService } from '../queue-lifecycle.service';
+import {
+  isQueueBookingExpired,
+  QueueAppointmentReference,
+} from '../read/queue-position.helper';
+
+const BOOKING_EXPIRED_MESSAGE =
+  'This booking has expired and can no longer be called or completed.';
+
+const APPOINTMENT_EXPIRY_SELECT = {
+  select: {
+    status: true,
+    slot: {
+      select: {
+        clinicDate: true,
+        endTime: true,
+      },
+    },
+  },
+} as const;
 
 @Injectable()
 export class QueueCallService {
@@ -52,11 +71,15 @@ export class QueueCallService {
 
     await this.queueRead.expireCalledEntries(queueId, calledAt);
 
-    const nextEntry = await this.prisma.queueEntry.findFirst({
+    const waitingCandidates = (await this.prisma.queueEntry.findMany({
       where: { dailyQueueId: queueId, status: QueueStatus.WAITING },
       orderBy: [{ createdAt: 'asc' }, { queueNumber: 'asc' }, { id: 'asc' }],
-      select: { id: true },
-    });
+      select: { id: true, appointment: APPOINTMENT_EXPIRY_SELECT },
+    })) as { id: number; appointment?: QueueAppointmentReference }[];
+
+    const nextEntry = waitingCandidates.find(
+      (entry) => !isQueueBookingExpired(entry.appointment, calledAt),
+    );
 
     if (!nextEntry) {
       const activeCall = await this.prisma.queueEntry.findFirst({
@@ -89,10 +112,31 @@ export class QueueCallService {
 
       const entry = await tx.queueEntry.findUnique({
         where: { id: nextEntry.id },
-        select: { id: true, patientId: true, phoneNumber: true, ticketNumber: true, status: true, firstName: true, lastName: true, reasonForVisit: true },
+        select: {
+          id: true,
+          patientId: true,
+          phoneNumber: true,
+          ticketNumber: true,
+          status: true,
+          firstName: true,
+          lastName: true,
+          reasonForVisit: true,
+          appointment: APPOINTMENT_EXPIRY_SELECT,
+        },
       });
       if (!entry) {
         throw new NotFoundException({ code: 'ENTRY_NOT_FOUND', message: 'Queue entry not found.' });
+      }
+      if (
+        isQueueBookingExpired(
+          (entry as { appointment?: QueueAppointmentReference }).appointment,
+          calledAt,
+        )
+      ) {
+        throw new ConflictException({
+          code: 'BOOKING_EXPIRED',
+          message: BOOKING_EXPIRED_MESSAGE,
+        });
       }
       await this.queueRead.recordStatusHistory(tx, entry.id, QueueStatus.CALLED);
       return entry;
@@ -133,11 +177,29 @@ export class QueueCallService {
     const currentEntry = await this.prisma.queueEntry.findFirst({
       where: { dailyQueueId: queueId, status: QueueStatus.CALLED },
       orderBy: { calledAt: 'desc' },
-      select: { id: true, patientId: true, phoneNumber: true, ticketNumber: true, roomNumber: true, calledAt: true },
+      select: {
+        id: true,
+        patientId: true,
+        phoneNumber: true,
+        ticketNumber: true,
+        roomNumber: true,
+        calledAt: true,
+        appointment: APPOINTMENT_EXPIRY_SELECT,
+      },
     });
 
     if (!currentEntry) {
       throw new ConflictException({ code: 'NO_CALLED_PATIENT', message: 'There is no called patient to recall.' });
+    }
+    if (
+      isQueueBookingExpired(
+        (currentEntry as { appointment?: QueueAppointmentReference }).appointment,
+      )
+    ) {
+      throw new ConflictException({
+        code: 'BOOKING_EXPIRED',
+        message: BOOKING_EXPIRED_MESSAGE,
+      });
     }
 
     this.events.emit(queueId, 'queue:called', {
@@ -188,11 +250,24 @@ export class QueueCallService {
       const approaching = await this.prisma.queueEntry.findMany({
         where: { dailyQueueId: queueId, status: QueueStatus.WAITING },
         orderBy: [{ createdAt: 'asc' }, { queueNumber: 'asc' }, { id: 'asc' }],
-        take: 2,
-        select: { id: true, ticketNumber: true, patientId: true, phoneNumber: true },
+        select: {
+          id: true,
+          ticketNumber: true,
+          patientId: true,
+          phoneNumber: true,
+          appointment: APPOINTMENT_EXPIRY_SELECT,
+        },
       });
       if (!Array.isArray(approaching)) return;
-      for (const entry of approaching) {
+      const eligibleApproaching = approaching
+        .filter(
+          (entry) =>
+            !isQueueBookingExpired(
+              (entry as { appointment?: QueueAppointmentReference }).appointment,
+            ),
+        )
+        .slice(0, 2);
+      for (const entry of eligibleApproaching) {
         await this.notifyEntry(entry, {
           type: NotificationType.APPROACHING_TURN,
           context: { queueEntryId: entry.id, ticketNumber: entry.ticketNumber },

@@ -207,4 +207,76 @@ describe('QueueService – updateEntryStatus', () => {
     expect(updateArgs.data.status).toBe(QueueStatus.COMPLETED);
     expect(result.status).toBe(QueueStatus.COMPLETED);
   });
+
+  it('rejects starting consultation or completing an expired booking', async () => {
+    const expiredCalled = makeEntry({
+      status: QueueStatus.CALLED,
+      appointmentId: 50,
+    });
+    const expiredConsulting = makeEntry({
+      status: QueueStatus.IN_CONSULTATION,
+      appointmentId: 50,
+    });
+    const expiredAppointment = {
+      status: 'BOOKED',
+      slot: {
+        clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+        endTime: '09:30',
+      },
+    };
+    tx.appointment.findUnique.mockResolvedValue(expiredAppointment);
+
+    prisma.queueEntry.findFirst.mockResolvedValueOnce(expiredCalled);
+    tx.queueEntry.findFirst.mockResolvedValueOnce(expiredCalled);
+    await expect(
+      service.updateEntryStatus(1, 10, { status: QueueStatus.IN_CONSULTATION }),
+    ).rejects.toMatchObject({
+      response: { code: 'BOOKING_EXPIRED' },
+      status: 409,
+    });
+
+    prisma.queueEntry.findFirst.mockResolvedValueOnce(expiredConsulting);
+    tx.queueEntry.findFirst.mockResolvedValueOnce(expiredConsulting);
+    await expect(
+      service.updateEntryStatus(1, 10, { status: QueueStatus.COMPLETED }),
+    ).rejects.toMatchObject({
+      response: { code: 'BOOKING_EXPIRED' },
+      status: 409,
+    });
+    expect(tx.queueEntry.updateMany).not.toHaveBeenCalled();
+    expect(tx.appointment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('still allows marking an expired called booking as NO_SHOW', async () => {
+    const expiredCalled = makeEntry({
+      status: QueueStatus.CALLED,
+      appointmentId: 50,
+    });
+    const noShow = makeEntry({
+      ...expiredCalled,
+      status: QueueStatus.NO_SHOW,
+      noShowAt: now,
+    });
+    tx.queueEntry.findFirst.mockResolvedValue(expiredCalled);
+    tx.queueEntry.updateMany.mockResolvedValue({ count: 1 });
+    tx.appointment.findUnique.mockResolvedValue({
+      status: 'BOOKED',
+      slot: {
+        clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+        endTime: '09:30',
+      },
+    });
+    tx.queueEntry.findUnique.mockResolvedValue(noShow);
+    prisma.queueEntry.count.mockResolvedValue(0);
+
+    const result = await service.updateEntryStatus(1, 10, {
+      status: QueueStatus.NO_SHOW,
+    });
+
+    expect(result.status).toBe(QueueStatus.NO_SHOW);
+    expect(tx.appointment.updateMany).toHaveBeenCalledWith({
+      where: { id: 50, status: 'BOOKED' },
+      data: { status: 'NO_SHOW' },
+    });
+  });
 });

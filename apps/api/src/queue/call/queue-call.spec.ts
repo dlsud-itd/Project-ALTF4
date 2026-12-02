@@ -29,7 +29,7 @@ describe('QueueService – callNext & recallCurrent', () => {
       calledAt: now,
       graceExpiresAt: new Date(now.getTime() + 180_000),
     });
-    prisma.queueEntry.findFirst.mockResolvedValue(waiting);
+    prisma.queueEntry.findMany.mockResolvedValue([waiting]);
     tx.queueEntry.findFirst.mockResolvedValue(null);
     tx.queueEntry.updateMany.mockResolvedValue({ count: 1 });
     tx.queueEntry.findUnique.mockResolvedValue(called);
@@ -39,11 +39,13 @@ describe('QueueService – callNext & recallCurrent', () => {
       provider: 'Dr. Ana Santos',
     });
 
-    expect(prisma.queueEntry.findFirst).toHaveBeenCalledWith({
-      where: { dailyQueueId: 1, status: QueueStatus.WAITING },
-      orderBy: [{ createdAt: 'asc' }, { queueNumber: 'asc' }, { id: 'asc' }],
-      select: { id: true },
-    });
+    expect(prisma.queueEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { dailyQueueId: 1, status: QueueStatus.WAITING },
+        orderBy: [{ createdAt: 'asc' }, { queueNumber: 'asc' }, { id: 'asc' }],
+        select: expect.objectContaining({ id: true }),
+      }),
+    );
     expect(result.ticket_number).toBe('A-002');
     expect(result.status).toBe(QueueStatus.CALLED);
     expect(result.grace_period_ms).toBe(180_000);
@@ -75,7 +77,7 @@ describe('QueueService – callNext & recallCurrent', () => {
   it('records a linked appointment queue entry as CALLED without completing the appointment', async () => {
     const waiting = makeEntry({ appointmentId: 55, status: QueueStatus.WAITING });
     const called = makeEntry({ ...waiting, status: QueueStatus.CALLED, calledAt: now });
-    prisma.queueEntry.findFirst.mockResolvedValue(waiting);
+    prisma.queueEntry.findMany.mockResolvedValue([waiting]);
     tx.queueEntry.findFirst.mockResolvedValue(null);
     tx.queueEntry.updateMany.mockResolvedValue({ count: 1 });
     tx.queueEntry.findUnique.mockResolvedValue(called);
@@ -90,10 +92,76 @@ describe('QueueService – callNext & recallCurrent', () => {
     expect(tx.appointment.updateMany).not.toHaveBeenCalled();
   });
 
+  it('skips expired bookings and calls the next eligible waiting entry', async () => {
+    const expiredBooking = makeEntry({
+      id: 19,
+      queueNumber: 1,
+      ticketNumber: 'A-001',
+      appointmentId: 50,
+      appointment: {
+        status: 'BOOKED',
+        slot: {
+          clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+          endTime: '09:30',
+        },
+      },
+    });
+    const walkIn = makeEntry({ id: 20, queueNumber: 2, ticketNumber: 'A-002' });
+    const calledWalkIn = makeEntry({
+      ...walkIn,
+      status: QueueStatus.CALLED,
+      calledAt: now,
+      graceExpiresAt: new Date(now.getTime() + 180_000),
+    });
+    prisma.queueEntry.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([expiredBooking, walkIn]);
+    tx.queueEntry.findFirst.mockResolvedValue(null);
+    tx.queueEntry.updateMany.mockResolvedValue({ count: 1 });
+    tx.queueEntry.findUnique.mockResolvedValue(calledWalkIn);
+
+    const result = await service.callNext(1, {
+      room: 'Counter 1',
+      provider: 'Dr. Ana Santos',
+    });
+
+    expect(result.ticket_number).toBe('A-002');
+    expect(tx.queueEntry.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: objectContaining({ id: 20 }),
+      }),
+    );
+  });
+
+  it('returns 409 QUEUE_EMPTY when only expired bookings are waiting', async () => {
+    const expiredBooking = makeEntry({
+      id: 19,
+      appointmentId: 50,
+      appointment: {
+        status: 'BOOKED',
+        slot: {
+          clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+          endTime: '09:30',
+        },
+      },
+    });
+    prisma.queueEntry.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([expiredBooking]);
+    prisma.queueEntry.findFirst.mockResolvedValueOnce(null);
+
+    await expect(
+      service.callNext(1, { room: 'Counter 1', provider: 'Dr. Ana Santos' }),
+    ).rejects.toMatchObject({
+      response: { code: 'QUEUE_EMPTY', message: 'No patients are waiting.' },
+      status: 409,
+    });
+    expect(tx.queueEntry.updateMany).not.toHaveBeenCalled();
+  });
+
   it('returns 409 QUEUE_EMPTY without claiming an entry', async () => {
-    prisma.queueEntry.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(null);
+    prisma.queueEntry.findMany.mockResolvedValue([]);
+    prisma.queueEntry.findFirst.mockResolvedValueOnce(null);
 
     await expect(
       service.callNext(1, { room: 'Counter 1', provider: 'Dr. Ana Santos' }),
@@ -106,7 +174,9 @@ describe('QueueService – callNext & recallCurrent', () => {
 
   it('returns 409 STATION_BUSY when a patient is already active', async () => {
     const waiting = makeEntry();
-    prisma.queueEntry.findFirst.mockResolvedValue(waiting);
+    prisma.queueEntry.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([waiting]);
     tx.queueEntry.updateMany.mockResolvedValue({ count: 1 });
     tx.queueEntry.findFirst.mockResolvedValue(
       makeEntry({ status: QueueStatus.IN_CONSULTATION }),
@@ -122,7 +192,9 @@ describe('QueueService – callNext & recallCurrent', () => {
   });
 
   it('returns 409 ALREADY_CALLED when the conditional claim loses a race', async () => {
-    prisma.queueEntry.findFirst.mockResolvedValue(makeEntry());
+    prisma.queueEntry.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([makeEntry()]);
     tx.queueEntry.updateMany.mockResolvedValue({ count: 0 });
 
     await expect(
@@ -138,7 +210,12 @@ describe('QueueService – callNext & recallCurrent', () => {
     const waiting = makeEntry();
     const called = makeEntry({ ...waiting, status: QueueStatus.CALLED });
     let hasClaimed = false;
-    prisma.queueEntry.findFirst.mockResolvedValue(waiting);
+    prisma.queueEntry.findMany.mockImplementation((...args: unknown[]) => {
+      const query = args[0] as { where?: { status?: QueueStatus } } | undefined;
+      return Promise.resolve(
+        query?.where?.status === QueueStatus.WAITING ? [waiting] : [],
+      );
+    });
     tx.queueEntry.findFirst.mockResolvedValue(null);
     tx.queueEntry.findUnique.mockResolvedValue(called);
     tx.queueEntry.updateMany.mockImplementation(() => {
@@ -171,6 +248,28 @@ describe('QueueService – callNext & recallCurrent', () => {
     });
     expect(prisma.queueEntry.findFirst).not.toHaveBeenCalled();
     expect(tx.queueEntry.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects recalling a called entry whose linked booking has expired', async () => {
+    const expiredCalled = makeEntry({
+      status: QueueStatus.CALLED,
+      calledAt: now,
+      appointmentId: 50,
+      appointment: {
+        status: 'BOOKED',
+        slot: {
+          clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+          endTime: '09:30',
+        },
+      },
+    });
+    prisma.queueEntry.findFirst.mockResolvedValue(expiredCalled);
+    prisma.queueEntry.findMany.mockResolvedValue([]);
+
+    await expect(service.recallCurrent(1)).rejects.toMatchObject({
+      response: { code: 'BOOKING_EXPIRED' },
+      status: 409,
+    });
   });
 
   it('recalls the current called patient without changing calledAt', async () => {

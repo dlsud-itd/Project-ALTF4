@@ -306,14 +306,6 @@ export class StaffDashboardQueueActions {
     });
   }
 
-  onMarkNoShow(): void {
-    const ticket = this.dashboard.currentTicket();
-    if (!ticket || !this.dashboard.isCalled()) {
-      return;
-    }
-    this.openStatusDialog(QueueStatus.NO_SHOW, ticket.ticket_number);
-  }
-
   onCancelEntry(): void {
     const ticket = this.dashboard.currentTicket();
     if (
@@ -494,7 +486,9 @@ export class StaffDashboardQueueActions {
     const body = error.error as { code?: unknown; message?: unknown } | null;
     switch (body?.code) {
       case 'CLINIC_CLOSED':
-        return typeof body.message === 'string' ? body.message : fallbackMessage;
+        return typeof body.message === 'string'
+          ? body.message
+          : fallbackMessage;
       case 'QUEUE_EMPTY':
         return QUEUE_EMPTY_MESSAGE;
       case 'STATION_BUSY':
@@ -503,6 +497,10 @@ export class StaffDashboardQueueActions {
         return ALREADY_CALLED_MESSAGE;
       case 'INVALID_TRANSITION':
         return INVALID_TRANSITION_MESSAGE;
+      case 'BOOKING_EXPIRED':
+        return typeof body.message === 'string'
+          ? body.message
+          : 'This booking has expired and can no longer be called or completed.';
       default:
         return fallbackMessage;
     }

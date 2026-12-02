@@ -1,9 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
-import { NotificationType, QueueStatus } from '@prisma/client';
+import { AppointmentStatus, NotificationType, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationRecipientRole } from '../../notifications/notification-events';
 import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
+import { isSlotPast } from '../../common/is-slot-past.util';
 import {
   estimateWaitFromQueue,
   getAverageServiceDurationMinutes,
@@ -15,6 +16,36 @@ import { notifyActiveStaffInApp } from '../notifications/queue-staff-notificatio
 
 // Sentinel: averaging helper reports unknown wait instead of guessing.
 export const NO_FALLBACK = 0;
+
+export type QueueAppointmentReference = {
+  status?: AppointmentStatus;
+  slotId?: number;
+  slot?: {
+    clinicDate?: Date;
+    endTime?: string;
+    capacity?: number;
+  } | null;
+} | null;
+
+export function isQueueBookingExpired(
+  appointment: QueueAppointmentReference | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!appointment) {
+    return false;
+  }
+  if (appointment.status && appointment.status !== AppointmentStatus.BOOKED) {
+    return true;
+  }
+  if (
+    appointment.slot?.clinicDate &&
+    appointment.slot.endTime !== undefined &&
+    isSlotPast(appointment.slot.clinicDate, appointment.slot.endTime, now)
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export function toLocalDateStr(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -57,6 +88,7 @@ export async function getOrderedWaitingEntriesFlow(
           slot: {
             select: {
               clinicDate: true,
+              endTime: true,
               capacity: true,
             },
           },
@@ -69,15 +101,11 @@ export async function getOrderedWaitingEntriesFlow(
   return entries.filter((entry) => {
     const appt = (
       entry as {
-        appointment?: {
-          status?: string;
-          slotId?: number;
-          slot?: { clinicDate?: Date; capacity?: number };
-        } | null;
+        appointment?: QueueAppointmentReference;
       }
     ).appointment;
     if (!appt) return true;
-    if (appt.status && appt.status !== 'BOOKED') return false;
+    if (isQueueBookingExpired(appt, now)) return false;
     const apptDate = appt.slot?.clinicDate;
     if (apptDate) {
       const apptDateStr = apptDate.toISOString().split('T')[0];

@@ -101,4 +101,64 @@ describe('QueueReadService patient response', () => {
       }),
     );
   });
+
+  it('excludes expired same-day bookings from ordered waiting entries', async () => {
+    const now = new Date();
+    const todayDate = new Date(
+      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T00:00:00.000Z`,
+    );
+    const prisma = {
+      queueEntry: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 1,
+            queueNumber: 1,
+            source: 'ONLINE',
+            ticketNumber: 'A-001',
+            status: QueueStatus.WAITING,
+            firstName: 'Past Slot',
+            lastName: null,
+            reasonForVisit: 'Checkup',
+            appointment: {
+              status: 'BOOKED',
+              slotId: 10,
+              slot: {
+                clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+                endTime: '08:30',
+                capacity: 1,
+              },
+            },
+          },
+          {
+            id: 2,
+            queueNumber: 2,
+            source: 'ONLINE',
+            ticketNumber: 'A-002',
+            status: QueueStatus.WAITING,
+            firstName: 'Future Slot',
+            lastName: null,
+            reasonForVisit: 'Checkup',
+            appointment: {
+              status: 'BOOKED',
+              slotId: 11,
+              slot: {
+                clinicDate: todayDate,
+                endTime: '23:59',
+                capacity: 1,
+              },
+            },
+          },
+        ]),
+      },
+    };
+    const service = new QueueReadService(
+      prisma as unknown as PrismaService,
+      new QueueEventsService(),
+      new QueueLifecycleService(prisma as unknown as PrismaService),
+    );
+
+    const entries = await service.getOrderedWaitingEntries(4, todayDate);
+
+    expect(entries.map((entry) => entry.ticketNumber)).toEqual(['A-002']);
+  });
 });

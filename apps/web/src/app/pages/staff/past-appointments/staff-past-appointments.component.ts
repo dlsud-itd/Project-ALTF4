@@ -90,7 +90,10 @@ export class StaffPastAppointmentsComponent implements OnInit {
   readonly pastAppointments = computed(() => {
     const today = this.todayStr();
     return this.appointments().filter(
-      (a) => a.status !== 'BOOKED' || a.slot.clinicDate < today,
+      (a) =>
+        a.status !== 'BOOKED' ||
+        a.slot.clinicDate < today ||
+        Boolean(a.slot.isExpired),
     );
   });
 
