@@ -1,6 +1,6 @@
-# Notifications Setup Guide: Brevo SMTP & SMS API PH
+# Notifications Setup Guide: Brevo SMTP & SMS Philippines
 
-This guide walks you through setting up **Email (Brevo SMTP)** and **SMS (SMS API PH)** notifications for **ClinicQueue** locally and in production (Render).
+This guide walks you through setting up **Email (Brevo SMTP)** and **SMS (SMS Philippines)** notifications for **ClinicQueue** locally and in production (Render).
 
 > **How notifications behave by default:**
 > - **In-App notifications** always work automatically (stored in PostgreSQL and pushed live to the Patient Portal via SSE).
@@ -61,19 +61,21 @@ SMTP_FROM_NAME="DLSU-D ClinicQueue"
 
 ---
 
-## 3. SMS API PH Setup (Optional SMS Notifications)
+## 3. SMS Philippines Setup (Optional SMS Notifications)
 
-ClinicQueue integrates with **SMS API PH** (`https://smsapiph.netlify.app/documentation#quickstart`), which sends `POST` requests to `https://smsapiph.onrender.com/api/v1/send/sms` with an `x-api-key` header.
+ClinicQueue integrates with **SMS Philippines** (`https://smsphilippines.com/developers`), sending `POST` requests to `https://api.gateway.smsphilippines.com/sms-broadcast/` with a Bearer API key (`Authorization: Bearer zg_live_...`), `mobiles`, `message`, and an approved `sender_name`.
 
-### Step 1: Create an Account & Generate an API Key
-1. Visit `https://smsapiph.netlify.app/register` and sign up for a free account.
-2. Sign in to the dashboard and create a new **API Key** (format: `sk-...`).
+### Step 1: Create an API Key (and Optional Custom Sender Name)
+1. Sign in to the SMS Philippines dashboard at `https://app.smsphilippines.com/OrganizationDeveloper` and generate a live API key (format: `zg_live_...`).
+2. Ensure you have credits on your account. By default, ClinicQueue automatically fetches your account's default approved sender name via `GET /sender-name/sender-names?status=approved` (e.g., `SMSPH`), unless you explicitly set `SMS_SENDER_NAME`.
 
 ### Step 2: Add SMS Variables to `.env` / Render
 ```env
 SMS_ENABLED=true
-SMS_API_URL="https://smsapiph.onrender.com/api/v1/send/sms"
-SMS_API_KEY="sk-your-api-key-here"
+SMS_API_URL="https://api.gateway.smsphilippines.com/sms-broadcast/"
+SMS_API_KEY="zg_live_your_api_key_here"
+# Optional: omit to use the account default sender name returned by the API
+# SMS_SENDER_NAME="YOUR_APPROVED_SENDER_NAME"
 ```
 
 To disable SMS while keeping Email & In-App active, set:
@@ -83,9 +85,9 @@ SMS_ENABLED=false
 
 ### Important SMS Behavior & Limits
 * **Philippine Mobile Numbers Only:** Input numbers like `09171234567` are automatically normalized to `+639171234567`. Placeholder (`+639000000000`) or invalid numbers are skipped automatically.
-* **160-Character Limit:** SMS API PH enforces a 160-character limit per message. ClinicQueue automatically formats and truncates SMS text to `<= 160` characters.
-* **6 SMS / Minute Rate Limit:** To avoid exhausting the free tier limit, ClinicQueue only sends SMS to **patients** (including walk-in tickets with a phone number), not to staff accounts on booking cancellations/reschedules.
-* **5-Second Timeout:** Requests time out after 5 seconds so Render free-tier cold starts on `smsapiph.onrender.com` never slow down the ClinicQueue API.
+* **160-Character GSM-7 Limit:** ClinicQueue formats and truncates SMS text to `<= 160` characters (and strips `{}` braces) so each notification stays within 1 GSM-7 SMS part.
+* **Patient-Only SMS:** To conserve credits and stay well within SMS Philippines rate limits (`120 requests/min` per API key on Broadcast), ClinicQueue only sends SMS to **patients** (including walk-in tickets with a phone number), not to staff/admin accounts.
+* **15-Second Timeout:** Requests default to a 15-second timeout (`SMS_TIMEOUT_MS=15000` configurable) and run asynchronously so SMS delivery never slows down ClinicQueue API responses.
 
 ---
 
@@ -111,7 +113,7 @@ npm run dev
 ```
 * **If Brevo is NOT configured:** you will see a warning:
   `[EmailChannelService] Email notifications disabled — missing SMTP_HOST, SMTP_USER, SMTP_PASS, or SMTP_FROM_EMAIL.`
-* **If SMS is NOT enabled:** you will see:
+* **If SMS is NOT enabled:** you will see a warning:
   `[SmsChannelService] SMS notifications disabled (set SMS_ENABLED=true and SMS_API_KEY to enable).`
 * When configured properly, those disabled messages will **not** appear.
 
@@ -131,6 +133,8 @@ npm run dev
 | :--- | :--- | :--- |
 | `535 5.7.8 Authentication failed` in API logs | `SMTP_PASS` is your Brevo account password instead of an SMTP key, or `SMTP_USER` doesn't match Brevo's SMTP Login. | Copy the exact **Login** and generate a fresh **SMTP Key** from **Brevo → SMTP & API → SMTP**. |
 | Email sends without error in logs, but never arrives | `SMTP_FROM_EMAIL` is not verified in Brevo, or email landed in Spam. | Verify the sender under **Brevo → Senders, Domains & Dedicated IPs → Senders**. |
-| `SMS API PH returned HTTP 401` | Invalid or missing `SMS_API_KEY`. | Re-copy the `sk-...` key from `smsapiph.netlify.app` dashboard and restart `npm run dev`. |
-| `SMS API PH returned HTTP 429` | Exceeded 6 SMS/minute free rate limit. | Wait 1 minute or temporarily set `SMS_ENABLED=false` during heavy testing. |
-| `SMS delivery failed ... timeout` | Free `smsapiph.onrender.com` instance is sleeping or unreachable. | Expected non-blocking behavior; Email and In-App notifications still deliver normally. |
+| `SMS Philippines returned HTTP 401` (`MISSING_AUTH` / `INVALID_API_KEY`) | Invalid or missing `SMS_API_KEY`. | Re-copy the `zg_live_...` key from `app.smsphilippines.com/OrganizationDeveloper` and restart `npm run dev`. |
+| `SMS Philippines returned HTTP 400` (`MISSING_SENDER_NAME` / `SENDER_NAME_NOT_APPROVED`) | Missing or unapproved `SMS_SENDER_NAME`. | Set `SMS_SENDER_NAME` to an approved sender name on your SMS Philippines account. |
+| `SMS Philippines returned HTTP 402` (`INSUFFICIENT_BALANCE`) | Not enough credits on the SMS Philippines account. | Top up credits in the SMS Philippines dashboard. |
+| `SMS Philippines returned HTTP 429` | Exceeded broadcast rate limit (`120 req/min`). | Wait for the `Retry-After` window or temporarily set `SMS_ENABLED=false` during heavy testing. |
+| `SMS delivery failed ... timeout` | Gateway is temporarily unreachable or slow. | Expected non-blocking behavior; Email and In-App notifications still deliver normally. |

@@ -229,7 +229,7 @@ export class NotificationsService {
         );
       }
 
-      // Send SMS only to patient recipients to conserve the 6 SMS/min gateway limit.
+      // Send SMS only to patient recipients to conserve SMS credits and gateway quota.
       if (
         recipient.phoneNumber &&
         recipient.role === AccessRole.PATIENT &&
