@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -17,6 +18,8 @@ import { getPhPhoneLookupVariants } from '../common/phone-number.util';
 import { EmailVerificationService } from './email-verification.service';
 import { OtpDeliveryChannel } from './otp-delivery.util';
 import { hashPassword, verifyPassword } from './password.util';
+import { MAINTENANCE_MODE_MESSAGE } from '../system/maintenance.guard';
+import { SystemService } from '../system/system.service';
 
 @Injectable()
 export class AuthService {
@@ -25,9 +28,26 @@ export class AuthService {
     private readonly jwtService: JwtService,
     @Optional()
     private readonly emailVerificationService?: EmailVerificationService,
+    @Optional()
+    private readonly systemService?: SystemService,
   ) {}
 
+  issueAccessToken(user: {
+    id: number;
+    email: string;
+    role: AccessRole;
+  }): string {
+    const payload = { sub: user.id, email: user.email, role: user.role };
+    return this.jwtService.sign({ ...payload, jti: randomUUID() });
+  }
+
   async register(dto: RegisterDto) {
+    if (await this.systemService?.isMaintenanceMode()) {
+      throw new ServiceUnavailableException({
+        code: 'MAINTENANCE_MODE',
+        message: MAINTENANCE_MODE_MESSAGE,
+      });
+    }
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -148,8 +168,17 @@ export class AuthService {
       });
     }
 
-    const payload = { sub: user.id, email: user.email, role: user.role };
-    const accessToken = this.jwtService.sign({ ...payload, jti: randomUUID() });
+    if (
+      user.role !== AccessRole.ADMIN &&
+      (await this.systemService?.isMaintenanceMode())
+    ) {
+      throw new ServiceUnavailableException({
+        code: 'MAINTENANCE_MODE',
+        message: MAINTENANCE_MODE_MESSAGE,
+      });
+    }
+
+    const accessToken = this.issueAccessToken(user);
 
     return successResponse('Login successful', {
       userId: user.id,

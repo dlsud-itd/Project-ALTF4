@@ -1,10 +1,12 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AccessRole, ClinicAffiliation, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { SystemService } from '../system/system.service';
 import { AuthService } from './auth.service';
 import { EmailVerificationService } from './email-verification.service';
 import { OtpDeliveryChannel } from './otp-delivery.util';
+import { hashPassword } from './password.util';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -121,5 +123,50 @@ describe('AuthService', () => {
       OtpDeliveryChannel.SMS,
     );
     expect(result.requiresEmailVerification).toBe(true);
+  });
+
+  it('blocks patient login during maintenance mode while permitting admin login', async () => {
+    const systemService = {
+      isMaintenanceMode: jest.fn().mockResolvedValue(true),
+    };
+    const guardedService = new AuthService(
+      prisma as unknown as PrismaService,
+      { sign: jest.fn().mockReturnValue('admin-jwt') } as unknown as JwtService,
+      emailVerificationService as unknown as EmailVerificationService,
+      systemService as unknown as SystemService,
+    );
+
+    const pwHash = await hashPassword('Password123!');
+    prisma.user.findUnique.mockResolvedValueOnce({
+      id: 2,
+      email: 'student@dlsud.edu.ph',
+      passwordHash: pwHash,
+      role: AccessRole.PATIENT,
+      isActive: true,
+      emailVerified: true,
+    });
+
+    await expect(
+      guardedService.login({
+        email: 'student@dlsud.edu.ph',
+        password: 'Password123!',
+      }),
+    ).rejects.toThrow(ServiceUnavailableException);
+
+    prisma.user.findUnique.mockResolvedValueOnce({
+      id: 1,
+      email: 'admin@clinicqueue.internal',
+      passwordHash: pwHash,
+      role: AccessRole.ADMIN,
+      isActive: true,
+      emailVerified: true,
+    });
+
+    const adminRes = await guardedService.login({
+      email: 'admin@clinicqueue.internal',
+      password: 'Password123!',
+    });
+    expect(adminRes.accessToken).toBe('admin-jwt');
+    expect(adminRes.role).toBe('admin');
   });
 });
