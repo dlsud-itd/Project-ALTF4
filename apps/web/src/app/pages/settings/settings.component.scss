@@ -1,0 +1,233 @@
+@use '../../shared/styles/breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.settings-page {
+  padding: 1.5rem 2rem 3.5rem;
+  max-width: 960px;
+  margin: 0 auto;
+
+  @include bp.below-tablet {
+    padding: 1rem 1rem 2rem;
+  }
+}
+
+.settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.settings-card {
+  background: var(--surface-0);
+  border: 1px solid var(--surface-200);
+  border-radius: var(--card-radius-sm);
+  padding: 1.5rem;
+  box-shadow: var(--card-shadow);
+
+  &.settings-card--admin {
+    border-color: rgb(245 158 11 / 0.45);
+  }
+}
+
+.card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .card-subtitle {
+    margin: 0.2rem 0 0;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+}
+
+.card-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.avatar-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary-color);
+  font-size: 1.25rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.settings-form,
+.sub-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sub-flow {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--surface-200);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+
+  @include bp.below-tablet {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+
+  label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  input,
+  ::ng-deep .p-password,
+  ::ng-deep .p-password input {
+    width: 100%;
+  }
+}
+
+.readonly-field {
+  background: var(--surface-50);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.field-hint,
+.step-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.field-error {
+  font-size: 0.8rem;
+  color: var(--danger-color);
+}
+
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.25rem;
+
+  &.start {
+    justify-content: flex-start;
+  }
+}
+
+.phone-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.meta-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.meta-value {
+  margin: 0.2rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.otp-input {
+  max-width: 220px;
+  letter-spacing: 0.28em;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.inline-alert {
+  margin-top: 0.75rem;
+}
+
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.toggle-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--surface-200);
+
+  &:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+}
+
+.toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+
+  label {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-main);
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+  }
+}
+
+:host ::ng-deep {
+  .p-toggleswitch.p-toggleswitch-checked .p-toggleswitch-slider,
+  .p-toggleswitch .p-toggleswitch-input:checked + .p-toggleswitch-slider {
+    background: var(--primary-color);
+  }
+}

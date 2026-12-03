@@ -23,14 +23,15 @@ describe('StaffLayoutComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should render sidebar navigation links for Dashboard, Walk-in, Schedule, Bookings history and Profile', () => {
+  it('should render sidebar navigation links for Dashboard, Walk-in, Schedule, Bookings history and Settings', () => {
     const navItems = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll(
         '.sidebar-nav .nav-link',
       ),
     ).map((item) => item.textContent?.trim());
 
-    expect(navItems).toEqual(['Dashboard', 'Walk-in', 'Schedule', 'Bookings history', 'Profile']);
+    expect(navItems).toEqual(['Dashboard', 'Walk-in', 'Schedule', 'Bookings history', 'Settings']);
+    expect(component.settingsRoute()).toBe('/staff/settings');
   });
 
   it('should display brand title in the sidebar', () => {
@@ -66,6 +67,8 @@ describe('StaffLayoutComponent', () => {
       (a) => a.getAttribute('href'),
     );
     expect(hrefs).toContain('/admin/reports');
+    expect(hrefs).toContain('/admin/settings');
     expect(component.notificationsRoute()).toBe('/admin/notifications');
+    expect(component.settingsRoute()).toBe('/admin/settings');
   });
 });

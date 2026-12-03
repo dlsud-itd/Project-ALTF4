@@ -47,10 +47,10 @@ const PAST_APPOINTMENTS_ROUTE = '/staff/past-appointments';
 const PAST_APPOINTMENTS_TITLE = 'Bookings history';
 const PAST_APPOINTMENTS_SUBTITLE =
   'Archive of all past patient consultations and appointment outcomes';
-const PROFILE_ROUTE = '/staff/profile';
-const PROFILE_TITLE = 'Staff Profile';
-const PROFILE_SUBTITLE =
-  'Manage clinic staff credentials, duty assignments, and station preferences';
+const SETTINGS_ROUTE = '/staff/settings';
+const SETTINGS_TITLE = 'Settings';
+const SETTINGS_SUBTITLE =
+  'Manage your display name, notifications, and account security';
 const NOTIFICATIONS_ROUTE = '/staff/notifications';
 const NOTIFICATIONS_TITLE = 'Notifications';
 const NOTIFICATIONS_SUBTITLE =
@@ -85,6 +85,10 @@ const ADMIN_NOTIFICATIONS_ROUTE = '/admin/notifications';
 const ADMIN_NOTIFICATIONS_TITLE = 'Admin Notifications';
 const ADMIN_NOTIFICATIONS_SUBTITLE =
   'Account lifecycle, clinic disruption, and system delivery alerts';
+const ADMIN_SETTINGS_ROUTE = '/admin/settings';
+const ADMIN_SETTINGS_TITLE = 'Settings';
+const ADMIN_SETTINGS_SUBTITLE =
+  'Manage your account details, notifications, security, and system maintenance';
 
 // Title and subtitle shown on the left of the desktop top bar.
 interface PageHeader {
@@ -113,6 +117,9 @@ export class StaffLayoutComponent implements OnInit {
   );
   readonly notificationsRoute = computed((): string =>
     this.isAdmin() ? ADMIN_NOTIFICATIONS_ROUTE : NOTIFICATIONS_ROUTE,
+  );
+  readonly settingsRoute = computed((): string =>
+    this.isAdmin() ? ADMIN_SETTINGS_ROUTE : SETTINGS_ROUTE,
   );
 
   readonly staffName = computed(
@@ -173,6 +180,12 @@ export class StaffLayoutComponent implements OnInit {
         subtitle: ADMIN_NOTIFICATIONS_SUBTITLE,
       };
     }
+    if (url.startsWith(ADMIN_SETTINGS_ROUTE)) {
+      return {
+        title: ADMIN_SETTINGS_TITLE,
+        subtitle: ADMIN_SETTINGS_SUBTITLE,
+      };
+    }
     if (url.startsWith(DASHBOARD_ROUTE)) {
       return { title: DASHBOARD_TITLE, subtitle: DASHBOARD_SUBTITLE };
     }
@@ -188,8 +201,8 @@ export class StaffLayoutComponent implements OnInit {
         subtitle: PAST_APPOINTMENTS_SUBTITLE,
       };
     }
-    if (url.startsWith(PROFILE_ROUTE)) {
-      return { title: PROFILE_TITLE, subtitle: PROFILE_SUBTITLE };
+    if (url.startsWith(SETTINGS_ROUTE)) {
+      return { title: SETTINGS_TITLE, subtitle: SETTINGS_SUBTITLE };
     }
     if (url.startsWith(NOTIFICATIONS_ROUTE)) {
       return { title: NOTIFICATIONS_TITLE, subtitle: NOTIFICATIONS_SUBTITLE };
