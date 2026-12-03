@@ -62,6 +62,8 @@ interface NotificationRecipientRecord {
   fullName?: string;
   phoneNumber?: string | null;
   role?: AccessRole;
+  inAppNotificationsEnabled?: boolean;
+  externalNotificationsEnabled?: boolean;
 }
 
 interface UserNotificationStreamItem {
@@ -145,6 +147,8 @@ export class NotificationsService {
         fullName: true,
         phoneNumber: true,
         role: true,
+        inAppNotificationsEnabled: true,
+        externalNotificationsEnabled: true,
       },
     })) as NotificationRecipientRecord[];
 
@@ -165,20 +169,33 @@ export class NotificationsService {
       };
     });
 
-    const result = await this.prisma.notification.createMany({
-      data: rows.map(({ recipient, accessRole, payload }) => ({
-        ...payload,
-        userId: recipient.id,
-        recipientRole: accessRole,
-      })),
-    });
+    const inAppRows = rows.filter(
+      ({ recipient }) => recipient.inAppNotificationsEnabled !== false,
+    );
 
-    for (const { recipient, accessRole, payload } of rows) {
+    const result =
+      inAppRows.length > 0
+        ? await this.prisma.notification.createMany({
+            data: inAppRows.map(({ recipient, accessRole, payload }) => ({
+              ...payload,
+              userId: recipient.id,
+              recipientRole: accessRole,
+            })),
+          })
+        : { count: 0 };
+
+    for (const { recipient, accessRole, payload } of inAppRows) {
       this.userNotificationEvents$.next({
         userId: recipient.id,
         recipientRole: accessRole,
         payload,
       });
+    }
+
+    for (const { recipient, payload } of rows) {
+      if (recipient.externalNotificationsEnabled === false) {
+        continue;
+      }
 
       void this.dispatchExternalChannels(
         [recipient],

@@ -137,6 +137,8 @@ describe('NotificationsService – createForRecipients', () => {
           fullName: true,
           phoneNumber: true,
           role: true,
+          inAppNotificationsEnabled: true,
+          externalNotificationsEnabled: true,
         },
       });
       expect(mockPrisma.notification.createMany).toHaveBeenCalledWith({

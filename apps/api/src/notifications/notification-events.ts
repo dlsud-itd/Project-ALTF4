@@ -323,3 +323,13 @@ export function buildEmailVerificationOtpSms(
     message: `Your code is ${code}. It expires in ${expiryMinutes} min. Do not share this code.`,
   };
 }
+
+export function buildPhoneChangeOtpSms(
+  code: string,
+  expiryMinutes: number,
+): { title: string; message: string } {
+  return {
+    title: 'Phone Number Verification Code',
+    message: `Your ClinicQueue code is ${code}. It expires in ${expiryMinutes} min. Do not share this code.`,
+  };
+}

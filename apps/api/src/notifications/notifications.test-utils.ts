@@ -17,6 +17,8 @@ export const mockPrisma = {
           fullName?: string;
           phoneNumber?: string | null;
           role?: AccessRole;
+          inAppNotificationsEnabled?: boolean;
+          externalNotificationsEnabled?: boolean;
         }[]
       >,
       [Prisma.UserFindManyArgs]

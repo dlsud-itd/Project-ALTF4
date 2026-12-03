@@ -4,6 +4,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  NotFoundException,
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -272,10 +273,72 @@ export class PasswordResetService {
     });
   }
 
+  async requestResetForUser(userId: number, clientIp: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, isActive: true },
+      select: { email: true },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const result = await this.requestReset(
+      user.email,
+      clientIp,
+      OtpDeliveryChannel.EMAIL,
+    );
+    return {
+      ...result,
+      message: 'A 6-digit verification code has been sent to your email address.',
+    };
+  }
+
+  async verifyOtpForUser(userId: number, otp: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, isActive: true },
+      select: { email: true },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return this.verifyOtp(user.email, otp);
+  }
+
   async resetPassword(
     resetToken: string,
     newPassword: string,
     confirmPassword: string,
+  ) {
+    await this.consumeResetTokenAndUpdatePassword(
+      resetToken,
+      newPassword,
+      confirmPassword,
+    );
+    return successResponse(
+      'Password reset successful. You can now sign in with your new password.',
+      {},
+    );
+  }
+
+  async resetPasswordForUser(
+    userId: number,
+    resetToken: string,
+    newPassword: string,
+    confirmPassword: string,
+  ) {
+    return this.consumeResetTokenAndUpdatePassword(
+      resetToken,
+      newPassword,
+      confirmPassword,
+      userId,
+    );
+  }
+
+  private async consumeResetTokenAndUpdatePassword(
+    resetToken: string,
+    newPassword: string,
+    confirmPassword: string,
+    expectedUserId?: number,
   ) {
     if (newPassword !== confirmPassword) {
       throw new BadRequestException('Passwords do not match.');
@@ -291,6 +354,7 @@ export class PasswordResetService {
         resetTokenHash,
         usedAt: { not: null },
         resetTokenExpiresAt: { gt: now },
+        ...(expectedUserId !== undefined ? { userId: expectedUserId } : {}),
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -303,12 +367,17 @@ export class PasswordResetService {
 
     const passwordHash = await hashPassword(newPassword);
 
-    await this.prisma.$transaction([
+    const [updatedUser] = await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: record.userId },
         data: {
           passwordHash,
           passwordChangedAt: now,
+        },
+        select: {
+          id: true,
+          email: true,
+          role: true,
         },
       }),
       this.prisma.passwordResetOtp.update({
@@ -324,10 +393,7 @@ export class PasswordResetService {
       }),
     ]);
 
-    return successResponse(
-      'Password reset successful. You can now sign in with your new password.',
-      {},
-    );
+    return updatedUser;
   }
 
   private async findActiveUserByEmail(normalizedEmail: string) {

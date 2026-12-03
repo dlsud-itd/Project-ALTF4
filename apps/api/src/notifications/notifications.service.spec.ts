@@ -210,4 +210,70 @@ describe('NotificationsService – channel dispatch', () => {
       recipientRole: AccessRole.ADMIN,
     });
   });
+
+  it('respects user in-app and external notification preferences independently', async () => {
+    const emailChannel = {
+      isEnabled: jest.fn().mockReturnValue(true),
+      send: jest.fn().mockResolvedValue(true),
+    };
+    const smsChannel = {
+      isEnabled: jest.fn().mockReturnValue(true),
+      send: jest.fn().mockResolvedValue(true),
+    };
+    const service = new NotificationsService(
+      mockPrisma as unknown as PrismaService,
+      emailChannel as unknown as EmailChannelService,
+      smsChannel as unknown as SmsChannelService,
+    );
+
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: 11,
+        email: 'inapp-off@dlsud.edu.ph',
+        fullName: 'InApp Off',
+        phoneNumber: '+639171234561',
+        role: AccessRole.PATIENT,
+        inAppNotificationsEnabled: false,
+        externalNotificationsEnabled: true,
+      },
+      {
+        id: 12,
+        email: 'ext-off@dlsud.edu.ph',
+        fullName: 'External Off',
+        phoneNumber: '+639171234562',
+        role: AccessRole.PATIENT,
+        inAppNotificationsEnabled: true,
+        externalNotificationsEnabled: false,
+      },
+    ]);
+    mockPrisma.notification.createMany.mockResolvedValue({ count: 1 });
+
+    const createdCount = await service.createForRecipients(
+      {
+        type: NotificationType.BOOKING_CONFIRMATION,
+        context: {
+          appointmentId: 50,
+          appointmentDate: '2026-12-03',
+          appointmentTime: '10:00',
+        },
+      },
+      { [NotificationRecipientRole.PATIENT]: [11, 12] },
+    );
+
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(createdCount).toBe(1);
+    expect(mockPrisma.notification.createMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.notification.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ userId: 12 })],
+    });
+    expect(emailChannel.send).toHaveBeenCalledTimes(1);
+    expect(emailChannel.send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'inapp-off@dlsud.edu.ph' }),
+    );
+    expect(smsChannel.send).toHaveBeenCalledTimes(1);
+    expect(smsChannel.send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '+639171234561' }),
+    );
+  });
 });
