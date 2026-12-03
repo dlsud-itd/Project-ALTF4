@@ -31,6 +31,30 @@ export type SlotWithBookedAppointments = {
   appointments: { patientId: number }[];
 };
 
+export type AppointmentDisplayStatus = AppointmentStatus | 'EXPIRED';
+
+export function computeAppointmentDisplayStatus(
+  status: AppointmentStatus,
+  slot: { clinicDate: Date; endTime: string },
+  completedAt?: Date | null,
+  now: Date = new Date(),
+): AppointmentDisplayStatus {
+  if (
+    status === AppointmentStatus.BOOKED &&
+    isSlotPast(slot.clinicDate, slot.endTime, now)
+  ) {
+    return 'EXPIRED';
+  }
+  if (
+    status === AppointmentStatus.COMPLETED &&
+    completedAt &&
+    isSlotPast(slot.clinicDate, slot.endTime, completedAt)
+  ) {
+    return 'EXPIRED';
+  }
+  return status;
+}
+
 export function isActiveAppointment(
   appointment: {
     status: AppointmentStatus;

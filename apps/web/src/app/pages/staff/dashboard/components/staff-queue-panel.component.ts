@@ -25,6 +25,7 @@ export class StaffQueuePanelComponent {
   readonly currentTicket = input.required<ServingTicket | null>();
   readonly isCalled = input.required<boolean>();
   readonly isInService = input.required<boolean>();
+  readonly isCurrentTicketExpired = input<boolean>(false);
   readonly isUpdatingStatus = input.required<boolean>();
   readonly graceCountdownText = input.required<string>();
   readonly isGracePeriodAmber = input.required<boolean>();

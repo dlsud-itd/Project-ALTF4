@@ -1432,6 +1432,19 @@ $schedule-gap-top: 1rem;
   }
 }
 
+// ---- Weekends ----
+.calendar-day.is-weekend {
+  background: #f4f6f6;
+}
+
+.calendar-weekend {
+  max-width: 100%;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 // ---- Holidays ----
 .calendar-day.is-holiday {
   background: #fdf1f1;

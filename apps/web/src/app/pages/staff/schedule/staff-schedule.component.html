@@ -181,6 +181,7 @@
                 [class.is-today]="day.isToday"
                 [class.is-outside]="!day.isInMonth || day.isPast || day.isBeyondLimit"
                 [class.is-selected]="day.date === selectedDate()"
+                [class.is-weekend]="day.isInMonth && day.isWeekend"
                 [disabled]="!day.isInMonth || day.isPast || day.isBeyondLimit"
                 [class.is-holiday]="day.isInMonth && day.holiday"
                 [attr.aria-label]="
@@ -201,6 +202,8 @@
                 </span>
                 @if (day.isInMonth && day.holiday) {
                   <span class="calendar-holiday">{{ day.holiday }}</span>
+                } @else if (day.isInMonth && day.isWeekend) {
+                  <span class="calendar-weekend">Weekend</span>
                 }
                 @if (
                   day.isInMonth &&

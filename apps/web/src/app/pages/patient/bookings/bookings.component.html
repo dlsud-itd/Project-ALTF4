@@ -316,7 +316,7 @@
               @if (!isRescheduling()) {
                 <div class="reason-preview" [formGroup]="bookingForm">
                   <label for="consultation-reason">
-                    Reason for Consultation <span>(required)</span>:
+                    Reason for Consultation<span class="required-asterisk" aria-hidden="true">*</span>:
                   </label>
                   <textarea
                     id="consultation-reason"
@@ -324,6 +324,7 @@
                     rows="2"
                     placeholder="e.g. Routine checkup, fever & cold symptoms"
                     formControlName="reasonForVisit"
+                    required
                   ></textarea>
                   @if (
                     bookingForm.controls.reasonForVisit.touched &&

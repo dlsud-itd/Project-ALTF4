@@ -14,6 +14,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { ClinicSlot, SlotFormValue } from '@core/models';
+import { SLOT_BOUNDARY_MINUTES } from '@core/config/clinic.constants';
 import {
   getHolidayDates,
   getHolidayName,
@@ -28,6 +29,7 @@ const DEFAULT_CAPACITY = 1;
 const TIME_ORDER_ERROR = 'timeOrder';
 const PAST_DATE_ERROR = 'pastDate';
 const PAST_TIME_ERROR = 'pastTime';
+const SLOT_BOUNDARY_ERROR = 'slotBoundary';
 
 // Start of the current day in local time.
 const startOfToday = (): Date => {
@@ -51,6 +53,24 @@ const endAfterStart: ValidatorFn = (
   const start: string = group.get('startTime')?.value ?? '';
   const end: string = group.get('endTime')?.value ?? '';
   return start && end && end <= start ? { [TIME_ORDER_ERROR]: true } : null;
+};
+
+const isOnBoundary = (time: string): boolean => {
+  if (!time || !time.includes(':')) {
+    return true;
+  }
+  const minutes = Number(time.split(':')[1]);
+  return Number.isInteger(minutes) && minutes % SLOT_BOUNDARY_MINUTES === 0;
+};
+
+const onSlotBoundary: ValidatorFn = (
+  group: AbstractControl,
+): ValidationErrors | null => {
+  const start: string = group.get('startTime')?.value ?? '';
+  const end: string = group.get('endTime')?.value ?? '';
+  return !isOnBoundary(start) || !isOnBoundary(end)
+    ? { [SLOT_BOUNDARY_ERROR]: true }
+    : null;
 };
 
 // Dialog form for adding a clinic slot or editing an existing one.
@@ -141,7 +161,7 @@ export class SlotFormComponent {
       capacity: [DEFAULT_CAPACITY, [Validators.required]],
       isBookable: [true],
     },
-    { validators: [endAfterStart, this.startNotPassed, this.notHoliday] },
+    { validators: [endAfterStart, onSlotBoundary, this.startNotPassed, this.notHoliday] },
   );
 
   constructor() {
@@ -185,6 +205,13 @@ export class SlotFormComponent {
       this.form.controls.startTime.touched ||
       this.form.controls.endTime.touched;
     return this.form.hasError(TIME_ORDER_ERROR) && isTimeTouched;
+  }
+
+  hasSlotBoundaryError(): boolean {
+    const isTimeTouched: boolean =
+      this.form.controls.startTime.touched ||
+      this.form.controls.endTime.touched;
+    return this.form.hasError(SLOT_BOUNDARY_ERROR) && isTimeTouched;
   }
 
   hasCapacityError(): boolean {

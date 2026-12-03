@@ -63,14 +63,16 @@
             }
             @if (isInService()) {
               <div class="ticket-actions">
-                <p-button
-                  label="Complete Consultation"
-                  icon="pi pi-check"
-                  severity="success"
-                  ariaLabel="Complete consultation"
-                  [disabled]="isUpdatingStatus()"
-                  (onClick)="onComplete()"
-                />
+                @if (!isCurrentTicketExpired()) {
+                  <p-button
+                    label="Complete Consultation"
+                    icon="pi pi-check"
+                    severity="success"
+                    ariaLabel="Complete consultation"
+                    [disabled]="isUpdatingStatus()"
+                    (onClick)="onComplete()"
+                  />
+                }
                 <p-button
                   label="Cancel"
                   severity="danger"

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { SLOT_BOUNDARY_MINUTES } from '../common/clinic.constants';
 import { getManilaCalendarDate, isSlotPast } from '../common/is-slot-past.util';
 import { CreateSlotDto } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
@@ -174,12 +175,23 @@ export class SlotsService {
     };
   }
 
+  private isOnSlotBoundary(time: string): boolean {
+    const [, minuteStr] = time.split(':');
+    const minutes = Number.parseInt(minuteStr ?? '', 10);
+    return Number.isFinite(minutes) && minutes % SLOT_BOUNDARY_MINUTES === 0;
+  }
+
   private async assertValidSlot(
     clinicDate: Date,
     startTime: string,
     endTime: string,
     excludeId?: number,
   ): Promise<void> {
+    if (!this.isOnSlotBoundary(startTime) || !this.isOnSlotBoundary(endTime)) {
+      throw new BadRequestException(
+        `Slot startTime and endTime must fall on ${SLOT_BOUNDARY_MINUTES}-minute boundaries (:00 or :30).`,
+      );
+    }
     if (endTime <= startTime) {
       throw new BadRequestException('endTime must be later than startTime');
     }

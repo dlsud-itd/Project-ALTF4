@@ -160,6 +160,7 @@ export class SettingsComponent implements OnInit {
   // Phone number change via SMS OTP
   readonly phoneStep = signal<PhoneStep>('IDLE');
   readonly phoneLoading = signal<boolean>(false);
+  readonly phoneRemoving = signal<boolean>(false);
   readonly phoneError = signal<string | null>(null);
   readonly phoneCooldown = signal<number>(0);
   readonly maskedTargetPhone = signal<string>('');
@@ -357,6 +358,41 @@ export class SettingsComponent implements OnInit {
           );
         },
       });
+  }
+
+  onRemovePhoneNumber(): void {
+    if (!this.user()?.phoneNumber || this.phoneRemoving()) {
+      return;
+    }
+
+    this.confirmService.confirmDestructive({
+      header: 'Remove Mobile Number',
+      message:
+        'Remove your mobile number? You will no longer receive SMS notifications.',
+      acceptLabel: 'Remove Number',
+      rejectLabel: 'Keep Number',
+      accept: () => {
+        this.phoneRemoving.set(true);
+        this.phoneError.set(null);
+        this.notice.set(null);
+
+        this.settingsService.removePhoneNumber().subscribe({
+          next: (res) => {
+            this.phoneRemoving.set(false);
+            this.notice.set({
+              message: res.message || 'Mobile number removed successfully.',
+              variant: NoticeVariant.SUCCESS,
+            });
+          },
+          error: (err: HttpErrorResponse) => {
+            this.phoneRemoving.set(false);
+            this.phoneError.set(
+              getErrorMessage(err, 'Could not remove your mobile number.'),
+            );
+          },
+        });
+      },
+    });
   }
 
   // Password change via Email OTP

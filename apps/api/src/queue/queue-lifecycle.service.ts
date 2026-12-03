@@ -102,13 +102,14 @@ export class QueueLifecycleService {
         entry.appointmentId,
         options.requestedStatus,
         preloadedAppointment,
+        options.now,
       );
     }
 
     const updated = await tx.queueEntry.findUnique({
       where: { id: entry.id },
       select: {
-        id: true, patientId: true, phoneNumber: true, ticketNumber: true, status: true,
+        id: true, patientId: true, phoneNumber: true, email: true, firstName: true, ticketNumber: true, status: true,
         updatedAt: true, notes: true, calledAt: true, graceExpiresAt: true,
         consultationStartedAt: true, completedAt: true, noShowAt: true, cancelledAt: true,
       },
@@ -239,6 +240,7 @@ export class QueueLifecycleService {
     appointmentId: number,
     requestedQueueStatus: QueueStatus,
     preloadedAppointment?: { status: AppointmentStatus },
+    now: Date = new Date(),
   ): Promise<void> {
     const appointmentStatus = APPOINTMENT_STATUS_BY_QUEUE_STATUS[requestedQueueStatus];
     if (!appointmentStatus) return;
@@ -247,10 +249,24 @@ export class QueueLifecycleService {
       preloadedAppointment ??
       (await tx.appointment.findUnique({
         where: { id: appointmentId },
-        select: { status: true },
+        select: {
+          status: true,
+          slot: { select: { clinicDate: true, endTime: true } },
+        },
       }));
     if (!appointment) {
       throw new NotFoundException({ code: 'APPOINTMENT_NOT_FOUND', message: 'The queue entry appointment was not found.' });
+    }
+    if (
+      appointmentStatus === AppointmentStatus.COMPLETED &&
+      'slot' in appointment &&
+      appointment.slot &&
+      isQueueBookingExpired(appointment as QueueAppointmentReference, now)
+    ) {
+      throw new ConflictException({
+        code: 'BOOKING_EXPIRED',
+        message: 'This booking has expired and can no longer be called or completed.',
+      });
     }
     if (!APPOINTMENT_STATUS_TRANSITIONS[appointment.status].includes(appointmentStatus)) {
       throw buildInvalidAppointmentTransition(appointment.status, appointmentStatus);

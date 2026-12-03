@@ -134,6 +134,45 @@ export class UsersService {
     );
   }
 
+  async removePhoneNumber(userId: number) {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, phoneNumber: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (!existing.phoneNumber) {
+      return this.findById(userId, 'No mobile number to remove.');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { phoneNumber: null },
+      select: USER_PROFILE_SELECT,
+    });
+
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: userId,
+          action: 'USER_PHONE_REMOVED',
+          entityTable: 'app_user',
+          entityId: userId,
+          description: 'User removed mobile number from account settings',
+        },
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
+    return successResponse(
+      'Mobile number removed successfully.',
+      this.formatProfile(updated),
+    );
+  }
+
   private formatProfile(user: UserProfileRecord) {
     return {
       id: user.id,

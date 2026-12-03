@@ -11,7 +11,10 @@ import {
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
 import { PrismaService } from '../../prisma/prisma.service';
-import { isActiveAppointment } from '../shared/appointment.helpers';
+import {
+  computeAppointmentDisplayStatus,
+  isActiveAppointment,
+} from '../shared/appointment.helpers';
 
 export async function findAppointmentsFlow(
   prisma: PrismaService,
@@ -51,6 +54,7 @@ export async function findAppointmentsFlow(
           ticketNumber: true,
           queueNumber: true,
           status: true,
+          completedAt: true,
           dailyQueueId: true,
           roomNumber: true,
           dailyQueue: {
@@ -154,6 +158,12 @@ export async function findAppointmentsFlow(
       return {
         id: appt.id,
         status: appt.status,
+        displayStatus: computeAppointmentDisplayStatus(
+          appt.status,
+          appt.slot,
+          latestEntry?.completedAt ?? null,
+          now,
+        ),
         createdAt: appt.createdAt,
         archived: appt.archived,
         patient: appt.patient,
@@ -216,6 +226,11 @@ export async function findAppointmentFlow(
           isBookable: true,
         },
       },
+      queueEntries: {
+        orderBy: { id: 'desc' },
+        take: 1,
+        select: { completedAt: true },
+      },
     },
   });
 
@@ -235,6 +250,11 @@ export async function findAppointmentFlow(
     appointment: {
       id: appointment.id,
       status: appointment.status,
+      displayStatus: computeAppointmentDisplayStatus(
+        appointment.status,
+        appointment.slot,
+        appointment.queueEntries[0]?.completedAt ?? null,
+      ),
       createdAt: appointment.createdAt,
       patient: appointment.patient,
       slot: {

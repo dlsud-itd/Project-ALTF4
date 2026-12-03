@@ -48,6 +48,7 @@ export type QueueTicketSummary = {
 export type WalkInRequest = {
   name: string;
   phoneNumber: string;
+  email?: string;
   patientId?: number;
   reasonForVisit: string;
 };

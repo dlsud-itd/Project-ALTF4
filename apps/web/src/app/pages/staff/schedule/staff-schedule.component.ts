@@ -89,6 +89,7 @@ interface CalendarDay {
   isBeyondLimit: boolean;
   holiday: string | null;
   isToday: boolean;
+  isWeekend: boolean;
   slotCount: number;
   label: string;
   tone: SlotStatus | 'none';
@@ -290,6 +291,7 @@ export class StaffScheduleComponent implements OnInit {
     return Array.from({ length: cellCount }, (_, index): CalendarDay => {
       const day = new Date(year, monthIndex, index - leadingDays + 1);
       const date: string = toDateParam(day);
+      const dayOfWeek = day.getDay();
       const daySlots = this.filteredCalendarSlots().filter(
         (slot) => slot.clinicDate === date,
       );
@@ -301,6 +303,7 @@ export class StaffScheduleComponent implements OnInit {
         isBeyondLimit: date > toDateParam(latestScheduleDate()),
         holiday: getHolidayName(date),
         isToday: date === today,
+        isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
         slotCount: daySlots.length,
         ...this.describeCalendarDay(daySlots),
       };

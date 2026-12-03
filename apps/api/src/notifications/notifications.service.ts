@@ -226,6 +226,24 @@ export class NotificationsService {
     });
   }
 
+  async notifyWalkInEmail(
+    email: string | null | undefined,
+    recipientName: string | null | undefined,
+    event: NotificationEvent,
+  ): Promise<void> {
+    if (!email || !this.emailChannel?.isEnabled()) {
+      return;
+    }
+    const payload = buildNotificationPayload(event);
+    await this.emailChannel.send({
+      to: email,
+      recipientName: recipientName?.trim() || 'ClinicQueue Patient',
+      type: payload.type,
+      title: payload.title,
+      message: payload.message,
+    });
+  }
+
   private async dispatchExternalChannels(
     recipients: readonly NotificationRecipientRecord[],
     payload: NotificationPayload,

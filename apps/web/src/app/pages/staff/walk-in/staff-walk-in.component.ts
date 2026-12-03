@@ -16,6 +16,10 @@ import {
 } from '@angular/forms';
 import { Button } from 'primeng/button';
 import { QueueService, AppConfirmService } from '@core/services';
+import {
+  CLINIC_OPENING_MESSAGE,
+  CLINIC_OPENING_TIME,
+} from '@core/config/clinic.constants';
 import { QueueStatus, WalkInRequest, WalkInResponse } from '@core/models';
 import {
   normalizePhMobile,
@@ -77,14 +81,22 @@ export class StaffWalkInComponent implements OnInit {
       '',
       [Validators.required, phMobileValidator, Validators.maxLength(30)],
     ],
+    email: ['', [Validators.email, Validators.maxLength(255)]],
     reasonForVisit: [
       '',
       [requiredTextValidator, Validators.maxLength(REASON_MAX_LENGTH)],
     ],
   });
 
+  readonly isBeforeOpening = signal(this.checkBeforeOpening());
+  readonly clinicOpeningMessage = CLINIC_OPENING_MESSAGE;
+
   ngOnInit(): void {
     this.loadQueue();
+    const timer = setInterval(() => {
+      this.isBeforeOpening.set(this.checkBeforeOpening());
+    }, 30_000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
   loadQueue(): void {
@@ -118,6 +130,12 @@ export class StaffWalkInComponent implements OnInit {
   }
 
   onGenerateQueueNumber(): void {
+    if (this.checkBeforeOpening()) {
+      this.isBeforeOpening.set(true);
+      this.walkInError.set(CLINIC_OPENING_MESSAGE);
+      return;
+    }
+
     if (this.walkInForm.invalid) {
       this.walkInForm.markAllAsTouched();
       return;
@@ -129,9 +147,11 @@ export class StaffWalkInComponent implements OnInit {
     }
 
     const formValue = this.walkInForm.getRawValue();
+    const trimmedEmail = formValue.email.trim().toLowerCase();
     const payload: WalkInRequest = {
       name: formValue.name.trim().replace(/\s+/g, ' '),
       phoneNumber: normalizePhMobile(formValue.phoneNumber),
+      ...(trimmedEmail ? { email: trimmedEmail } : {}),
       reasonForVisit: formValue.reasonForVisit.trim(),
     };
 
@@ -142,6 +162,16 @@ export class StaffWalkInComponent implements OnInit {
       rejectLabel: 'Review',
       accept: () => this.executeGenerateTicket(queueId, payload),
     });
+  }
+
+  private checkBeforeOpening(): boolean {
+    const manilaTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Manila',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+    return manilaTime < CLINIC_OPENING_TIME;
   }
 
   private executeGenerateTicket(queueId: number, payload: WalkInRequest): void {

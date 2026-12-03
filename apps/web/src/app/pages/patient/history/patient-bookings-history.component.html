@@ -33,6 +33,28 @@
     </div>
 
     <div class="filter-tools">
+      <div class="view-toggle" role="group" aria-label="View mode">
+        <button
+          type="button"
+          class="view-toggle-btn"
+          [class.active]="viewMode() === 'list'"
+          [attr.aria-pressed]="viewMode() === 'list'"
+          (click)="setViewMode('list')"
+        >
+          <i class="pi pi-list" aria-hidden="true"></i>
+          <span>List</span>
+        </button>
+        <button
+          type="button"
+          class="view-toggle-btn"
+          [class.active]="viewMode() === 'calendar'"
+          [attr.aria-pressed]="viewMode() === 'calendar'"
+          (click)="setViewMode('calendar')"
+        >
+          <i class="pi pi-calendar" aria-hidden="true"></i>
+          <span>Calendar</span>
+        </button>
+      </div>
       <div class="search-box">
         <i class="pi pi-search" aria-hidden="true"></i>
         <input
@@ -92,6 +114,118 @@
           </a>
         </app-empty-state>
       </div>
+    } @else if (viewMode() === 'calendar') {
+      <section class="history-calendar-card" aria-label="Appointments calendar">
+        <div class="calendar-header">
+          <h3 aria-live="polite">{{ calendarTitle() }}</h3>
+          <div class="calendar-nav">
+            <button
+              type="button"
+              class="calendar-arrow"
+              aria-label="Previous month"
+              (click)="onChangeMonth(-1)"
+            >
+              <i class="pi pi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              class="calendar-arrow"
+              aria-label="Next month"
+              (click)="onChangeMonth(1)"
+            >
+              <i class="pi pi-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="calendar-grid calendar-weekdays" aria-hidden="true">
+          @for (weekday of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; track weekday) {
+            <span>{{ weekday }}</span>
+          }
+        </div>
+
+        <div class="calendar-grid">
+          @for (day of calendarDays(); track day.date) {
+            <button
+              type="button"
+              class="calendar-day"
+              [class.is-outside]="!day.isInMonth"
+              [class.is-today]="day.isToday"
+              [class.is-weekend]="day.isInMonth && day.isWeekend"
+              [class.is-selected]="day.date === selectedCalendarDate()"
+              [class.has-appointments]="day.appointments.length > 0"
+              (click)="onSelectCalendarDate(day.date)"
+            >
+              <span class="calendar-number">{{ day.dayNumber }}</span>
+              @if (day.appointments.length > 0) {
+                <div class="calendar-dots">
+                  @for (appt of day.appointments.slice(0, 3); track appt.id) {
+                    <span
+                      class="calendar-dot"
+                      [attr.data-status]="displayStatus(appt)"
+                      [title]="formatTimeRange(appt.slot.startTime, appt.slot.endTime) + ' - ' + statusLabel(displayStatus(appt))"
+                    ></span>
+                  }
+                </div>
+                <span class="calendar-count">
+                  {{ day.appointments.length }}
+                  {{ day.appointments.length === 1 ? 'booking' : 'bookings' }}
+                </span>
+              }
+            </button>
+          }
+        </div>
+
+        @if (selectedCalendarDate(); as selectedDate) {
+          <div class="calendar-day-details">
+            <h4>{{ formatClinicDate(selectedDate) }}</h4>
+            @if (selectedCalendarAppointments().length === 0) {
+              <p class="calendar-day-empty">No bookings on this date.</p>
+            } @else {
+              <div class="calendar-day-list">
+                @for (appt of selectedCalendarAppointments(); track appt.id) {
+                  <div class="calendar-detail-item">
+                    <div class="calendar-detail-main">
+                      <strong>{{ formatTimeRange(appt.slot.startTime, appt.slot.endTime) }}</strong>
+                      <span>Dr. Maria Santos, MD &bull; DLSU-D University Health Services Clinic</span>
+                      @if (ticketFor(appt); as ticket) {
+                        <span class="table-ticket">Ticket: {{ ticket }}</span>
+                      }
+                    </div>
+                    <div class="calendar-detail-actions">
+                      <p-tag
+                        [value]="statusLabel(displayStatus(appt))"
+                        [severity]="statusSeverity(displayStatus(appt))"
+                      />
+                      @if (isUpcoming(appt)) {
+                        <a routerLink="/patient/schedule" [queryParams]="{ reschedule: appt.id }">
+                          <p-button
+                            icon="pi pi-calendar"
+                            [outlined]="true"
+                            [rounded]="true"
+                            ariaLabel="Reschedule appointment"
+                            title="Reschedule"
+                          />
+                        </a>
+                        <p-button
+                          icon="pi pi-times"
+                          severity="danger"
+                          [outlined]="true"
+                          [rounded]="true"
+                          ariaLabel="Cancel appointment"
+                          title="Cancel"
+                          [loading]="cancellingId() === appt.id"
+                          (onClick)="onCancelAppointment(appt)"
+                        />
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </section>
     } @else {
       <!-- Desktop: table view -->
       <div class="bookings-table-card">
@@ -143,8 +277,8 @@
                 </td>
                 <td>
                   <p-tag
-                    [value]="isUnresolvedPast(appt) ? 'Past' : statusLabel(appt.status)"
-                    [severity]="isUnresolvedPast(appt) ? 'secondary' : statusSeverity(appt.status)"
+                    [value]="statusLabel(displayStatus(appt))"
+                    [severity]="statusSeverity(displayStatus(appt))"
                   />
                 </td>
                 <td>
@@ -241,8 +375,8 @@
             <!-- Right: Status Tag and Actions -->
             <div class="card-actions-side">
               <p-tag
-                [value]="isUnresolvedPast(appt) ? 'Past' : statusLabel(appt.status)"
-                [severity]="isUnresolvedPast(appt) ? 'secondary' : statusSeverity(appt.status)"
+                [value]="statusLabel(displayStatus(appt))"
+                [severity]="statusSeverity(displayStatus(appt))"
               />
 
               @if (isUpcoming(appt)) {

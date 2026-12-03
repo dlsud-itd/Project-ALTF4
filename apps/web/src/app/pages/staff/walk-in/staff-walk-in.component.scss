@@ -62,9 +62,22 @@ $touch-target-min: 44px;
   border-radius: $card-radius;
   box-shadow: 0 4px 14px rgb(7 90 91 / 0.08);
 
-  h3 { margin: 0 0 0.75rem; color: var(--text-main); font-size: 1.1rem; }
-  form { display: grid; gap: 0.5rem; }
-  label { margin-top: 0.35rem; color: var(--text-main); font-size: 0.88rem; font-weight: 600; }
+  h3 { margin: 0 0 0.85rem; color: var(--text-main); font-size: 1.1rem; }
+  form { display: grid; gap: 0.9rem; }
+  .form-field { display: grid; gap: 0.35rem; }
+  .form-actions { margin-top: 0.25rem; }
+  .field-hint { color: var(--text-muted); font-size: 0.8rem; }
+  .opening-notice {
+    margin: 0 0 0.85rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    color: #9a3412;
+    font-size: 0.88rem;
+    font-weight: 500;
+  }
+  label { margin-top: 0; color: var(--text-main); font-size: 0.88rem; font-weight: 600; }
   label span { color: var(--text-muted); font-weight: 400; }
   input,
   textarea {

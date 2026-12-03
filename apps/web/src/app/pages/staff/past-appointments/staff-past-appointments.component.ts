@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Tag } from 'primeng/tag';
 import { InputText } from 'primeng/inputtext';
 import { AppointmentsService } from '@core/services';
-import { AppointmentStatus, StaffAppointment } from '@core/models';
+import { AppointmentDisplayStatus, StaffAppointment } from '@core/models';
 import { getErrorMessage } from '@core/utils';
 import {
   DataViewMode,
@@ -16,22 +16,24 @@ import {
   ViewToggleComponent,
 } from '@shared/ui';
 
-type PastStatusFilter = 'ALL' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
+type PastStatusFilter = 'ALL' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED' | 'EXPIRED';
 
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
-const STATUS_LABELS: Record<AppointmentStatus, string> = {
+const STATUS_LABELS: Record<AppointmentDisplayStatus, string> = {
   BOOKED: 'Booked',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
   NO_SHOW: 'No-show',
+  EXPIRED: 'Expired',
 };
 
-const STATUS_SEVERITIES: Record<AppointmentStatus, TagSeverity> = {
+const STATUS_SEVERITIES: Record<AppointmentDisplayStatus, TagSeverity> = {
   BOOKED: 'info',
   CANCELLED: 'secondary',
   COMPLETED: 'success',
   NO_SHOW: 'danger',
+  EXPIRED: 'warn',
 };
 
 function formatTime12h(timeStr: string): string {
@@ -103,7 +105,7 @@ export class StaffPastAppointmentsComponent implements OnInit {
     let list = this.pastAppointments();
 
     if (filter !== 'ALL') {
-      list = list.filter((a) => a.status === filter);
+      list = list.filter((a) => (a.displayStatus ?? a.status) === filter);
     }
 
     if (query) {
@@ -178,11 +180,11 @@ export class StaffPastAppointmentsComponent implements OnInit {
     return formatTimeRange(startTime, endTime);
   }
 
-  statusLabel(status: AppointmentStatus): string {
+  statusLabel(status: AppointmentDisplayStatus): string {
     return STATUS_LABELS[status] ?? status;
   }
 
-  statusSeverity(status: AppointmentStatus): TagSeverity {
+  statusSeverity(status: AppointmentDisplayStatus): TagSeverity {
     return STATUS_SEVERITIES[status] ?? 'secondary';
   }
 }

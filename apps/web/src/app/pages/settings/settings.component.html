@@ -63,7 +63,6 @@
                 aria-readonly="true"
                 class="readonly-field"
               />
-              <small class="field-hint">Assigned institutional affiliation (read-only).</small>
             </div>
           </div>
 
@@ -122,18 +121,32 @@
           <div>
             <span class="meta-label">Current Mobile Number</span>
             <p class="meta-value">
-              {{ user()?.phoneNumber || 'No mobile number registered' }}
+              {{ user()?.phoneNumber || 'No mobile number added' }}
             </p>
           </div>
           @if (phoneStep() === 'IDLE') {
-            <p-button
-              type="button"
-              label="Change Number"
-              icon="pi pi-mobile"
-              severity="secondary"
-              [outlined]="true"
-              (onClick)="openPhoneChange()"
-            />
+            <div class="phone-actions">
+              <p-button
+                type="button"
+                [label]="user()?.phoneNumber ? 'Change Number' : 'Add Number'"
+                icon="pi pi-mobile"
+                severity="secondary"
+                [outlined]="true"
+                [disabled]="phoneRemoving()"
+                (onClick)="openPhoneChange()"
+              />
+              @if (user()?.phoneNumber) {
+                <p-button
+                  type="button"
+                  label="Remove Number"
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [outlined]="true"
+                  [loading]="phoneRemoving()"
+                  (onClick)="onRemovePhoneNumber()"
+                />
+              }
+            </div>
           }
         </div>
 

@@ -108,6 +108,7 @@ export class StaffDashboardFacade {
   ]);
   readonly appointments = signal<StaffAppointmentRow[]>([]);
   readonly pastAppointments = signal<StaffAppointmentRow[]>([]);
+  readonly expiredTicketNumbers = signal<Set<string>>(new Set());
   readonly isAppointmentsLoading = signal<boolean>(false);
   readonly hasAppointmentsError = signal<boolean>(false);
   readonly hasAppointments = computed(
@@ -209,6 +210,25 @@ export class StaffDashboardFacade {
                 first.startTime.localeCompare(second.startTime),
             ),
         );
+        this.expiredTicketNumbers.set(
+          new Set(
+            response.appointments
+              .filter(
+                (appointment) =>
+                  (appointment.displayStatus ?? appointment.status) ===
+                    'EXPIRED' ||
+                  (appointment.status === 'BOOKED' &&
+                    Boolean(appointment.slot.isExpired)),
+              )
+              .map(
+                (appointment) =>
+                  appointment.reservedQueueEntry?.ticketNumber ??
+                  appointment.ticketNumber ??
+                  null,
+              )
+              .filter((ticket): ticket is string => Boolean(ticket)),
+          ),
+        );
         this.pastAppointments.set(
           response.appointments
             .filter(
@@ -223,7 +243,7 @@ export class StaffDashboardFacade {
               clinicDate: appointment.slot.clinicDate,
               startTime: appointment.slot.startTime,
               endTime: appointment.slot.endTime,
-              status: appointment.status,
+              status: appointment.displayStatus ?? appointment.status,
             }))
             .sort(
               (first, second) =>
@@ -342,6 +362,10 @@ export class StaffDashboardFacade {
   readonly isInService = computed(
     (): boolean => this.currentTicket()?.status === QueueStatus.IN_CONSULTATION,
   );
+  readonly isCurrentTicketExpired = computed((): boolean => {
+    const ticket = this.currentTicket();
+    return ticket ? this.expiredTicketNumbers().has(ticket.ticket_number) : false;
+  });
 
   refreshGracePeriod(): void {
     this.actions.refreshGracePeriod();

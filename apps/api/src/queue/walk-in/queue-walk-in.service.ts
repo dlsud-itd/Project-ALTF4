@@ -8,7 +8,8 @@ import {
 import { NotificationType, Prisma, QueueSource, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
+import { ACTIVE_QUEUE_STATUSES, CLINIC_OPENING_TIME } from '../../common/clinic.constants';
+import { getManilaDateTime } from '../../common/is-slot-past.util';
 import { formatTicketNumber } from '../../common/ticket-number.util';
 import { WalkInDto } from '../dto/walk-in.dto';
 import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
@@ -37,6 +38,16 @@ export class QueueWalkInService {
     source: QueueSource,
     notifications?: NotificationsService,
   ) {
+    if (source !== QueueSource.ONLINE) {
+      const clock = getManilaDateTime().split('T')[1]?.slice(0, 5) ?? '';
+      if (clock && clock < CLINIC_OPENING_TIME) {
+        throw new ConflictException({
+          code: 'CLINIC_NOT_OPEN_YET',
+          message:
+            'Clinic opens at 8:00 AM. Please book an appointment online or come back at 8:00 AM.',
+        });
+      }
+    }
     await this.ensureQueueOpen(queueId);
     await this.ensureNoDuplicateActiveEntry(queueId, dto.patientId);
 
@@ -61,6 +72,19 @@ export class QueueWalkInService {
           status: result.createdEntry.status,
         },
       });
+
+      if (dto.email && !dto.patientId && notifications) {
+        void notifications
+          .notifyWalkInEmail(dto.email, dto.name, {
+            type: NotificationType.QUEUE_STATUS_UPDATE,
+            context: {
+              queueEntryId: result.createdEntry.id,
+              ticketNumber: result.ticketNumber,
+              status: result.createdEntry.status,
+            },
+          })
+          .catch(() => undefined);
+      }
 
       return {
         queue_entry_id: result.createdEntry.id,
@@ -171,6 +195,7 @@ export class QueueWalkInService {
         trackingToken: trackingTokenHash,
         firstName: dto.name,
         phoneNumber: dto.phoneNumber,
+        email: dto.email ?? null,
         reasonForVisit: dto.reasonForVisit,
       },
       select: { id: true, createdAt: true, status: true, ticketNumber: true },

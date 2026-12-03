@@ -17,8 +17,12 @@ import { Tag } from 'primeng/tag';
 import { Message } from 'primeng/message';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { AppointmentsService, PatientAppointmentsStore } from '@core/services';
-import { PatientAppointment, AppointmentStatus } from '@core/models';
-import { getErrorMessage } from '@core/utils';
+import {
+  AppointmentDisplayStatus,
+  AppointmentStatus,
+  PatientAppointment,
+} from '@core/models';
+import { getErrorMessage, toDateParam } from '@core/utils';
 import {
   EmptyStateComponent,
   ErrorStateComponent,
@@ -27,7 +31,22 @@ import {
 import { isQueueNotStarted } from '@core/utils';
 import { PATIENT_APPOINTMENTS_REFRESH_INTERVAL_MS } from '@core/config/clinic.constants';
 
-export type HistoryFilterTab = 'ALL' | 'UPCOMING' | 'PAST' | AppointmentStatus;
+export type HistoryFilterTab =
+  | 'ALL'
+  | 'UPCOMING'
+  | 'PAST'
+  | AppointmentDisplayStatus;
+
+export type HistoryViewMode = 'list' | 'calendar';
+
+interface HistoryCalendarDay {
+  date: string;
+  dayNumber: number;
+  isInMonth: boolean;
+  isToday: boolean;
+  isWeekend: boolean;
+  appointments: PatientAppointment[];
+}
 
 const STATUS_TABS: readonly { value: HistoryFilterTab; label: string }[] = [
   { value: 'ALL', label: 'All' },
@@ -35,23 +54,26 @@ const STATUS_TABS: readonly { value: HistoryFilterTab; label: string }[] = [
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'NO_SHOW', label: 'No-show' },
   { value: 'CANCELLED', label: 'Cancelled' },
+  { value: 'EXPIRED', label: 'Expired' },
 ];
 
 type TagSeverity =
   'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
-const STATUS_LABELS: Record<AppointmentStatus, string> = {
+const STATUS_LABELS: Record<AppointmentDisplayStatus, string> = {
   BOOKED: 'Confirmed',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
   NO_SHOW: 'No Show',
+  EXPIRED: 'Expired',
 };
 
-const STATUS_SEVERITIES: Record<AppointmentStatus, TagSeverity> = {
+const STATUS_SEVERITIES: Record<AppointmentDisplayStatus, TagSeverity> = {
   BOOKED: 'success',
   CANCELLED: 'danger',
   COMPLETED: 'info',
   NO_SHOW: 'secondary',
+  EXPIRED: 'warn',
 };
 
 function formatTime12h(timeStr: string): string {
@@ -99,6 +121,11 @@ export class PatientBookingsHistoryComponent implements OnInit {
   readonly isLoading = this.appointmentsStore.isLoading;
   readonly error = this.appointmentsStore.error;
   readonly activeFilter = signal<HistoryFilterTab>('ALL');
+  readonly viewMode = signal<HistoryViewMode>('list');
+  readonly calendarMonth = signal<Date>(
+    new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  );
+  readonly selectedCalendarDate = signal<string | null>(null);
   readonly statusTabs = STATUS_TABS;
   readonly searchTerm = signal<string>('');
   readonly dateFilter = signal<string>('');
@@ -136,12 +163,57 @@ export class PatientBookingsHistoryComponent implements OnInit {
     );
   });
 
+  readonly calendarTitle = computed<string>(() =>
+    this.calendarMonth().toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+    }),
+  );
+
+  readonly calendarDays = computed<HistoryCalendarDay[]>(() => {
+    const month = this.calendarMonth();
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+    const leadingDays = (month.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const cellCount = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+    const today = this.todayStr();
+    const byDate = new Map<string, PatientAppointment[]>();
+    for (const appt of this.filteredAppointments()) {
+      const list = byDate.get(appt.slot.clinicDate) ?? [];
+      list.push(appt);
+      byDate.set(appt.slot.clinicDate, list);
+    }
+
+    return Array.from({ length: cellCount }, (_, index): HistoryCalendarDay => {
+      const day = new Date(year, monthIndex, index - leadingDays + 1);
+      const date = toDateParam(day);
+      const dayOfWeek = day.getDay();
+      return {
+        date,
+        dayNumber: day.getDate(),
+        isInMonth: day.getMonth() === monthIndex,
+        isToday: date === today,
+        isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
+        appointments: byDate.get(date) ?? [],
+      };
+    });
+  });
+
+  readonly selectedCalendarAppointments = computed<PatientAppointment[]>(() => {
+    const selected = this.selectedCalendarDate();
+    if (!selected) return [];
+    return this.filteredAppointments().filter(
+      (appt) => appt.slot.clinicDate === selected,
+    );
+  });
+
   private appointmentsForTab(filter: HistoryFilterTab): PatientAppointment[] {
     if (filter === 'ALL') return this.appointments();
     if (filter === 'UPCOMING') return this.upcomingAppointments();
     if (filter === 'PAST') return this.pastAppointments();
     return this.appointments().filter(
-      (appointment) => appointment.status === filter,
+      (appointment) => this.displayStatus(appointment) === filter,
     );
   }
 
@@ -189,6 +261,27 @@ export class PatientBookingsHistoryComponent implements OnInit {
 
   setDateFilter(date: string): void {
     this.dateFilter.set(date);
+  }
+
+  setViewMode(mode: HistoryViewMode): void {
+    this.viewMode.set(mode);
+  }
+
+  onChangeMonth(offset: number): void {
+    const current = this.calendarMonth();
+    this.calendarMonth.set(
+      new Date(current.getFullYear(), current.getMonth() + offset, 1),
+    );
+  }
+
+  onSelectCalendarDate(date: string): void {
+    this.selectedCalendarDate.set(
+      this.selectedCalendarDate() === date ? null : date,
+    );
+  }
+
+  displayStatus(appt: PatientAppointment): AppointmentDisplayStatus {
+    return appt.displayStatus ?? (this.isUnresolvedPast(appt) ? 'EXPIRED' : appt.status);
   }
 
   isUpcoming(appt: PatientAppointment): boolean {
@@ -258,11 +351,11 @@ export class PatientBookingsHistoryComponent implements OnInit {
     return formatTimeRange(startTime, endTime);
   }
 
-  statusLabel(status: AppointmentStatus): string {
+  statusLabel(status: AppointmentDisplayStatus): string {
     return STATUS_LABELS[status] ?? status;
   }
 
-  statusSeverity(status: AppointmentStatus): TagSeverity {
+  statusSeverity(status: AppointmentDisplayStatus): TagSeverity {
     return STATUS_SEVERITIES[status] ?? 'secondary';
   }
 

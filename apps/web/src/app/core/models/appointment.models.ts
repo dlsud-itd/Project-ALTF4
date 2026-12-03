@@ -4,6 +4,8 @@ import { QueueStatus } from './queue.models';
 export type AppointmentStatus =
   'BOOKED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
 
+export type AppointmentDisplayStatus = AppointmentStatus | 'EXPIRED';
+
 export type ReservedQueueEntry = {
   id?: number;
   ticketNumber: string;
@@ -17,6 +19,7 @@ export type ReservedQueueEntry = {
 export type PatientAppointment = {
   id: number;
   status: AppointmentStatus;
+  displayStatus?: AppointmentDisplayStatus;
   createdAt: string;
   archived?: boolean;
   slot: ClinicSlot;

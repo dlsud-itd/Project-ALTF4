@@ -116,6 +116,7 @@ export class QueueCallService {
           id: true,
           patientId: true,
           phoneNumber: true,
+          email: true,
           ticketNumber: true,
           status: true,
           firstName: true,
@@ -181,6 +182,8 @@ export class QueueCallService {
         id: true,
         patientId: true,
         phoneNumber: true,
+        email: true,
+        firstName: true,
         ticketNumber: true,
         roomNumber: true,
         calledAt: true,
@@ -224,7 +227,12 @@ export class QueueCallService {
   }
 
   private async notifyEntry(
-    entry: { patientId?: number | null; phoneNumber?: string | null },
+    entry: {
+      patientId?: number | null;
+      phoneNumber?: string | null;
+      email?: string | null;
+      firstName?: string | null;
+    },
     event: { type: NotificationType; context: Record<string, unknown> },
     notifications: NotificationsService,
   ): Promise<void> {
@@ -234,11 +242,20 @@ export class QueueCallService {
         await notifications.createForRecipients(typedEvent, {
           [NotificationRecipientRole.PATIENT]: [entry.patientId],
         });
-      } else if (entry.phoneNumber) {
-        await notifications.notifyWalkInSms(
-          entry.phoneNumber,
-          event as unknown as Parameters<typeof notifications.notifyWalkInSms>[1],
-        );
+      } else {
+        if (entry.phoneNumber) {
+          await notifications.notifyWalkInSms(
+            entry.phoneNumber,
+            event as unknown as Parameters<typeof notifications.notifyWalkInSms>[1],
+          );
+        }
+        if (entry.email) {
+          await notifications.notifyWalkInEmail(
+            entry.email,
+            entry.firstName ?? null,
+            event as unknown as Parameters<typeof notifications.notifyWalkInEmail>[2],
+          );
+        }
       }
     } catch {
     }
@@ -255,6 +272,8 @@ export class QueueCallService {
           ticketNumber: true,
           patientId: true,
           phoneNumber: true,
+          email: true,
+          firstName: true,
           appointment: APPOINTMENT_EXPIRY_SELECT,
         },
       });

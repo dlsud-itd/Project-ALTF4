@@ -154,7 +154,12 @@ export class QueueStatusUpdateService {
   }
 
   private async notifyEntry(
-    entry: { patientId?: number | null; phoneNumber?: string | null },
+    entry: {
+      patientId?: number | null;
+      phoneNumber?: string | null;
+      email?: string | null;
+      firstName?: string | null;
+    },
     event: { type: NotificationType; context: Record<string, unknown> },
     notifications: NotificationsService,
   ): Promise<void> {
@@ -164,11 +169,20 @@ export class QueueStatusUpdateService {
         await notifications.createForRecipients(typedEvent, {
           [NotificationRecipientRole.PATIENT]: [entry.patientId],
         });
-      } else if (entry.phoneNumber) {
-        await notifications.notifyWalkInSms(
-          entry.phoneNumber,
-          event as unknown as Parameters<typeof notifications.notifyWalkInSms>[1],
-        );
+      } else {
+        if (entry.phoneNumber) {
+          await notifications.notifyWalkInSms(
+            entry.phoneNumber,
+            event as unknown as Parameters<typeof notifications.notifyWalkInSms>[1],
+          );
+        }
+        if (entry.email) {
+          await notifications.notifyWalkInEmail(
+            entry.email,
+            entry.firstName ?? null,
+            event as unknown as Parameters<typeof notifications.notifyWalkInEmail>[2],
+          );
+        }
       }
     } catch {
     }

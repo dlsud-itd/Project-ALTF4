@@ -120,7 +120,6 @@
   cursor: default;
 }
 
-.field-hint,
 .step-hint {
   margin: 0;
   font-size: 0.8rem;
@@ -147,6 +146,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.phone-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   flex-wrap: wrap;
 }
 

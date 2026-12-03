@@ -635,6 +635,199 @@
 // Corner rounding matches the audit trail toolbar: a softly rounded card with
 // pill controls inside, at every width.
 .bookings-history-page .filter-bar,
-.bookings-history-page .bookings-table-card {
+.bookings-history-page .bookings-table-card,
+.bookings-history-page .history-calendar-card {
   border-radius: var(--card-radius-sm);
+}
+
+.bookings-history-page .filter-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.view-toggle {
+  display: inline-flex;
+  background: #edf3f1;
+  border: 1px solid #d3e1db;
+  padding: 0.25rem;
+  border-radius: var(--pill-radius);
+  gap: 0.2rem;
+}
+
+.view-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem;
+  border: none;
+  background: transparent;
+  border-radius: var(--pill-radius);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+
+  &.active {
+    background: #ffffff;
+    color: #075a5b;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+}
+
+.history-calendar-card {
+  background: #ffffff;
+  border: var(--card-border);
+  box-shadow: var(--card-shadow);
+  padding: 1.25rem;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+
+  h3 {
+    margin: 0;
+    color: #075a5b;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+}
+
+.calendar-nav {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.calendar-arrow {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  border: 1px solid var(--surface-200);
+  background: var(--surface-0);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.calendar-weekdays {
+  margin-bottom: 0.4rem;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+}
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-height: 76px;
+  padding: 0.45rem 0.55rem;
+  background: var(--surface-0);
+  border: 1px solid var(--surface-200);
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+
+  &.is-outside {
+    opacity: 0.4;
+  }
+
+  &.is-weekend {
+    background: #f6f8f8;
+  }
+
+  &.is-today .calendar-number {
+    font-weight: 700;
+    text-decoration: underline;
+  }
+
+  &.is-selected {
+    border-color: #075a5b;
+    box-shadow: inset 0 0 0 1px #075a5b;
+    background: #eef7f6;
+  }
+}
+
+.calendar-number {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.calendar-dots {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.calendar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #64748b;
+
+  &[data-status='BOOKED'] { background: #16a34a; }
+  &[data-status='COMPLETED'] { background: #0284c7; }
+  &[data-status='EXPIRED'] { background: #d97706; }
+  &[data-status='CANCELLED'] { background: #dc2626; }
+}
+
+.calendar-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #075a5b;
+}
+
+.calendar-day-details {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--surface-200);
+
+  h4 {
+    margin: 0 0 0.75rem;
+    color: #075a5b;
+  }
+}
+
+.calendar-day-empty {
+  margin: 0;
+  color: var(--text-muted, #64748b);
+}
+
+.calendar-day-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.calendar-detail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--surface-200);
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+
+.calendar-detail-main {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.calendar-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }

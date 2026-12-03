@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   HttpCode,
@@ -175,6 +176,19 @@ export class UsersController {
       request.user.id,
       'Phone number verified and updated successfully.',
     );
+  }
+
+  @Delete('me/phone')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Remove the authenticated user mobile number',
+  })
+  @ApiResponse({ status: 200, description: 'Mobile number removed' })
+  async removePhoneNumber(
+    @Req() request: Request & { user: AuthenticatedUser },
+  ) {
+    return this.usersService.removePhoneNumber(request.user.id);
   }
 
   @Get(':id')

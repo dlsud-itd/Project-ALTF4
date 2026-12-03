@@ -95,4 +95,10 @@ export class SettingsService {
       })
       .pipe(tap((profile) => this.authService.updateProfileState(profile)));
   }
+
+  removePhoneNumber(): Observable<UserProfileResponse> {
+    return this.http
+      .delete<UserProfileResponse>(`${this.usersBaseUrl}/phone`)
+      .pipe(tap((profile) => this.authService.updateProfileState(profile)));
+  }
 }

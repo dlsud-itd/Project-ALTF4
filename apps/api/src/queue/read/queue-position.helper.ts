@@ -200,6 +200,8 @@ export async function expireCalledEntriesFlow(
         id: updated.id,
         patientId: updated.patientId,
         phoneNumber: updated.phoneNumber,
+        email: updated.email,
+        firstName: updated.firstName,
         ticketNumber: updated.ticketNumber,
         noShowAt: updated.noShowAt,
       },
@@ -266,6 +268,8 @@ export async function sweepOverdueEntriesFlow(
           status: true,
           patientId: true,
           phoneNumber: true,
+          email: true,
+          firstName: true,
         },
       },
     },
@@ -298,6 +302,8 @@ export async function sweepOverdueEntriesFlow(
         ticketNumber: string;
         patientId: number | null;
         phoneNumber: string | null;
+        email: string | null;
+        firstName: string | null;
       }[] = [];
 
       for (const entry of appt.queueEntries) {
@@ -328,6 +334,8 @@ export async function sweepOverdueEntriesFlow(
             ticketNumber: entry.ticketNumber,
             patientId: entry.patientId,
             phoneNumber: entry.phoneNumber,
+            email: entry.email,
+            firstName: entry.firstName,
           });
         }
       }
@@ -345,6 +353,8 @@ export async function sweepOverdueEntriesFlow(
             id: entry.id,
             patientId: entry.patientId,
             phoneNumber: entry.phoneNumber,
+            email: entry.email,
+            firstName: entry.firstName,
             ticketNumber: entry.ticketNumber,
             noShowAt: now,
           },
@@ -368,6 +378,8 @@ async function emitAndNotifyNoShow(
     id: number;
     patientId?: number | null;
     phoneNumber?: string | null;
+    email?: string | null;
+    firstName?: string | null;
     ticketNumber: string;
     noShowAt?: Date | null;
   },
@@ -446,6 +458,8 @@ async function notifyNoShow(
     id: number;
     patientId?: number | null;
     phoneNumber?: string | null;
+    email?: string | null;
+    firstName?: string | null;
     ticketNumber: string;
   },
 ): Promise<void> {
@@ -462,8 +476,17 @@ async function notifyNoShow(
       await notifications.createForRecipients(event, {
         [NotificationRecipientRole.PATIENT]: [updated.patientId],
       });
-    } else if (updated.phoneNumber) {
-      await notifications.notifyWalkInSms(updated.phoneNumber, event);
+    } else {
+      if (updated.phoneNumber) {
+        await notifications.notifyWalkInSms(updated.phoneNumber, event);
+      }
+      if (updated.email) {
+        await notifications.notifyWalkInEmail(
+          updated.email,
+          updated.firstName ?? null,
+          event,
+        );
+      }
     }
   } catch {
     // Notifications are non-blocking
