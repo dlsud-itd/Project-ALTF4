@@ -108,7 +108,7 @@ export const findWalkInClosedReason = async (
     const opens = toTwelveHour(openingTime);
     return {
       code: 'CLINIC_NOT_OPEN_YET',
-      message: `Clinic opens at ${opens}. Please book an appointment online or come back at ${opens}.`,
+      message: `Clinic opens at ${opens}.`,
     };
   }
   if (time >= closingTime) {

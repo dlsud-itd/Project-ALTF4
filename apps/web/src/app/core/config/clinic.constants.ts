@@ -32,7 +32,7 @@ export const CLINIC_OPENING_TIME = '08:00';
 export const clinicOpeningMessage = (openingTime: string): string => {
   const [hour, minute] = openingTime.split(':').map(Number);
   const opens = `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
-  return `Clinic opens at ${opens}. Please book an appointment online or come back at ${opens}.`;
+  return `Clinic opens at ${opens}.`;
 };
 
 export const ACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
