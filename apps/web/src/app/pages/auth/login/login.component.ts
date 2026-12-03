@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -7,7 +7,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
 import { ClinicAffiliation, LoginResponse } from '@core/models';
-import { AuthService } from '@core/services';
+import { AuthService, MaintenanceService } from '@core/services';
 import {
   getErrorMessage,
   getHomeRoute,
@@ -35,9 +35,11 @@ import {
   templateUrl: './login.component.html',
   styleUrls: ['../auth-form.scss'],
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly fb: FormBuilder = inject(FormBuilder);
   private readonly authService: AuthService = inject(AuthService);
+  private readonly maintenanceService: MaintenanceService =
+    inject(MaintenanceService);
   private readonly router: Router = inject(Router);
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
 
@@ -46,6 +48,11 @@ export class LoginComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(null);
   readonly unverifiedEmail = signal<string | null>(null);
+  readonly maintenanceActive = this.maintenanceService.isMaintenanceMode;
+
+  ngOnInit(): void {
+    this.maintenanceService.checkStatus().subscribe();
+  }
   readonly justRegistered = this.route.snapshot.queryParamMap.has('registered');
   readonly emailVerifiedSuccess = this.route.snapshot.queryParamMap.get('verified') === 'success';
   readonly passwordResetSuccess = this.route.snapshot.queryParamMap.get('reset') === 'success';
@@ -92,6 +99,8 @@ export class LoginComponent {
         const body = error.error as { code?: string } | null | undefined;
         if (body?.code === 'EMAIL_NOT_VERIFIED') {
           this.unverifiedEmail.set(email.trim().toLowerCase());
+        } else if (body?.code === 'MAINTENANCE_MODE') {
+          this.maintenanceService.setLocalStatus(true);
         }
         this.errorMessage.set(getErrorMessage(error, 'Sign in failed. Please try again.'));
       },

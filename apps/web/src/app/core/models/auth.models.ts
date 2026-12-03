@@ -30,6 +30,8 @@ export type AuthUser = {
   role: string;
   affiliation?: string;
   isActive: boolean;
+  inAppNotificationsEnabled?: boolean;
+  externalNotificationsEnabled?: boolean;
 };
 
 // API payload contract returned by the /users/me profile endpoint.
@@ -42,6 +44,57 @@ export type UserProfileResponse = {
   affiliation: string;
   role: string;
   isActive: boolean;
+  inAppNotificationsEnabled?: boolean;
+  externalNotificationsEnabled?: boolean;
+};
+
+export type UpdateProfileRequest = {
+  fullName: string;
+};
+
+export type UpdateNotificationPreferencesRequest = {
+  inAppNotificationsEnabled?: boolean;
+  externalNotificationsEnabled?: boolean;
+};
+
+export type VerifyCurrentPasswordOtpRequest = {
+  otp: string;
+};
+
+export type ConfirmPasswordChangeRequest = {
+  resetToken: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
+export type ConfirmPasswordChangeResponse = {
+  message: string;
+  accessToken: string;
+};
+
+export type RequestPhoneChangeOtpRequest = {
+  newPhoneNumber: string;
+};
+
+export type RequestPhoneChangeOtpResponse = {
+  message: string;
+  cooldownSeconds: number;
+  maskedPhoneNumber: string;
+};
+
+export type VerifyPhoneChangeOtpRequest = {
+  newPhoneNumber: string;
+  otp: string;
+};
+
+export type SystemStatusResponse = {
+  maintenanceMode: boolean;
+};
+
+export type SetMaintenanceResponse = {
+  message: string;
+  maintenanceMode: boolean;
+  updatedAt?: string;
 };
 
 // Request body required for user login authentication.

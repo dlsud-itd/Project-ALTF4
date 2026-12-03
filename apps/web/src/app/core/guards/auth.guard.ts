@@ -6,13 +6,15 @@ import {
   RouterStateSnapshot,
 } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { MaintenanceService } from '../services/maintenance.service';
 
-// Prevents unauthenticated or deactivated users from accessing protected routes, redirecting them to login.
+// Prevents unauthenticated, deactivated, or maintenance-locked users from accessing protected routes.
 export const authGuard: CanActivateFn = (
   _route: ActivatedRouteSnapshot,
   state: RouterStateSnapshot,
 ): boolean => {
   const authService: AuthService = inject(AuthService);
+  const maintenanceService: MaintenanceService = inject(MaintenanceService);
   const router: Router = inject(Router);
 
   if (!authService.isAuthenticated()) {
@@ -28,6 +30,15 @@ export const authGuard: CanActivateFn = (
     void router.navigate(['/login'], {
       queryParams: { error: 'inactive' },
     });
+    return false;
+  }
+
+  if (
+    maintenanceService.isMaintenanceMode() &&
+    user?.role?.toUpperCase() !== 'ADMIN'
+  ) {
+    authService.clearSession();
+    void router.navigate(['/maintenance']);
     return false;
   }
 
