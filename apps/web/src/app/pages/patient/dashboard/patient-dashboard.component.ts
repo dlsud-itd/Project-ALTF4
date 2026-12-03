@@ -28,6 +28,7 @@ import {
   QueueStatusResponse,
 } from '@core/models';
 import {
+  bySlotTime,
   formatTime12h,
   formatTimeRange,
   getErrorMessage,
@@ -127,10 +128,12 @@ export class PatientDashboardComponent implements OnInit {
 
   // Computed subsets
   readonly upcomingAppointments = computed((): PatientAppointment[] => {
-    return this.appointments().filter(
-      (a: PatientAppointment): boolean =>
-        a.status === 'BOOKED' && !a.slot.isExpired,
-    );
+    return this.appointments()
+      .filter(
+        (a: PatientAppointment): boolean =>
+          a.status === 'BOOKED' && !a.slot.isExpired,
+      )
+      .sort(bySlotTime);
   });
 
   ngOnInit(): void {

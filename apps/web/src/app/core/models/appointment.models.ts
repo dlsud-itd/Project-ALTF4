@@ -22,6 +22,7 @@ export type PatientAppointment = {
   displayStatus?: AppointmentDisplayStatus;
   createdAt: string;
   archived?: boolean;
+  bookingId?: string | null;
   slot: ClinicSlot;
   reservedQueueEntry?: ReservedQueueEntry | null;
   reservedQueueEntries?: ReservedQueueEntry[];

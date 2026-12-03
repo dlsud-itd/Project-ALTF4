@@ -22,7 +22,7 @@ import {
   AppointmentStatus,
   PatientAppointment,
 } from '@core/models';
-import { getErrorMessage, toDateParam } from '@core/utils';
+import { bySlotTime, getErrorMessage } from '@core/utils';
 import {
   EmptyStateComponent,
   ErrorStateComponent,
@@ -36,17 +36,6 @@ export type HistoryFilterTab =
   | 'UPCOMING'
   | 'PAST'
   | AppointmentDisplayStatus;
-
-export type HistoryViewMode = 'list' | 'calendar';
-
-interface HistoryCalendarDay {
-  date: string;
-  dayNumber: number;
-  isInMonth: boolean;
-  isToday: boolean;
-  isWeekend: boolean;
-  appointments: PatientAppointment[];
-}
 
 const STATUS_TABS: readonly { value: HistoryFilterTab; label: string }[] = [
   { value: 'ALL', label: 'All' },
@@ -121,11 +110,6 @@ export class PatientBookingsHistoryComponent implements OnInit {
   readonly isLoading = this.appointmentsStore.isLoading;
   readonly error = this.appointmentsStore.error;
   readonly activeFilter = signal<HistoryFilterTab>('ALL');
-  readonly viewMode = signal<HistoryViewMode>('list');
-  readonly calendarMonth = signal<Date>(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  );
-  readonly selectedCalendarDate = signal<string | null>(null);
   readonly statusTabs = STATUS_TABS;
   readonly searchTerm = signal<string>('');
   readonly dateFilter = signal<string>('');
@@ -133,6 +117,7 @@ export class PatientBookingsHistoryComponent implements OnInit {
   readonly archivingId = signal<number | null>(null);
   readonly actionSuccess = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
+  readonly expandedId = signal<number | null>(null);
 
   readonly todayStr = computed(() => {
     const now = new Date();
@@ -140,9 +125,9 @@ export class PatientBookingsHistoryComponent implements OnInit {
   });
 
   readonly upcomingAppointments = computed(() => {
-    return this.appointments().filter((appointment) =>
-      this.isUpcoming(appointment),
-    );
+    return this.appointments()
+      .filter((appointment) => this.isUpcoming(appointment))
+      .sort(bySlotTime);
   });
 
   readonly pastAppointments = computed(() => {
@@ -163,51 +148,6 @@ export class PatientBookingsHistoryComponent implements OnInit {
     );
   });
 
-  readonly calendarTitle = computed<string>(() =>
-    this.calendarMonth().toLocaleDateString('en-US', {
-      month: 'long',
-      year: 'numeric',
-    }),
-  );
-
-  readonly calendarDays = computed<HistoryCalendarDay[]>(() => {
-    const month = this.calendarMonth();
-    const year = month.getFullYear();
-    const monthIndex = month.getMonth();
-    const leadingDays = (month.getDay() + 6) % 7;
-    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-    const cellCount = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
-    const today = this.todayStr();
-    const byDate = new Map<string, PatientAppointment[]>();
-    for (const appt of this.filteredAppointments()) {
-      const list = byDate.get(appt.slot.clinicDate) ?? [];
-      list.push(appt);
-      byDate.set(appt.slot.clinicDate, list);
-    }
-
-    return Array.from({ length: cellCount }, (_, index): HistoryCalendarDay => {
-      const day = new Date(year, monthIndex, index - leadingDays + 1);
-      const date = toDateParam(day);
-      const dayOfWeek = day.getDay();
-      return {
-        date,
-        dayNumber: day.getDate(),
-        isInMonth: day.getMonth() === monthIndex,
-        isToday: date === today,
-        isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
-        appointments: byDate.get(date) ?? [],
-      };
-    });
-  });
-
-  readonly selectedCalendarAppointments = computed<PatientAppointment[]>(() => {
-    const selected = this.selectedCalendarDate();
-    if (!selected) return [];
-    return this.filteredAppointments().filter(
-      (appt) => appt.slot.clinicDate === selected,
-    );
-  });
-
   private appointmentsForTab(filter: HistoryFilterTab): PatientAppointment[] {
     if (filter === 'ALL') return this.appointments();
     if (filter === 'UPCOMING') return this.upcomingAppointments();
@@ -225,9 +165,36 @@ export class PatientBookingsHistoryComponent implements OnInit {
     );
   }
 
+  // The saved booking ID. If none is saved, it is built from the ticket and
+  // appointment date (MMDDYY), or the record number when there is no ticket.
+  bookingId(appointment: PatientAppointment): string {
+    if (appointment.bookingId) return appointment.bookingId;
+
+    const [year, month, day] = appointment.slot.clinicDate.split('-');
+    const code =
+      this.ticketFor(appointment)?.replace('-', '') ??
+      `REF${String(appointment.id).padStart(3, '0')}`;
+    return `${code}-${month}${day}${year.slice(-2)}`;
+  }
+
+  toggleDetails(id: number): void {
+    this.expandedId.update((current) => (current === id ? null : id));
+  }
+
+  formatBookedOn(createdAt: string): string {
+    return new Date(createdAt).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
+
   private searchableText(appointment: PatientAppointment): string {
     const { slot, status } = appointment;
     return [
+      this.bookingId(appointment),
       this.ticketFor(appointment) ?? '',
       this.formatClinicDate(slot.clinicDate),
       this.formatTimeRange(slot.startTime, slot.endTime),
@@ -261,23 +228,6 @@ export class PatientBookingsHistoryComponent implements OnInit {
 
   setDateFilter(date: string): void {
     this.dateFilter.set(date);
-  }
-
-  setViewMode(mode: HistoryViewMode): void {
-    this.viewMode.set(mode);
-  }
-
-  onChangeMonth(offset: number): void {
-    const current = this.calendarMonth();
-    this.calendarMonth.set(
-      new Date(current.getFullYear(), current.getMonth() + offset, 1),
-    );
-  }
-
-  onSelectCalendarDate(date: string): void {
-    this.selectedCalendarDate.set(
-      this.selectedCalendarDate() === date ? null : date,
-    );
   }
 
   displayStatus(appt: PatientAppointment): AppointmentDisplayStatus {

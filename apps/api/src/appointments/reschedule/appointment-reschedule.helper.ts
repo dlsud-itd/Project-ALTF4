@@ -11,7 +11,7 @@ import {
   QueueStatus,
 } from '@prisma/client';
 import { DEFAULT_SERVICE_DURATION_MINUTES } from '../../common/clinic.constants';
-import { formatTicketNumber } from '../../common/ticket-number.util';
+import { formatBookingId, formatTicketNumber } from '../../common/ticket-number.util';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RescheduleAppointmentDto } from '../dto/reschedule-appointment.dto';
@@ -159,19 +159,26 @@ export async function rescheduleAppointmentFlow(
       select: { fullName: true, phoneNumber: true },
     });
 
-    await prisma.queueEntry.create({
-      data: {
-        dailyQueueId: dailyQueue.id,
-        patientId,
-        appointmentId,
-        queueNumber: nextNumber,
-        ticketNumber,
-        source: QueueSource.ONLINE,
-        status: QueueStatus.WAITING,
-        firstName: patientRecord?.fullName ?? 'Patient',
-        phoneNumber: patientRecord?.phoneNumber ?? null,
-        reasonForVisit: buildRescheduledReason(previousEntry?.reasonForVisit),
-      },
+    // The new ticket and the matching booking ID are saved together.
+    await prisma.$transaction(async (tx) => {
+      await tx.queueEntry.create({
+        data: {
+          dailyQueueId: dailyQueue.id,
+          patientId,
+          appointmentId,
+          queueNumber: nextNumber,
+          ticketNumber,
+          source: QueueSource.ONLINE,
+          status: QueueStatus.WAITING,
+          firstName: patientRecord?.fullName ?? 'Patient',
+          phoneNumber: patientRecord?.phoneNumber ?? null,
+          reasonForVisit: buildRescheduledReason(previousEntry?.reasonForVisit),
+        },
+      });
+      await tx.appointment.update({
+        where: { id: appointmentId },
+        data: { bookingId: formatBookingId(ticketNumber, slotDateOnly) },
+      });
     });
   } catch {
     // Non-blocking

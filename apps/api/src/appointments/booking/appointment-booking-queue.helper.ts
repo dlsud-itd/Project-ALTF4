@@ -7,7 +7,7 @@ import {
   estimateQueueWaitMinutes,
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
-import { formatTicketNumber } from '../../common/ticket-number.util';
+import { formatBookingId, formatTicketNumber } from '../../common/ticket-number.util';
 
 export async function createQueueEntryForAppointmentTx(
   tx: Prisma.TransactionClient,
@@ -58,6 +58,10 @@ export async function createQueueEntryForAppointmentTx(
       phoneNumber: patientRecord?.phoneNumber ?? null,
       reasonForVisit: reasonForVisit ?? 'Scheduled Consultation',
     },
+  });
+  await tx.appointment.update({
+    where: { id: appointmentId },
+    data: { bookingId: formatBookingId(ticketNumber, slotDateOnly) },
   });
   await tx.queueStatusHistory.create({
     data: {

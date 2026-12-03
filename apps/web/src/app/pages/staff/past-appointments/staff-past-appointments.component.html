@@ -35,7 +35,7 @@
         <input
           pInputText
           type="text"
-          placeholder="Search patient or date..."
+          placeholder="Search patient, booking ID or date..."
           [ngModel]="searchQuery()"
           (ngModelChange)="onSearchChange($event)"
         />
@@ -73,6 +73,7 @@
             <span class="col-affiliation">Affiliation</span>
             <span class="col-date">Clinic Date</span>
             <span class="col-time">Time Slot</span>
+            <span class="col-booking">Booking ID</span>
             <span class="col-status">Status</span>
           </div>
 
@@ -95,6 +96,9 @@
               <div class="col-time">
                 <i class="pi pi-clock"></i>
                 <span>{{ formatTimeRange(appt.slot.startTime, appt.slot.endTime) }}</span>
+              </div>
+              <div class="col-booking">
+                <span class="booking-tag">{{ bookingId(appt) }}</span>
               </div>
               <div class="col-status">
                 <p-tag
@@ -142,6 +146,10 @@
                   <div class="detail-line">
                     <i class="pi pi-clock"></i>
                     <span>{{ formatTimeRange(appt.slot.startTime, appt.slot.endTime) }}</span>
+                  </div>
+                  <div class="detail-line">
+                    <i class="pi pi-ticket"></i>
+                    <span class="booking-tag">{{ bookingId(appt) }}</span>
                   </div>
                 </div>
               </div>

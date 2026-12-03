@@ -176,7 +176,7 @@
 
 .table-header-row {
   display: grid;
-  grid-template-columns: minmax(210px, 1.8fr) 130px minmax(180px, 1.3fr) minmax(170px, 1.3fr) 120px;
+  grid-template-columns: minmax(180px, 1.6fr) 120px minmax(160px, 1.2fr) minmax(165px, 1.1fr) 140px 110px;
   gap: 1.25rem;
   padding: 0.95rem 1.5rem;
   background: #f8fafc;
@@ -196,7 +196,7 @@
 
 .table-row {
   display: grid;
-  grid-template-columns: minmax(210px, 1.8fr) 130px minmax(180px, 1.3fr) minmax(170px, 1.3fr) 120px;
+  grid-template-columns: minmax(180px, 1.6fr) 120px minmax(160px, 1.2fr) minmax(165px, 1.1fr) 140px 110px;
   gap: 1.25rem;
   align-items: center;
   padding: 1rem 1.5rem;
@@ -406,5 +406,39 @@
   .filter-tabs {
     max-width: 100%;
     overflow-x: auto;
+  }
+}
+
+.booking-tag {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--pill-radius);
+  background: var(--primary-light);
+  color: var(--primary-color);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+// Scrolls sideways when the six columns no longer fit.
+.appointments-table-card {
+  overflow-x: auto;
+}
+
+.table-header-row,
+.table-row {
+  min-width: 62rem;
+}
+
+// Same spacing as Audit Logs: full width, close to the sidebar and top bar.
+@media (min-width: 861px) {
+  .past-appointments-page {
+    max-width: none;
+    margin: 0;
+    padding: 0.75rem 1rem 2rem;
+  }
+
+  .past-appointments-page .toolbar-card {
+    margin-bottom: 0.75rem;
   }
 }

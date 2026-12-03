@@ -30,9 +30,9 @@ const STATUS_LABELS: Record<AppointmentDisplayStatus, string> = {
 
 const STATUS_SEVERITIES: Record<AppointmentDisplayStatus, TagSeverity> = {
   BOOKED: 'info',
-  CANCELLED: 'secondary',
+  CANCELLED: 'danger',
   COMPLETED: 'success',
-  NO_SHOW: 'danger',
+  NO_SHOW: 'secondary',
   EXPIRED: 'warn',
 };
 
@@ -112,6 +112,7 @@ export class StaffPastAppointmentsComponent implements OnInit {
       list = list.filter(
         (a) =>
           a.patient.fullName.toLowerCase().includes(query) ||
+          this.bookingId(a).toLowerCase().includes(query) ||
           a.slot.clinicDate.includes(query),
       );
     }
@@ -152,6 +153,10 @@ export class StaffPastAppointmentsComponent implements OnInit {
         this.isLoading.set(false);
       },
     });
+  }
+
+  bookingId(appointment: StaffAppointment): string {
+    return appointment.bookingId ?? appointment.ticketNumber ?? '—';
   }
 
   setStatusFilter(filter: PastStatusFilter): void {

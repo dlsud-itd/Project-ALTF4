@@ -29,6 +29,7 @@ export async function findAppointmentsFlow(
       status: true,
       createdAt: true,
       archived: true,
+      bookingId: true,
       patient: {
         select: {
           id: true,
@@ -166,6 +167,7 @@ export async function findAppointmentsFlow(
         ),
         createdAt: appt.createdAt,
         archived: appt.archived,
+        bookingId: appt.bookingId,
         patient: appt.patient,
         reservedQueueEntry: reservedQueueEntries[0] ?? null,
         reservedQueueEntries,
