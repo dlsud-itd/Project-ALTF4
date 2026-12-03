@@ -1,4 +1,7 @@
 import { PrismaService } from '../prisma/prisma.service';
+import { QueueLifecycleService } from '../queue/queue-lifecycle.service';
+import { SlotGenerationService } from '../slots/slot-generation.service';
+import { DEFAULT_CLINIC_HOURS } from '../slots/clinic-hours.util';
 import { SystemService } from './system.service';
 
 describe('SystemService', () => {
@@ -11,12 +14,23 @@ describe('SystemService', () => {
       create: jest.fn(),
     },
   };
+  const slotGeneration = {
+    findBookedSlotsFrom: jest.fn(),
+    regenerateFrom: jest.fn(),
+  };
+  const queueLifecycle = {
+    cancelAppointment: jest.fn(),
+  };
 
   let service: SystemService;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new SystemService(prisma as unknown as PrismaService);
+    service = new SystemService(
+      prisma as unknown as PrismaService,
+      slotGeneration as unknown as SlotGenerationService,
+      queueLifecycle as unknown as QueueLifecycleService,
+    );
   });
 
   it('returns false when maintenance setting row does not exist', async () => {
@@ -25,6 +39,7 @@ describe('SystemService', () => {
     await expect(service.isMaintenanceMode()).resolves.toBe(false);
     await expect(service.getStatus()).resolves.toEqual({
       maintenanceMode: false,
+      clinicHours: DEFAULT_CLINIC_HOURS,
     });
   });
 

@@ -144,7 +144,12 @@ model PhoneChangeOtp {
 
 model SystemSetting {
   id              Int      @id @default(1)
-  maintenanceMode Boolean  @default(false) @map("maintenance_mode")
+  maintenanceMode Boolean  @default(false)
+  slotDurationMinutes Int  @default(30) @map("slot_duration_minutes")
+  openingTime     String   @default("08:00") @map("opening_time") @db.VarChar(5)
+  closingTime     String   @default("17:00") @map("closing_time") @db.VarChar(5)
+  lunchStart      String?  @default("12:00") @map("lunch_start") @db.VarChar(5)
+  lunchEnd        String?  @default("13:00") @map("lunch_end") @db.VarChar(5)
   updatedById     Int?     @map("updated_by_id")
   updatedAt       DateTime @updatedAt @map("updated_at")
 

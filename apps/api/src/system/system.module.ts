@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { QueueModule } from '../queue/queue.module';
+import { SlotsModule } from '../slots/slots.module';
 import { SystemController } from './system.controller';
 import { SystemService } from './system.service';
 import { MaintenanceGuard } from './maintenance.guard';
@@ -8,6 +10,8 @@ import { MaintenanceGuard } from './maintenance.guard';
 @Module({
   imports: [
     ConfigModule,
+    QueueModule,
+    SlotsModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

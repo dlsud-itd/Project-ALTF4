@@ -1,6 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { AppointmentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { getManilaCalendarDate } from '../common/is-slot-past.util';
+import {
+  buildDaySlots,
+  ClinicHours,
+  DEFAULT_CLINIC_HOURS,
+  isValidClinicHours,
+} from './clinic-hours.util';
+
+const SETTINGS_ID = 1;
 
 const SLOT_MINUTES = 30;
 const DEFAULT_CAPACITY = 1;
@@ -70,9 +79,7 @@ const buildWindowSlots = (window: {
 export const DEFAULT_DAY_SLOTS: readonly {
   startTime: string;
   endTime: string;
-}[] = DAILY_WINDOWS.flatMap(buildWindowSlots);
-
-// Returns the weekdays (YYYY-MM-DD) from today through dayCount days ahead.
+}[] = DAILY_WINDOWS.flatMap(buildWindowSlots);// Returns the weekdays (YYYY-MM-DD) from today through dayCount days ahead.
 export const getUpcomingWeekdayDates = (
   dayCount: number = ROLLING_DAYS,
   now: Date = new Date(),
@@ -95,7 +102,38 @@ export const getUpcomingWeekdayDates = (
 export class SlotGenerationService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // Fills each weekday in the window with the default slots, around any that
+  // Clinic hours are admin-editable; fall back to the defaults when the row is
+  // missing or the stored values would generate an empty day.
+  async getClinicHours(): Promise<ClinicHours> {
+    if (!this.prisma.systemSetting?.findUnique) {
+      return DEFAULT_CLINIC_HOURS;
+    }
+
+    const row = await this.prisma.systemSetting.findUnique({
+      where: { id: SETTINGS_ID },
+      select: {
+        slotDurationMinutes: true,
+        openingTime: true,
+        closingTime: true,
+        lunchStart: true,
+        lunchEnd: true,
+      },
+    });
+    if (!row) {
+      return DEFAULT_CLINIC_HOURS;
+    }
+
+    const hours: ClinicHours = {
+      slotDurationMinutes: row.slotDurationMinutes,
+      openingTime: row.openingTime,
+      closingTime: row.closingTime,
+      lunchStart: row.lunchStart,
+      lunchEnd: row.lunchEnd,
+    };
+    return isValidClinicHours(hours) ? hours : DEFAULT_CLINIC_HOURS;
+  }
+
+  // Fills each weekday in the window with the configured slots, around any that
   // already exist. Existing rows are never modified, so staff blocks and
   // manually added slots survive regeneration.
   async ensureUpcomingSlots(
@@ -105,7 +143,56 @@ export class SlotGenerationService {
     const dates = getUpcomingWeekdayDates(dayCount, now).filter(
       (date) => !(date in HOLIDAYS),
     );
+    const hours = await this.getClinicHours();
+    return this.fillDates(dates, hours);
+  }
 
+  // Replaces every slot from `fromDate` onward with the given hours. Slots are
+  // deleted and recreated, so any booking on a removed slot is cancelled and
+  // its patient notified by the caller before this runs.
+  async regenerateFrom(
+    fromDate: string,
+    dayCount: number = ROLLING_DAYS,
+    now: Date = new Date(),
+  ) {
+    const hours = await this.getClinicHours();
+    const dates = getUpcomingWeekdayDates(dayCount, now)
+      .filter((date) => !(date in HOLIDAYS))
+      .filter((date) => date >= fromDate);
+
+    const removed = await this.prisma.clinicSlot.deleteMany({
+      where: {
+        clinicDate: { in: dates.map((date) => new Date(`${date}T00:00:00.000Z`)) },
+      },
+    });
+
+    const result = await this.fillDates(dates, hours);
+    return { ...result, replaced: removed.count, hours };
+  }
+
+  // Slots on or after `fromDate` that already hold a booking, so the caller can
+  // warn about what regeneration would cancel.
+  async findBookedSlotsFrom(fromDate: string) {
+    return this.prisma.clinicSlot.findMany({
+      where: {
+        clinicDate: { gte: new Date(`${fromDate}T00:00:00.000Z`) },
+        appointments: { some: { status: AppointmentStatus.BOOKED } },
+      },
+      select: {
+        id: true,
+        clinicDate: true,
+        startTime: true,
+        appointments: {
+          where: { status: AppointmentStatus.BOOKED },
+          select: { id: true, patientId: true },
+        },
+      },
+      orderBy: [{ clinicDate: 'asc' }, { startTime: 'asc' }],
+    });
+  }
+
+  private async fillDates(dates: readonly string[], hours: ClinicHours) {
+    const daySlots = buildDaySlots(hours);
     const existing = await this.prisma.clinicSlot.findMany({
       where: {
         clinicDate: {
@@ -115,7 +202,7 @@ export class SlotGenerationService {
       select: { clinicDate: true, startTime: true, endTime: true },
     });
 
-    // A default slot is left out if it overlaps one already on that date.
+    // A slot is left out if it overlaps one already on that date.
     const isTaken = (
       date: string,
       candidate: { startTime: string; endTime: string },
@@ -128,7 +215,7 @@ export class SlotGenerationService {
       );
 
     const rows = dates.flatMap((date) =>
-      DEFAULT_DAY_SLOTS.filter((slot) => !isTaken(date, slot)).map((slot) => ({
+      daySlots.filter((slot) => !isTaken(date, slot)).map((slot) => ({
         clinicDate: new Date(`${date}T00:00:00.000Z`),
         startTime: slot.startTime,
         endTime: slot.endTime,
