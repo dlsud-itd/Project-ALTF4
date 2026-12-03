@@ -110,6 +110,30 @@ describe('EmailChannelService', () => {
     expect(mailArgs.text).toContain('Temporary password: Ab1<&123456');
   });
 
+  it('takes the logo address from EMAIL_LOGO_URL when it is set', async () => {
+    sendMailMock.mockResolvedValue({ messageId: 'msg-3' });
+    const service = new EmailChannelService(
+      makeConfig({
+        SMTP_HOST: 'smtp-relay.brevo.com',
+        SMTP_USER: 'login@example.com',
+        SMTP_PASS: 'smtp-secret-key',
+        EMAIL_LOGO_URL: 'https://images.example.com/logo.png',
+      }),
+    );
+
+    await service.send({
+      to: 'patient@dlsud.edu.ph',
+      recipientName: 'Juan',
+      type: NotificationType.GENERAL,
+      title: 'Hello',
+      message: 'Hello.',
+    });
+
+    const firstCall = sendMailMock.mock.calls[0] as unknown[];
+    const mailArgs = firstCall[0] as { html: string };
+    expect(mailArgs.html).toContain('src="https://images.example.com/logo.png"');
+  });
+
   it('catches SMTP delivery errors and returns false without throwing', async () => {
     sendMailMock.mockRejectedValue(new Error('SMTP connection timeout'));
     const service = new EmailChannelService(

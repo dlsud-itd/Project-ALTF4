@@ -22,8 +22,9 @@ type EmailProvider = 'resend' | 'brevo' | 'smtp';
 
 const RESEND_API_URL = 'https://api.resend.com/emails';
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
-// Mail apps load images only from a public address, so this is the deployed copy.
-const LOGO_URL = 'https://project-altf4.vercel.app/Logo-white.png';
+// Mail apps load images only from a public address. EMAIL_LOGO_URL overrides
+// this deployed copy.
+const DEFAULT_LOGO_URL = 'https://project-altf4.vercel.app/Logo-white.png';
 const CHANGE_PASSWORD_HINT =
   'Change this password after signing in, under Settings > Security.';
 
@@ -45,8 +46,12 @@ export class EmailChannelService {
   private readonly fromAddress: string;
   private readonly fromName: string;
   private readonly transporter: Transporter | null;
+  private readonly logoUrl: string;
 
   constructor(private readonly configService: ConfigService) {
+    this.logoUrl =
+      this.configService.get<string>('EMAIL_LOGO_URL')?.trim() ||
+      DEFAULT_LOGO_URL;
     const rawProvider =
       this.configService.get<string>('EMAIL_PROVIDER')?.trim().toLowerCase() ||
       '';
@@ -322,7 +327,7 @@ export class EmailChannelService {
         <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;border-collapse:separate;overflow:hidden;">
           <tr>
             <td align="center" style="text-align:center;background:#075a5b;padding:18px 28px;color:#ffffff;font-size:18px;font-weight:700;">
-              <img src="${LOGO_URL}" width="59" height="56" alt="" style="display:block;margin:0 auto 8px;border:0;" />
+              <img src="${escapeHtml(this.logoUrl)}" width="59" height="56" alt="" style="display:block;margin:0 auto 8px;border:0;" />
               ClinicQueue
               <span style="display:block;margin-top:2px;color:#ccfbf1;font-size:12px;font-weight:400;">DLSU-D University Clinic</span>
             </td>
