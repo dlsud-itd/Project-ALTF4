@@ -25,6 +25,18 @@ import {
   notifyBookingEvent,
 } from '../shared/appointment.helpers';
 
+const RESCHEDULED_PREFIX = 'Rescheduled Consultation';
+
+// Keeps the reason the patient originally gave, so staff still see why the
+// visit was booked instead of a generic reschedule label.
+const buildRescheduledReason = (previousReason?: string | null): string => {
+  const trimmed = previousReason?.trim();
+  if (!trimmed) {
+    return RESCHEDULED_PREFIX;
+  }
+  return `${RESCHEDULED_PREFIX}:(${trimmed})`;
+};
+
 export async function rescheduleAppointmentFlow(
   deps: {
     prisma: PrismaService;
@@ -102,6 +114,15 @@ export async function rescheduleAppointmentFlow(
 
   // Cancel old date's queue entry and issue a new queue entry for the new slot
   try {
+    const previousEntry = await prisma.queueEntry.findFirst({
+      where: {
+        appointmentId,
+        status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] },
+      },
+      select: { reasonForVisit: true },
+      orderBy: { queueNumber: 'desc' },
+    });
+
     await prisma.queueEntry.updateMany({
       where: {
         appointmentId,
@@ -149,7 +170,7 @@ export async function rescheduleAppointmentFlow(
         status: QueueStatus.WAITING,
         firstName: patientRecord?.fullName ?? 'Patient',
         phoneNumber: patientRecord?.phoneNumber ?? null,
-        reasonForVisit: 'Rescheduled Consultation',
+        reasonForVisit: buildRescheduledReason(previousEntry?.reasonForVisit),
       },
     });
   } catch {

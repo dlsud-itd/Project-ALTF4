@@ -71,6 +71,42 @@ describe('AppointmentsService – rescheduleAppointment', () => {
     expect(result.appointment.slot.id).toBe(20);
   });
 
+  it('keeps the original reason for visit on the new queue entry', async () => {
+    mockPrismaService.appointment.findUnique.mockResolvedValue({
+      id: 1, patientId: 101, slotId: 10, status: AppointmentStatus.BOOKED, slot: currentSlot,
+    });
+    mockPrismaService.clinicSlot.findUnique.mockResolvedValue(targetSlot);
+    mockPrismaService.appointment.findFirst.mockResolvedValue(null);
+    mockPrismaService.appointment.update.mockResolvedValue({ id: 1 });
+    mockPrismaService.auditLog.create.mockResolvedValue({ id: 3 });
+    mockPrismaService.queueEntry.findFirst.mockResolvedValue({
+      reasonForVisit: 'General checkup',
+    });
+    mockPrismaService.queueEntry.updateMany?.mockResolvedValue?.({ count: 1 });
+    mockPrismaService.dailyQueue.findFirst?.mockResolvedValue?.({
+      id: 21, nextNumber: 1, fallbackServiceMinutes: 15,
+    });
+    mockPrismaService.dailyQueue.update.mockResolvedValue({
+      id: 21, nextNumber: 2, fallbackServiceMinutes: 15,
+    });
+    mockPrismaService.user.findUnique.mockResolvedValue({
+      fullName: 'Patient One', phoneNumber: '+639171234567',
+    });
+    mockPrismaService.queueEntry.create.mockResolvedValue({
+      id: 80, ticketNumber: 'A-001', createdAt: new Date('2026-11-01T00:00:00.000Z'),
+    });
+
+    await service.rescheduleAppointment(101, 1, { slotId: 20 });
+
+    expect(mockPrismaService.queueEntry.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          reasonForVisit: 'Rescheduled Consultation:(General checkup)',
+        }),
+      }),
+    );
+  });
+
   it('rejects rescheduling to the slot the appointment already occupies', async () => {
     mockPrismaService.appointment.findUnique.mockResolvedValue({
       id: 1, patientId: 101, slotId: 20, status: AppointmentStatus.BOOKED, slot: currentSlot,
