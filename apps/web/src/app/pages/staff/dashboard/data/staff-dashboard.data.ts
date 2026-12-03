@@ -34,9 +34,9 @@ const APPOINTMENT_STATUS_SEVERITIES: Record<
   AppointmentTagSeverity
 > = {
   BOOKED: 'info',
-  CANCELLED: 'secondary',
+  CANCELLED: 'danger',
   COMPLETED: 'success',
-  NO_SHOW: 'danger',
+  NO_SHOW: 'secondary',
   EXPIRED: 'warn',
 };
 

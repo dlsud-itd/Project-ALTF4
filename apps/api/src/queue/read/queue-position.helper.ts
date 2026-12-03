@@ -1,10 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
-import { AppointmentStatus, NotificationType, QueueStatus } from '@prisma/client';
+import { AppointmentStatus, NotificationType, QueueSource, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationRecipientRole } from '../../notifications/notification-events';
 import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
-import { isSlotPast } from '../../common/is-slot-past.util';
+import { getManilaDateTime, isSlotPast } from '../../common/is-slot-past.util';
+import { findClosingTime } from '../../common/clinic-hours';
 import {
   estimateWaitFromQueue,
   getAverageServiceDurationMinutes,
@@ -22,6 +23,7 @@ export type QueueAppointmentReference = {
   slotId?: number;
   slot?: {
     clinicDate?: Date;
+    startTime?: string;
     endTime?: string;
     capacity?: number;
   } | null;
@@ -491,4 +493,52 @@ async function notifyNoShow(
   } catch {
     // Notifications are non-blocking
   }
+}
+
+// Walk-ins do not carry over: those still waiting once the clinic has closed,
+// or left over from an earlier day, are cancelled.
+export async function cancelEndedWalkInsFlow(
+  deps: { prisma: PrismaService; events: QueueEventsService },
+  now: Date = new Date(),
+): Promise<number> {
+  const { prisma, events } = deps;
+  const [today, clock] = getManilaDateTime(now).split('T');
+  const hasClosed = clock.slice(0, 5) >= (await findClosingTime(prisma));
+  const todayDate = new Date(`${today}T00:00:00.000Z`);
+
+  const leftovers = await prisma.queueEntry.findMany({
+    where: {
+      status: QueueStatus.WAITING,
+      source: { in: [QueueSource.WALK_IN, QueueSource.STAFF_GENERATED] },
+      appointmentId: null,
+      dailyQueue: { clinicDate: hasClosed ? { lte: todayDate } : { lt: todayDate } },
+    },
+    select: { id: true, dailyQueueId: true, ticketNumber: true },
+  });
+
+  let cancelled = 0;
+  for (const entry of leftovers) {
+    const done = await prisma.$transaction(async (tx) => {
+      const changed = await tx.queueEntry.updateMany({
+        where: { id: entry.id, status: QueueStatus.WAITING },
+        data: { status: QueueStatus.CANCELLED, cancelledAt: now },
+      });
+      if (changed.count !== 1) return false;
+      await tx.queueStatusHistory.create({
+        data: { queueEntryId: entry.id, status: QueueStatus.CANCELLED },
+      });
+      return true;
+    });
+    if (done) {
+      cancelled += 1;
+      events.emit(entry.dailyQueueId, 'queue:updated', {
+        queueId: entry.dailyQueueId,
+        queueEntryId: entry.id,
+        ticketNumber: entry.ticketNumber,
+        status: QueueStatus.CANCELLED,
+        timestamp: now.toISOString(),
+      });
+    }
+  }
+  return cancelled;
 }

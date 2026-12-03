@@ -17,6 +17,7 @@ import {
   getOrderedWaitingEntriesFlow,
   getQueuePositionAndWaitFlow,
   sweepOverdueEntriesFlow,
+  cancelEndedWalkInsFlow,
   toLocalDateStr,
 } from './read/queue-position.helper';
 import {
@@ -47,6 +48,7 @@ export class QueueReadService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.expirySweepTimer = setInterval(() => {
       void this.sweepOverdueEntries();
+      void this.cancelEndedWalkIns().catch(() => undefined);
     }, OVERDUE_SWEEP_INTERVAL_MS);
     this.expirySweepTimer.unref?.();
   }
@@ -114,6 +116,10 @@ export class QueueReadService implements OnModuleInit, OnModuleDestroy {
       now,
       GRACE_PERIOD_MS,
     );
+  }
+
+  cancelEndedWalkIns(now = new Date()): Promise<number> {
+    return cancelEndedWalkInsFlow({ prisma: this.prisma, events: this.events }, now);
   }
 
   async sweepOverdueEntries(

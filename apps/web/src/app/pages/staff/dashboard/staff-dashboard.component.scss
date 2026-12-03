@@ -154,6 +154,11 @@ $transition-speed: 180ms;
   color: #b42318;
 }
 
+.stats-grid .stat-card .stat-icon.neutral {
+  background: #f1f3f5;
+  color: #4b5563;
+}
+
 .stats-grid .stat-card .stat-body {
   position: relative;
   z-index: 1;
@@ -189,6 +194,10 @@ $transition-speed: 180ms;
 
 .stats-grid .stat-card .stat-number.danger {
   color: #b42318;
+}
+
+.stats-grid .stat-card .stat-number.neutral {
+  color: #4b5563;
 }
 
 @include bp.below-tablet {
@@ -506,7 +515,8 @@ $header-gap: 0.75rem;
   .stat-number.primary,
   .stat-number.success,
   .stat-number.warning,
-  .stat-number.danger {
+  .stat-number.danger,
+  .stat-number.neutral {
     color: #ffffff;
   }
 }

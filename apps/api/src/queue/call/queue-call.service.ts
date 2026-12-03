@@ -8,7 +8,8 @@ import { NotificationType, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationRecipientRole } from '../../notifications/notification-events';
-import { findClinicClosedReason } from '../../common/clinic-hours';
+import { findClinicClosedReason, toTwelveHour } from '../../common/clinic-hours';
+import { hasSlotStarted } from '../../common/is-slot-past.util';
 import { CallNextDto } from '../dto/call-next.dto';
 import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 import { QueueEventsService } from '../queue-events.service';
@@ -28,11 +29,17 @@ const APPOINTMENT_EXPIRY_SELECT = {
     slot: {
       select: {
         clinicDate: true,
+        startTime: true,
         endTime: true,
       },
     },
   },
 } as const;
+
+function isDue(appointment: QueueAppointmentReference | undefined, now: Date): boolean {
+  const slot = appointment?.slot;
+  return !slot?.clinicDate || !slot.startTime || hasSlotStarted(slot.clinicDate, slot.startTime, now);
+}
 
 @Injectable()
 export class QueueCallService {
@@ -77,9 +84,11 @@ export class QueueCallService {
       select: { id: true, appointment: APPOINTMENT_EXPIRY_SELECT },
     })) as { id: number; appointment?: QueueAppointmentReference }[];
 
-    const nextEntry = waitingCandidates.find(
+    const current = waitingCandidates.filter(
       (entry) => !isQueueBookingExpired(entry.appointment, calledAt),
     );
+    // Walk-ins can be called any time; a booked patient waits for their slot.
+    const nextEntry = current.find((entry) => isDue(entry.appointment, calledAt));
 
     if (!nextEntry) {
       const activeCall = await this.prisma.queueEntry.findFirst({
@@ -88,6 +97,16 @@ export class QueueCallService {
       });
       if (activeCall) {
         throw new ConflictException({ code: 'STATION_BUSY', message: 'A patient is already called or in consultation.' });
+      }
+      const nextStart = current
+        .map((entry) => entry.appointment?.slot?.startTime)
+        .filter((time): time is string => Boolean(time))
+        .sort()[0];
+      if (nextStart) {
+        throw new ConflictException({
+          code: 'APPOINTMENT_NOT_DUE',
+          message: `No patient can be called yet. The next appointment starts at ${toTwelveHour(nextStart)}.`,
+        });
       }
       throw new ConflictException({ code: 'QUEUE_EMPTY', message: 'No patients are waiting.' });
     }

@@ -60,3 +60,30 @@ export const findClinicClosedReason = async (
     now,
   );
 };
+
+const DEFAULT_CLOSING_TIME = '17:00';
+
+export const toTwelveHour = (time: string): string => {
+  const [hour, minute] = time.split(':').map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+};
+
+// The closing time set by the administrator, or the default one.
+export const findClosingTime = async (prisma: PrismaService): Promise<string> => {
+  const row = await prisma.systemSetting?.findUnique?.({
+    where: { id: 1 },
+    select: { closingTime: true },
+  });
+  return row?.closingTime ?? DEFAULT_CLOSING_TIME;
+};
+
+// Why a walk-in cannot be registered now (Manila time), or null before closing.
+export const findWalkInClosedReason = async (
+  prisma: PrismaService,
+  now: Date = new Date(),
+): Promise<string | null> => {
+  const closing = await findClosingTime(prisma);
+  return getManilaDateTime(now).slice(11, 16) >= closing
+    ? `Walk-ins are closed for today. The clinic closes at ${toTwelveHour(closing)}.`
+    : null;
+};

@@ -486,6 +486,7 @@ export class StaffDashboardQueueActions {
     const body = error.error as { code?: unknown; message?: unknown } | null;
     switch (body?.code) {
       case 'CLINIC_CLOSED':
+      case 'APPOINTMENT_NOT_DUE':
         return typeof body.message === 'string'
           ? body.message
           : fallbackMessage;

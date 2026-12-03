@@ -10,6 +10,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { ACTIVE_QUEUE_STATUSES, CLINIC_OPENING_TIME } from '../../common/clinic.constants';
 import { getManilaDateTime } from '../../common/is-slot-past.util';
+import { findWalkInClosedReason } from '../../common/clinic-hours';
 import { formatTicketNumber } from '../../common/ticket-number.util';
 import { WalkInDto } from '../dto/walk-in.dto';
 import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
@@ -46,6 +47,12 @@ export class QueueWalkInService {
           message:
             'Clinic opens at 8:00 AM. Please book an appointment online or come back at 8:00 AM.',
         });
+      }
+    }
+    if (source !== QueueSource.ONLINE) {
+      const closedReason = await findWalkInClosedReason(this.prisma);
+      if (closedReason) {
+        throw new ConflictException({ code: 'CLINIC_CLOSED', message: closedReason });
       }
     }
     await this.ensureQueueOpen(queueId);

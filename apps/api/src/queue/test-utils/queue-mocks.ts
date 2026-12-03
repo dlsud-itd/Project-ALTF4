@@ -89,6 +89,7 @@ export function createQueueTestContext() {
   };
 
   jest.spyOn(clinicHours, 'findClinicClosedReason').mockResolvedValue(null);
+  jest.spyOn(clinicHours, 'findWalkInClosedReason').mockResolvedValue(null);
   prisma.$transaction.mockImplementation(async (...args: unknown[]) => {
     const callback = args[0] as (client: typeof tx) => Promise<unknown>;
     return callback(tx);
