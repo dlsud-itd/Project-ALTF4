@@ -100,7 +100,7 @@ describe('QueueReadService patient response', () => {
     });
     expect(prisma.queueEntry.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
+        where: expect.objectContaining({
           dailyQueueId: 4,
           status: {
             in: [
@@ -110,7 +110,7 @@ describe('QueueReadService patient response', () => {
             ],
           },
           queueNumber: { lt: 8 },
-        },
+        }),
       }),
     );
   });

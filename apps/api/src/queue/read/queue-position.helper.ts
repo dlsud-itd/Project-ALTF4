@@ -6,6 +6,7 @@ import { NotificationRecipientRole } from '../../notifications/notification-even
 import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
 import { getManilaDateTime, isSlotPast } from '../../common/is-slot-past.util';
 import { findClosingTime } from '../../common/clinic-hours';
+import { entriesAheadFilter } from '../../common/queue-ahead.util';
 import {
   estimateWaitFromQueue,
   getAverageServiceDurationMinutes,
@@ -417,7 +418,12 @@ export async function getQueuePositionAndWaitFlow(
 ) {
   const entry = await prisma.queueEntry.findUnique({
     where: { id: entryId },
-    select: { queueNumber: true },
+    select: {
+      queueNumber: true,
+      appointment: {
+        select: { slot: { select: { clinicDate: true, startTime: true } } },
+      },
+    },
   });
   if (!entry) throw new NotFoundException('Queue entry not found');
 
@@ -427,6 +433,7 @@ export async function getQueuePositionAndWaitFlow(
         dailyQueueId: queueId,
         status: { in: [...ACTIVE_QUEUE_STATUSES] },
         queueNumber: { lt: entry.queueNumber },
+        ...entriesAheadFilter(entry.appointment?.slot),
       },
       select: { status: true, calledAt: true, consultationStartedAt: true },
       orderBy: [{ queueNumber: 'asc' }],

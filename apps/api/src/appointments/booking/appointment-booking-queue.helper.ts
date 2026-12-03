@@ -8,6 +8,7 @@ import {
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
 import { formatBookingId, formatTicketNumber } from '../../common/ticket-number.util';
+import { entriesAheadFilter } from '../../common/queue-ahead.util';
 
 export async function createQueueEntryForAppointmentTx(
   tx: Prisma.TransactionClient,
@@ -69,11 +70,16 @@ export async function createQueueEntryForAppointmentTx(
       status: QueueStatus.WAITING,
     },
   });
+  const booked = await tx.appointment.findUnique({
+    where: { id: appointmentId },
+    select: { slot: { select: { clinicDate: true, startTime: true } } },
+  });
   const ticketsAhead = await tx.queueEntry.count({
     where: {
       dailyQueueId: dailyQueue.id,
       status: { in: [...ACTIVE_QUEUE_STATUSES] },
       queueNumber: { lt: nextNumber },
+      ...entriesAheadFilter(booked?.slot),
     },
   });
   const completedTickets = await tx.queueEntry.findMany({
