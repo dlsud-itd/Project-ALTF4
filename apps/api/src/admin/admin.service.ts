@@ -15,6 +15,8 @@ import {
 import { getManilaCalendarDate } from '../common/is-slot-past.util';
 import { isActiveAppointment } from '../appointments/shared/appointment.helpers';
 import { AdminNotificationsService } from '../notifications/admin/admin-notifications.service';
+import { EmailChannelService } from '../notifications/channels/email-channel.service';
+import { generateTemporaryPassword } from '../common/temporary-password.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminCreateUserDto } from './dto/create-user.dto';
 import { AdminUpdateUserDto } from './dto/update-user.dto';
@@ -30,6 +32,8 @@ export class AdminService {
     private readonly prisma: PrismaService,
     @Optional()
     private readonly adminNotifications?: AdminNotificationsService,
+    @Optional()
+    private readonly emailChannel?: EmailChannelService,
   ) {}
 
   async getUsers() {
@@ -140,7 +144,8 @@ export class AdminService {
       }
     }
 
-    const passwordHash = await argon2.hash(dto.password);
+    const password = dto.password ?? generateTemporaryPassword();
+    const passwordHash = await argon2.hash(password);
 
     const user = await this.prisma.user.create({
       data: {
@@ -189,7 +194,36 @@ export class AdminService {
       `${user.fullName} (${user.email}) was created with role ${user.role}.`,
     );
 
-    return successResponse('User created successfully', { user });
+    // Only a generated password is emailed; it is never logged or returned.
+    const emailSent = dto.password
+      ? undefined
+      : await this.emailPassword(
+          user,
+          password,
+          'Your ClinicQueue account',
+          'An account was created for you.',
+        );
+
+    return successResponse('User created successfully', { user, emailSent });
+  }
+
+  private async emailPassword(
+    user: { email: string; fullName: string },
+    password: string,
+    title: string,
+    reason: string,
+  ): Promise<boolean> {
+    if (!this.emailChannel) {
+      return false;
+    }
+    return this.emailChannel.send({
+      to: user.email,
+      recipientName: user.fullName,
+      type: NotificationType.GENERAL,
+      title,
+      message: `${reason} Use the details below to sign in.`,
+      credentials: { email: user.email, password },
+    });
   }
 
   async updateUser(
@@ -327,7 +361,17 @@ export class AdminService {
       );
     }
 
-    return successResponse('User updated successfully', { user: updated });
+    // A password set here is emailed to the user, at their current address.
+    const emailSent = dto.password
+      ? await this.emailPassword(
+          updated,
+          dto.password,
+          'Your ClinicQueue password was changed',
+          'An administrator set a new password for your account.',
+        )
+      : undefined;
+
+    return successResponse('User updated successfully', { emailSent, user: updated });
   }
 
   async deleteUser(adminId: number, targetUserId: number) {
@@ -543,6 +587,7 @@ export class AdminService {
     const appointments = await this.prisma.appointment.findMany({
       select: {
         id: true,
+        bookingId: true,
         status: true,
         createdAt: true,
         patient: {
@@ -593,6 +638,7 @@ export class AdminService {
           capacity: appt.slot.capacity,
           isBookable: appt.slot.isBookable,
         },
+        bookingId: appt.bookingId,
         ticketNumber: appt.queueEntries[0]?.ticketNumber ?? null,
         reasonForVisit: appt.queueEntries[0]?.reasonForVisit ?? null,
       })),

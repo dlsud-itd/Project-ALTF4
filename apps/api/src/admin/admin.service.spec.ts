@@ -9,6 +9,7 @@ import {
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { AdminNotificationsService } from '../notifications/admin/admin-notifications.service';
+import { EmailChannelService } from '../notifications/channels/email-channel.service';
 import { AdminCreateUserDto } from './dto/create-user.dto';
 import { AdminUpdateUserDto } from './dto/update-user.dto';
 import { AdminService } from './admin.service';
@@ -17,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('AdminService', () => {
   let service: AdminService;
   let adminNotifications: { notifyActiveAdmins: jest.Mock };
+  let emailChannel: { send: jest.Mock };
   let prisma: {
     user: {
       findMany: jest.Mock;
@@ -45,6 +47,7 @@ describe('AdminService', () => {
     adminNotifications = {
       notifyActiveAdmins: jest.fn().mockResolvedValue(1),
     };
+    emailChannel = { send: jest.fn().mockResolvedValue(true) };
     prisma = {
       user: {
         findMany: jest.fn(),
@@ -74,6 +77,7 @@ describe('AdminService', () => {
         AdminService,
         { provide: PrismaService, useValue: prisma },
         { provide: AdminNotificationsService, useValue: adminNotifications },
+        { provide: EmailChannelService, useValue: emailChannel },
       ],
     }).compile();
 
@@ -178,6 +182,55 @@ describe('AdminService', () => {
         }),
       ).rejects.toThrow('Phone number is already registered');
       expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createUser without a password', () => {
+    it('generates one, emails it to the user and keeps it out of the response', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({
+        id: 7,
+        fullName: 'New Person',
+        email: 'new@dlsud.edu.ph',
+        role: AccessRole.PATIENT,
+        affiliation: ClinicAffiliation.STUDENT,
+      });
+
+      const res = await service.createUser(99, {
+        fullName: 'New Person',
+        email: 'new@dlsud.edu.ph',
+        phoneNumber: '+639171234567',
+        role: AccessRole.PATIENT,
+        affiliation: ClinicAffiliation.STUDENT,
+      });
+
+      const sent = emailChannel.send.mock.calls[0][0];
+      const password = sent.credentials!.password;
+      expect(password).toHaveLength(12);
+      expect(sent.to).toBe('new@dlsud.edu.ph');
+      expect(password).toMatch(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).*$/);
+      expect(res).toMatchObject({ emailSent: true });
+      expect(JSON.stringify(res)).not.toContain(password);
+    });
+  });
+
+  describe('updateUser password', () => {
+    it('emails a password the administrator sets', async () => {
+      const person = {
+        id: 7,
+        fullName: 'Reset Person',
+        email: 'reset@dlsud.edu.ph',
+        role: AccessRole.PATIENT,
+        isActive: true,
+      };
+      prisma.user.findUnique.mockResolvedValue(person);
+      prisma.user.update.mockResolvedValue(person);
+
+      const res = await service.updateUser(99, 7, { password: 'Fresh-Pass9' });
+
+      expect(emailChannel.send.mock.calls[0][0].credentials?.password).toBe('Fresh-Pass9');
+      expect(res).toMatchObject({ emailSent: true });
+      expect(JSON.stringify(res)).not.toContain('Fresh-Pass9');
     });
   });
 

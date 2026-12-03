@@ -10,12 +10,22 @@ export interface EmailNotificationInput {
   type: NotificationType;
   title: string;
   message: string;
+  credentials?: EmailCredentials;
+}
+
+export interface EmailCredentials {
+  email: string;
+  password: string;
 }
 
 type EmailProvider = 'resend' | 'brevo' | 'smtp';
 
 const RESEND_API_URL = 'https://api.resend.com/emails';
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
+// Mail apps load images only from a public address, so this is the deployed copy.
+const LOGO_URL = 'https://project-altf4.vercel.app/Logo-white.png';
+const CHANGE_PASSWORD_HINT =
+  'Change this password after signing in, under Settings > Security.';
 
 function escapeHtml(value: string): string {
   return value
@@ -277,15 +287,26 @@ export class EmailChannelService {
   }
 
   private buildTextBody(input: EmailNotificationInput): string {
+    const credentials = input.credentials
+      ? [
+          '',
+          `Email: ${input.credentials.email}`,
+          `Temporary password: ${input.credentials.password}`,
+          '',
+          CHANGE_PASSWORD_HINT,
+        ]
+      : [];
     return [
       `Hello ${input.recipientName},`,
       '',
       input.message,
+      ...credentials,
       '',
       'DLSU-D ClinicQueue Automated Notification',
     ].join('\n');
   }
 
+  // Tables and inline styles, because mail apps ignore most other CSS.
   private buildHtmlBody(input: EmailNotificationInput): string {
     const safeTitle = escapeHtml(input.title);
     const safeName = escapeHtml(input.recipientName);
@@ -293,14 +314,47 @@ export class EmailChannelService {
       /\b(\d{6})\b/g,
       '<strong style="font-weight:700;color:#075a5b;letter-spacing:0.08em;">$1</strong>',
     );
+    const credentials = input.credentials
+      ? this.buildCredentialsHtml(input.credentials)
+      : '';
     return `
-      <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;">
-        <h2 style="margin:0 0 12px;color:#075a5b;font-size:18px;">${safeTitle}</h2>
-        <p style="margin:0 0 12px;color:#334155;font-size:14px;">Hello ${safeName},</p>
-        <p style="margin:0 0 16px;color:#1e293b;font-size:15px;line-height:1.5;">${safeMessage}</p>
-        <hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0;" />
-        <p style="margin:0;color:#64748b;font-size:12px;">DLSU-D ClinicQueue Automated Notification</p>
+      <div style="background:#f1f5f9;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;">
+        <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;border-collapse:separate;overflow:hidden;">
+          <tr>
+            <td align="center" style="text-align:center;background:#075a5b;padding:18px 28px;color:#ffffff;font-size:18px;font-weight:700;">
+              <img src="${LOGO_URL}" width="59" height="56" alt="" style="display:block;margin:0 auto 8px;border:0;" />
+              ClinicQueue
+              <span style="display:block;margin-top:2px;color:#ccfbf1;font-size:12px;font-weight:400;">DLSU-D University Clinic</span>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:28px;text-align:center;">
+              <h1 style="margin:0 0 16px;color:#075a5b;font-size:20px;line-height:1.35;">${safeTitle}</h1>
+              <p style="margin:0 0 10px;color:#334155;font-size:15px;">Hello ${safeName},</p>
+              <p style="margin:0;color:#1e293b;font-size:15px;line-height:1.6;">${safeMessage}</p>
+              ${credentials}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px;background:#f8fafc;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px;text-align:center;">
+              DLSU-D ClinicQueue Automated Notification
+            </td>
+          </tr>
+        </table>
       </div>
     `;
+  }
+
+  private buildCredentialsHtml(credentials: EmailCredentials): string {
+    const label =
+      'margin:0 0 4px;color:#64748b;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;';
+    return `
+              <div style="margin:20px 0 16px;padding:18px 20px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;">
+                <p style="${label}">Email</p>
+                <p style="margin:0 0 16px;color:#0f172a;font-size:15px;word-break:break-all;">${escapeHtml(credentials.email)}</p>
+                <p style="${label}">Temporary password</p>
+                <p style="margin:0;color:#075a5b;font-family:Consolas,'Courier New',monospace;font-size:20px;font-weight:700;letter-spacing:0.04em;word-break:break-all;">${escapeHtml(credentials.password)}</p>
+              </div>
+              <p style="margin:0;color:#475569;font-size:13px;line-height:1.5;">${escapeHtml(CHANGE_PASSWORD_HINT)}</p>`;
   }
 }

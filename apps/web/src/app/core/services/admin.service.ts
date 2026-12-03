@@ -32,8 +32,8 @@ export class AdminService {
 
   createUser(
     dto: AdminCreateUserRequest,
-  ): Observable<{ message: string; user: AdminUser }> {
-    return this.http.post<{ message: string; user: AdminUser }>(
+  ): Observable<{ message: string; user: AdminUser; emailSent?: boolean }> {
+    return this.http.post<{ message: string; user: AdminUser; emailSent?: boolean }>(
       `${this.baseUrl}/users`,
       dto,
     );
@@ -42,8 +42,8 @@ export class AdminService {
   updateUser(
     id: number,
     dto: AdminUpdateUserRequest,
-  ): Observable<{ message: string; user: AdminUser }> {
-    return this.http.patch<{ message: string; user: AdminUser }>(
+  ): Observable<{ message: string; user: AdminUser; emailSent?: boolean }> {
+    return this.http.patch<{ message: string; user: AdminUser; emailSent?: boolean }>(
       `${this.baseUrl}/users/${id}`,
       dto,
     );

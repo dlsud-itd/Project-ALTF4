@@ -73,7 +73,6 @@ describe('AdminUsersComponent', () => {
       fullName: 'External Account',
       email: 'external@gmail.com',
       phoneNumber: '09171234567',
-      password: 'Password123!',
     });
 
     expect(component.createForm.controls.email.errors?.['dlsudDomain']).toBeTrue();
@@ -86,7 +85,7 @@ describe('AdminUsersComponent', () => {
     expect(component.createForm.valid).toBeTrue();
   });
 
-  it('disables role selection when editing own admin account and omits blank phoneNumber to keep current', () => {
+  it('disables role selection when editing own admin account and omits an unchanged phoneNumber', () => {
     const authService = TestBed.inject(AuthService);
     const adminSelf: AdminUser = {
       id: 1,
@@ -108,7 +107,7 @@ describe('AdminUsersComponent', () => {
 
     component.openEditModal(adminSelf);
     expect(component.editForm.controls.role.disabled).toBeTrue();
-    expect(component.editForm.controls.phoneNumber.value).toBe('');
+    expect(component.editForm.controls.phoneNumber.value).toBe('+639171112222');
     expect(component.editForm.valid).toBeTrue();
 
     component.submitEdit();

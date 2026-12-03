@@ -25,7 +25,8 @@ export interface AdminCreateUserRequest {
   fullName: string;
   email: string;
   phoneNumber: string;
-  password: string;
+  // Left out so the server generates one and emails it.
+  password?: string;
   role: AccessRole;
   affiliation: ClinicAffiliation;
 }
@@ -89,6 +90,7 @@ export interface AdminAppointment {
     affiliation: string;
   };
   slot: ClinicSlot;
+  bookingId?: string | null;
   ticketNumber?: string | null;
   reasonForVisit?: string | null;
 }

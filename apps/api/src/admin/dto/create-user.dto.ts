@@ -3,12 +3,13 @@ import {
   IsEmail,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AccessRole, ClinicAffiliation } from '@prisma/client';
 import { DLSUD_EMAIL_REGEX } from '../../common/clinic.constants';
 import {
@@ -57,17 +58,19 @@ export class AdminCreateUserDto {
   })
   phoneNumber!: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'SecurePass123!',
-    description: 'Initial password',
+    description:
+      'Initial password. Leave out to have one generated and emailed to the user.',
     minLength: 6,
   })
+  @IsOptional()
   @IsString()
   @MinLength(6)
   @Matches(/\S/, {
     message: 'password must contain a non-whitespace character',
   })
-  password!: string;
+  password?: string;
 
   @ApiProperty({
     enum: AccessRole,

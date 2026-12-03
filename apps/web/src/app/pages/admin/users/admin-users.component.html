@@ -332,6 +332,7 @@
         <label for="create-fullname">Full Name *</label>
         <input
           id="create-fullname"
+          autocomplete="off"
           pInputText
           type="text"
           formControlName="fullName"
@@ -346,6 +347,7 @@
         <label for="create-email">Email Address *</label>
         <input
           id="create-email"
+          autocomplete="off"
           pInputText
           type="email"
           formControlName="email"
@@ -362,31 +364,29 @@
 
       <div class="form-field">
         <label for="create-phone">Mobile Number *</label>
-        <input
-          id="create-phone"
-          pInputText
-          type="tel"
-          formControlName="phoneNumber"
-          placeholder="e.g. 09171234567"
-        />
+        <div class="phone-input">
+          <span class="phone-prefix" aria-hidden="true">+63</span>
+          <input
+            id="create-phone"
+            pInputText
+            type="tel"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="9171234567"
+            [value]="(createForm.controls.phoneNumber.value || '').replace('+63', '')"
+            (input)="onPhoneInput($event, createForm.controls.phoneNumber)"
+            (blur)="createForm.controls.phoneNumber.markAsTouched()"
+          />
+        </div>
         @if (createForm.get('phoneNumber')?.touched && createForm.get('phoneNumber')?.errors) {
-          <span class="field-error">Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX)</span>
+          <span class="field-error">Enter the 10 digits after +63, starting with 9.</span>
         }
       </div>
 
-      <div class="form-field">
-        <label for="create-password">Initial Password *</label>
-        <input
-          id="create-password"
-          pInputText
-          type="password"
-          formControlName="password"
-          placeholder="At least 6 characters"
-        />
-        @if (createForm.get('password')?.touched && createForm.get('password')?.errors) {
-          <span class="field-error">Password must be at least 6 characters</span>
-        }
-      </div>
+      <p class="password-note">
+        <i class="pi pi-envelope" aria-hidden="true"></i>
+        <span>A temporary password is generated and emailed to this address. The user can change it under Settings &gt; Security.</span>
+      </p>
 
       <div class="form-row">
         <div class="form-field half">
@@ -473,28 +473,47 @@
         </div>
 
         <div class="form-field">
-          <label for="edit-phone">Mobile Number (leave blank to keep current)</label>
-          <input
-            id="edit-phone"
-            pInputText
-            type="tel"
-            formControlName="phoneNumber"
-            [placeholder]="user.phoneNumber ? 'Current: ' + user.phoneNumber : 'e.g. 09171234567'"
-          />
+          <label for="edit-phone">Mobile Number</label>
+          <div class="phone-input">
+            <span class="phone-prefix" aria-hidden="true">+63</span>
+            <input
+              id="edit-phone"
+              pInputText
+              type="tel"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="9171234567"
+              [value]="(editForm.controls.phoneNumber.value || '').replace('+63', '')"
+              (input)="onPhoneInput($event, editForm.controls.phoneNumber)"
+              (blur)="editForm.controls.phoneNumber.markAsTouched()"
+            />
+          </div>
           @if (editForm.get('phoneNumber')?.touched && editForm.get('phoneNumber')?.errors) {
-            <span class="field-error">Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX)</span>
+            <span class="field-error">Enter the 10 digits after +63, starting with 9.</span>
           }
         </div>
 
         <div class="form-field">
-          <label for="edit-password">New Password (leave blank to keep current)</label>
-          <input
-            id="edit-password"
-            pInputText
-            type="password"
-            formControlName="password"
-            placeholder="Enter new password if resetting"
-          />
+          <label for="edit-password">New Password</label>
+          <div class="password-input">
+            <input
+              id="edit-password"
+              pInputText
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="new-password"
+              placeholder="Enter new password if resetting"
+            />
+            <button
+              type="button"
+              class="password-eye"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <i class="pi" [class.pi-eye]="!showPassword()" [class.pi-eye-slash]="showPassword()" aria-hidden="true"></i>
+            </button>
+          </div>
+          <span class="field-hint">Emailed to the user when you save.</span>
           @if (editForm.get('password')?.touched && editForm.get('password')?.errors?.['minlength']) {
             <span class="field-error">New password must be at least 6 characters</span>
           }
