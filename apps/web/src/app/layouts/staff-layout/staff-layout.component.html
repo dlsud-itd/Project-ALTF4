@@ -177,7 +177,7 @@
     <!-- Sidebar Footer / Sign Out -->
     <div class="sidebar-footer mobile-only">
       <p-button [label]="isCollapsed() ? undefined : 'Sign Out'" ariaLabel="Sign Out" severity="danger" size="small"
-        [fluid]="true" (onClick)="onLogout()">
+        [fluid]="true" (onClick)="logoutDialog.showModal()">
         <ng-template #icon><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -351,7 +351,7 @@
               <i class="pi pi-cog" aria-hidden="true"></i>
               Settings
             </a>
-            <button type="button" class="menu-item sign-out-item" role="menuitem" (click)="onLogout()">
+            <button type="button" class="menu-item sign-out-item" role="menuitem" (click)="closeProfileMenu(); logoutDialog.showModal()">
               <i class="pi pi-sign-out" aria-hidden="true"></i>
               Sign Out
             </button>
@@ -362,4 +362,22 @@
     </header>
     <router-outlet></router-outlet>
   </main>
+
+  <!-- Sign out confirmation. A native dialog traps focus and closes on Escape. -->
+  <dialog #logoutDialog class="logout-dialog" aria-labelledby="logout-dialog-title">
+    <h2 id="logout-dialog-title" class="logout-title">Sign out?</h2>
+    <p class="logout-message">Are you sure you want to sign out?</p>
+    <div class="logout-actions">
+      <button type="button" class="logout-button" autofocus (click)="logoutDialog.close()">
+        Cancel
+      </button>
+      <button
+        type="button"
+        class="logout-button danger"
+        (click)="logoutDialog.close(); onLogout()"
+      >
+        Sign Out
+      </button>
+    </div>
+  </dialog>
 </div>

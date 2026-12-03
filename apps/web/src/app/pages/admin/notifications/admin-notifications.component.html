@@ -1,21 +1,42 @@
-<header class="notifications-banner">
-  <div class="banner-text">
-    <h2>Admin Notifications</h2>
-    <p>Account lifecycle, clinic disruption, and system delivery alerts</p>
-  </div>
-  <div class="banner-actions">
-    <p-button
-      label="Mark all as read"
-      icon="pi pi-check"
-      severity="secondary"
-      [outlined]="true"
-      [disabled]="unreadCount() === 0"
-      (onClick)="markAllAsRead()"
-    />
-  </div>
-</header>
-
 <div class="notifications-page">
+  <h2 class="page-title">Admin Notifications</h2>
+
+  <!-- Filters and the bulk action share one line -->
+  <div class="notification-controls">
+    <div class="page-tabs" role="group" aria-label="Filter notifications">
+      <button
+        type="button"
+        class="page-tab"
+        [class.active]="filter() === 'all'"
+        [attr.aria-pressed]="filter() === 'all'"
+        (click)="setFilter('all')"
+      >
+        All
+        <span class="tab-count">{{ notifications().length }}</span>
+      </button>
+      <button
+        type="button"
+        class="page-tab"
+        [class.active]="filter() === 'unread'"
+        [attr.aria-pressed]="filter() === 'unread'"
+        (click)="setFilter('unread')"
+      >
+        Unread
+        <span class="tab-count">{{ unreadCount() }}</span>
+      </button>
+    </div>
+
+    <button
+      type="button"
+      class="toolbar-button"
+      [disabled]="selectedUnreadCount() === 0"
+      (click)="markSelectedAsRead()"
+    >
+      <i class="pi pi-check" aria-hidden="true"></i>
+      Mark as read
+    </button>
+  </div>
+
   @if (isLoading()) {
     <app-loading-skeleton [lines]="skeletonLines" />
   } @else if (loadError()) {
@@ -31,47 +52,101 @@
       icon="pi-bell"
     />
   } @else {
-    <p class="unread-summary" role="status">{{ unreadCount() }} unread</p>
     @if (actionError(); as error) {
       <p class="notification-error" role="alert">{{ error }}</p>
     }
-    <ul class="notification-list">
-      @for (item of notifications(); track item.id) {
-        <li class="notification-item" [class.unread]="!item.isRead">
-          <span class="status-dot" aria-hidden="true"></span>
-          <div class="item-body">
-            <div class="item-meta">
-              <p-tag
-                [value]="item.title"
-                [severity]="typeSeverity(item.type)"
-              />
-              @if (!item.isRead) {
-                <span class="visually-hidden">Unread</span>
-              }
-              <time class="item-time" [attr.datetime]="item.createdAt">
-                {{ item.createdAt | date: 'MMM d, h:mm a' }}
-              </time>
-            </div>
-            <p class="item-message">{{ item.message }}</p>
-          </div>
-          <div class="item-actions">
-            @if (routeFor(item.type); as route) {
-              <a class="action-link" [routerLink]="route">
-                {{ linkLabel(item.type) }}
-              </a>
-            }
-            @if (!item.isRead) {
-              <button
-                type="button"
-                class="action-button"
-                (click)="markAsRead(item.id)"
-              >
-                Mark as read
-              </button>
-            }
-          </div>
-        </li>
+
+    <section class="notifications-card">
+      <table class="notifications-table">
+        <thead>
+          <tr>
+            <th scope="col" class="col-check">
+              <label class="check-target">
+                <input
+                  type="checkbox"
+                  aria-label="Select all notifications"
+                  [checked]="isAllSelected()"
+                  (change)="toggleAll()"
+                />
+              </label>
+            </th>
+            <th scope="col" class="col-number">#</th>
+            <th scope="col" class="col-from">From</th>
+            <th scope="col">Subject</th>
+            <th scope="col" class="col-sent">Sent</th>
+            <th scope="col" class="col-read">Read?</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of visibleNotifications(); track item.id) {
+            <tr class="notification-item" [class.unread]="!item.isRead">
+              <td class="col-check">
+                <label class="check-target">
+                  <input
+                    type="checkbox"
+                    [attr.aria-label]="'Select ' + item.title"
+                    [checked]="isSelected(item.id)"
+                    (change)="toggleSelected(item.id)"
+                  />
+                </label>
+              </td>
+              <td class="col-number">{{ $index + 1 }}</td>
+              <td class="col-from">
+                <div class="from-cell">
+                  <p-tag
+                    [value]="item.title"
+                    [severity]="typeSeverity(item.type)"
+                  />
+                </div>
+              </td>
+              <td class="col-subject">
+                <span class="subject-title">{{ item.title }}</span>
+                <i
+                  class="pi subject-state"
+                  [class.pi-check]="item.isRead"
+                  [class.pi-times]="!item.isRead"
+                  aria-hidden="true"
+                ></i>
+                @if (routeFor(item.type); as route) {
+                  <a
+                    class="item-message"
+                    [routerLink]="route"
+                    [attr.title]="linkLabel(item.type)"
+                    (click)="markAsRead(item.id)"
+                  >{{ item.message }}</a>
+                } @else {
+                  <button
+                    type="button"
+                    class="item-message"
+                    (click)="markAsRead(item.id)"
+                  >{{ item.message }}</button>
+                }
+                <time class="subject-time" [attr.datetime]="item.createdAt">
+                  {{ item.createdAt | date: 'MMM d, h:mm a' }}
+                </time>
+              </td>
+              <td class="col-sent">
+                <time [attr.datetime]="item.createdAt">
+                  <span class="sent-date">{{ item.createdAt | date: 'MMM d' }}</span>
+                  <span class="sent-time">{{ item.createdAt | date: 'h:mm a' }}</span>
+                </time>
+              </td>
+              <td class="col-read">
+                <i
+                  class="pi read-state"
+                  [class.pi-check]="item.isRead"
+                  [class.pi-times]="!item.isRead"
+                  aria-hidden="true"
+                ></i>
+                <span class="visually-hidden">{{ item.isRead ? 'Read' : 'Unread' }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (visibleNotifications().length === 0) {
+        <p class="filter-empty" role="status">No unread notifications.</p>
       }
-    </ul>
+    </section>
   }
 </div>

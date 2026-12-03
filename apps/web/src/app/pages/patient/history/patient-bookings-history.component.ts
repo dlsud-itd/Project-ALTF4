@@ -27,7 +27,15 @@ import {
 import { isQueueNotStarted } from '@core/utils';
 import { PATIENT_APPOINTMENTS_REFRESH_INTERVAL_MS } from '@core/config/clinic.constants';
 
-export type HistoryFilterTab = 'ALL' | 'UPCOMING' | 'PAST';
+export type HistoryFilterTab = 'ALL' | 'UPCOMING' | 'PAST' | AppointmentStatus;
+
+const STATUS_TABS: readonly { value: HistoryFilterTab; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  { value: 'BOOKED', label: 'Booked' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'NO_SHOW', label: 'No-show' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
 
 type TagSeverity =
   'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
@@ -91,6 +99,9 @@ export class PatientBookingsHistoryComponent implements OnInit {
   readonly isLoading = this.appointmentsStore.isLoading;
   readonly error = this.appointmentsStore.error;
   readonly activeFilter = signal<HistoryFilterTab>('ALL');
+  readonly statusTabs = STATUS_TABS;
+  readonly searchTerm = signal<string>('');
+  readonly dateFilter = signal<string>('');
   readonly cancellingId = signal<number | null>(null);
   readonly archivingId = signal<number | null>(null);
   readonly actionSuccess = signal<string | null>(null);
@@ -113,16 +124,46 @@ export class PatientBookingsHistoryComponent implements OnInit {
     );
   });
 
+  // Tab, then the picked date, then the search text.
   readonly filteredAppointments = computed(() => {
-    const filter = this.activeFilter();
-    if (filter === 'UPCOMING') {
-      return this.upcomingAppointments();
-    }
-    if (filter === 'PAST') {
-      return this.pastAppointments();
-    }
-    return this.appointments();
+    const date = this.dateFilter();
+    const term = this.searchTerm().trim().toLowerCase();
+
+    return this.appointmentsForTab(this.activeFilter()).filter(
+      (appointment) =>
+        (!date || appointment.slot.clinicDate === date) &&
+        (!term || this.searchableText(appointment).includes(term)),
+    );
   });
+
+  private appointmentsForTab(filter: HistoryFilterTab): PatientAppointment[] {
+    if (filter === 'ALL') return this.appointments();
+    if (filter === 'UPCOMING') return this.upcomingAppointments();
+    if (filter === 'PAST') return this.pastAppointments();
+    return this.appointments().filter(
+      (appointment) => appointment.status === filter,
+    );
+  }
+
+  ticketFor(appointment: PatientAppointment): string | null {
+    return (
+      appointment.reservedQueueEntry?.ticketNumber ??
+      appointment.ticketNumber ??
+      null
+    );
+  }
+
+  private searchableText(appointment: PatientAppointment): string {
+    const { slot, status } = appointment;
+    return [
+      this.ticketFor(appointment) ?? '',
+      this.formatClinicDate(slot.clinicDate),
+      this.formatTimeRange(slot.startTime, slot.endTime),
+      this.statusLabel(status),
+    ]
+      .join(' ')
+      .toLowerCase();
+  }
 
   ngOnInit(): void {
     this.loadAppointments();
@@ -140,6 +181,14 @@ export class PatientBookingsHistoryComponent implements OnInit {
 
   setFilter(filter: HistoryFilterTab): void {
     this.activeFilter.set(filter);
+  }
+
+  setSearch(term: string): void {
+    this.searchTerm.set(term);
+  }
+
+  setDateFilter(date: string): void {
+    this.dateFilter.set(date);
   }
 
   isUpcoming(appt: PatientAppointment): boolean {

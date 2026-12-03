@@ -1,173 +1,268 @@
 @use '../../../shared/styles/breakpoints' as bp;
 
 $touch-target: 44px;
-$dot-size: 10px;
-$item-gap: 0.75rem;
-$unread-weight: 700;
-$read-weight: 400;
+$accent: var(--primary-color);
+$line: #edf2f2;
 
 :host {
   display: block;
 }
 
-.notifications-banner {
+.notifications-page {
+  padding: 1.25rem 1rem 2rem;
+
+  @include bp.from-tablet {
+    width: calc(100% - 2rem);
+    margin: 0.75rem 1rem 0;
+    padding: 0 0 2rem;
+  }
+}
+
+// The desktop layout header already shows the title.
+.page-title {
+  margin: 0 0 0.875rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--text-main);
+
+  @include bp.from-tablet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+// Filters on the left with Mark as read beside them.
+.notification-controls {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
-  padding: 1.25rem 2rem 0;
-  max-width: 960px;
-  margin: 0 auto;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
 
-  .banner-text {
-    h2 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin: 0 0 0.25rem;
-    }
+.page-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--surface-0);
+  border-radius: var(--pill-radius);
+  box-shadow: var(--card-shadow);
+}
 
-    p {
-      color: var(--text-muted);
-      margin: 0;
+.page-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0 1.1rem;
+  border-radius: var(--pill-radius);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+
+  .tab-count {
+    background: #eef6f6;
+  }
+
+  &.active {
+    background: $accent;
+    color: #ffffff;
+
+    .tab-count {
+      background: #ffffff;
     }
   }
 
-  .banner-actions {
-    display: flex;
-    align-items: center;
-    gap: $item-gap;
-    flex-wrap: wrap;
-  }
-
-  :host ::ng-deep .p-button {
-    min-height: $touch-target;
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 2px;
   }
 }
 
-.notifications-page {
-  padding: 1.25rem 2rem 2rem;
-  max-width: 960px;
-  margin: 0 auto;
-}
-
-.unread-summary {
-  margin: 0 0 0.75rem;
-  font-size: 0.85rem;
-  color: var(--text-muted);
+.tab-count {
+  min-width: 22px;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--pill-radius);
+  background: #ffffff;
+  color: $accent;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
 }
 
 .notification-error {
   color: var(--danger-color, #b42318);
 }
 
-.notification-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-}
-
-.notification-item {
-  display: flex;
-  align-items: flex-start;
-  gap: $item-gap;
-  padding: 1rem 1.25rem;
+.notifications-card {
+  padding: 0.75rem;
   background: var(--surface-0);
   border: var(--card-border);
-  border-radius: var(--card-radius);
+  border-radius: var(--card-radius-sm);
   box-shadow: var(--card-shadow);
 
-  .status-dot {
-    width: $dot-size;
-    height: $dot-size;
-    margin-top: 0.5rem;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: transparent;
-  }
-
-  .item-body {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .item-meta {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.375rem;
-  }
-
-  .item-time {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-  }
-
-  .item-message {
-    margin: 0;
-    color: var(--text-main);
-    font-weight: $read-weight;
-    overflow-wrap: anywhere;
-  }
-
-  .item-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  &.unread {
-    border-color: var(--primary-color);
-
-    .status-dot {
-      background: var(--primary-color);
-    }
-
-    .item-message {
-      font-weight: $unread-weight;
-    }
+  @include bp.from-tablet {
+    padding: 1rem 1.25rem;
   }
 }
 
-.action-link,
-.action-button {
+.toolbar-button {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.5rem;
   min-height: $touch-target;
-  min-width: $touch-target;
-  padding: 0 0.875rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--surface-200);
   border-radius: var(--pill-radius);
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
+  background: var(--surface-0);
+  box-shadow: var(--card-shadow);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
   cursor: pointer;
 
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
   &:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid $accent;
     outline-offset: 2px;
   }
 }
 
-.action-link {
-  color: var(--primary-color);
+.filter-empty {
+  margin: 0;
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }
 
-.action-button {
-  color: var(--text-main);
-  background: var(--surface-0);
-  border: 1px solid var(--surface-300);
+.notifications-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    padding: 0.75rem 0.5rem;
+    background: #f4f7f7;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: left;
+    color: var(--text-main);
+  }
+
+  td {
+    padding: 0.6rem 0.5rem;
+    border-bottom: 1px solid $line;
+    vertical-align: middle;
+    font-size: 0.85rem;
+    color: var(--text-main);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .col-check {
+    width: 44px;
+  }
+
+  .col-number {
+    width: 40px;
+  }
+
+  .col-from {
+    width: 15rem;
+  }
+
+  .col-sent {
+    width: 6.5rem;
+  }
+
+  .col-read {
+    width: 4.5rem;
+    text-align: center;
+  }
+}
+
+.check-target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: $touch-target;
+  cursor: pointer;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: #0b7777;
+    cursor: pointer;
+  }
+}
+
+.from-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.item-message {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  color: $accent;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 
   &:hover {
-    background: var(--surface-100);
+    text-decoration: underline;
   }
+}
+
+.notification-item.unread .item-message {
+  font-weight: 700;
+}
+
+.subject-title,
+.subject-state,
+.subject-time {
+  display: none;
+}
+
+.sent-date,
+.sent-time {
+  display: block;
+  white-space: nowrap;
+}
+
+.sent-time {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.pi.pi-times {
+  color: #ef4444;
+}
+
+.pi.pi-check.read-state,
+.pi.pi-check.subject-state {
+  color: #16a34a;
 }
 
 .visually-hidden {
@@ -179,114 +274,81 @@ $read-weight: 400;
   white-space: nowrap;
 }
 
+// Phones keep the checkbox and subject; the title sits on top of each message,
+// with the read state and time alongside it.
 @include bp.below-tablet {
-  .notifications-banner,
-  .notifications-page {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
+  .notifications-table {
+    table-layout: fixed;
 
-  .notification-item {
-    flex-wrap: wrap;
-
-    .item-body {
-      flex-basis: calc(100% - #{$dot-size} - #{$item-gap});
+    .col-number,
+    .col-from,
+    .col-sent,
+    .col-read {
+      display: none;
     }
 
-    .item-actions {
-      flex-basis: 100%;
-      justify-content: flex-start;
+    .col-check {
+      width: 40px;
     }
-  }
-}
 
-// White notification cards: no outline, a soft shadow lifts them off the page.
-.notification-item {
-  background: var(--surface-0);
-  border: var(--card-border);
-  box-shadow: var(--card-shadow);
-
-  &.unread {
-    border: var(--card-border);
-
-    .status-dot {
-      background: var(--primary-color);
-    }
-  }
-}
-
-// Mark all as read: smaller rounded pill.
-:host ::ng-deep .notifications-banner .p-button {
-  min-height: 36px;
-  padding: 0 1rem;
-  border-radius: var(--pill-radius);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-// On desktop the title and subtitle live in the layout header, and the
-// sample label and Mark all as read sit in that same header, left of the bell
-// and avatar. The heading stays here for screen readers.
-$topbar-height: 88px;
-$topbar-side-padding: 2rem;
-$topbar-icons-width: 100px;
-$topbar-gap: 0.75rem;
-
-@include bp.from-tablet {
-  .notifications-banner {
-    position: absolute;
-    top: 0;
-    right: calc(#{$topbar-side-padding} + #{$topbar-icons-width} + #{$topbar-gap});
-    width: auto;
-    max-width: none;
-    height: $topbar-height;
-    margin: 0;
-    padding: 0;
-    flex-wrap: nowrap;
-
-    .banner-text {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
+    td {
+      vertical-align: top;
+      font-size: 0.8rem;
     }
   }
 
-  .notifications-page {
-    padding-top: 1.5rem;
+  .subject-title {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .subject-state {
+    display: inline-block;
+    margin-right: 0.35rem;
+    font-size: 0.75rem;
+  }
+
+  .subject-time {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.7rem;
+    color: var(--text-muted);
   }
 }
 
-@include bp.from-tablet {
-  .notifications-page {
-    max-width: none;
-    margin: 0;
-    padding: 0.75rem 2rem 2rem;
-  }
-}
-
-// "3 unread": a white pill so it reads clearly on the gray page background.
-.unread-summary {
-  display: inline-block;
-  margin: 0 0 0.625rem;
-  padding: 0.25rem 0.875rem;
-  border-radius: var(--pill-radius);
-  background: var(--surface-0);
-  box-shadow: var(--card-shadow);
-  color: var(--text-main);
+:host ::ng-deep .from-cell .p-tag {
+  background: transparent;
+  padding: 0;
   font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.3;
+  white-space: normal;
+  color: var(--text-main);
 }
 
-// Spacing shared with the staff pages: content starts 16px from the sidebar
-// and the right edge, 12px under the header.
-@include bp.from-tablet {
-  .notifications-page {
-    width: calc(100% - 2rem);
-    max-width: none;
-    margin: 0.75rem 1rem 0;
-    padding: 0 0 2rem;
+// Tighter controls so the filters and Mark as read stay on one line on phones.
+@include bp.below-tablet {
+  .notification-controls {
+    gap: 0.5rem;
+  }
+
+  .page-tab {
+    gap: 0.35rem;
+    padding: 0 0.7rem;
+    font-size: 0.8rem;
+  }
+
+  .toolbar-button {
+    gap: 0.35rem;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+
+    .pi {
+      font-size: 0.75rem;
+    }
   }
 }

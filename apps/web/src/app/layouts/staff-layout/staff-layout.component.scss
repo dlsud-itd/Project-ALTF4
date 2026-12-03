@@ -1196,3 +1196,62 @@ $page-bg-light: #f5f3f2;
     background: #ffffff !important;
   }
 }
+
+// Sign out confirmation dialog, used on desktop and mobile.
+.logout-dialog {
+  width: min(340px, calc(100vw - 2rem));
+  margin: auto;
+  padding: 1.5rem;
+  border: var(--card-border);
+  border-radius: var(--card-radius-sm);
+  background: var(--surface-0);
+  box-shadow: var(--card-shadow-hover);
+
+  &::backdrop {
+    background: rgb(15 23 42 / 0.45);
+  }
+
+  .logout-title {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .logout-message {
+    margin: 0.5rem 0 1.25rem;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .logout-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .logout-button {
+    min-height: $touch-target;
+    padding: 0 1.25rem;
+    border: 1px solid var(--surface-300);
+    border-radius: var(--pill-radius);
+    background: var(--surface-0);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+
+    &.danger {
+      border-color: var(--danger-color);
+      background: var(--danger-color);
+      color: #ffffff;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
+  }
+}

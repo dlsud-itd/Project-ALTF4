@@ -6,7 +6,9 @@
 
   <div class="button-row">
     <a routerLink="/patient/schedule">
-      <p-button label="Book Appointment" icon="pi pi-calendar-plus" />
+      <p-button ariaLabel="Book Appointment" title="Book Appointment">
+        <ng-template #icon><svg class="book-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M12 13v6M9 16h6"/></svg></ng-template>
+      </p-button>
     </a>
   </div>
 </header>
@@ -142,9 +144,23 @@
       <div class="appointments-list">
         @for (appt of upcomingAppointments(); track appt.id) {
           <article class="appointment-card">
+            <!-- Date block with the queue number under it -->
+            @let dateParts = formatClinicDate(appt.slot.clinicDate).split(', ');
+            <div class="date-column">
+              <div class="date-block">
+                <span class="day-name">{{ dateParts[0] }}</span>
+                <span class="day-number">{{ dateParts[1].split(' ')[1] }}</span>
+                <span class="month-name">{{ dateParts[1].split(' ')[0] }}</span>
+              </div>
+              @if (appt.reservedQueueEntry; as ticket) {
+                <span class="ticket-badge">
+                  <i class="pi pi-ticket" aria-hidden="true"></i>
+                  <strong>{{ ticket.ticketNumber }}</strong>
+                </span>
+              }
+            </div>
             <div class="appointment-row-main">
               <div class="appointment-row-heading">
-                <strong>{{ formatClinicDate(appt.slot.clinicDate) }}</strong>
                 <p-tag
                   [value]="statusLabel(appt.status)"
                   [severity]="statusSeverity(appt.status)"
@@ -156,20 +172,19 @@
                 {{ formatTimeRange(appt.slot.startTime, appt.slot.endTime) }}
               </p>
               <p class="appointment-row-location">
-                Dr. Maria Santos, MD · DLSU-D University Health Services Clinic
+                Dr. Maria Santos, MD<br />
+                DLSU-D University Health Services Clinic
               </p>
               @if (appt.reservedQueueEntry; as ticket) {
-                <p class="appointment-row-ticket">
-                  <i class="pi pi-ticket"></i>
-                  Ticket <strong>{{ ticket.ticketNumber }}</strong>
-                  @if (isAwaitingQueue(appt.slot)) {
-                    · Reserved for {{ formatClinicDate(appt.slot.clinicDate) }},
-                    {{ formatTime(appt.slot.startTime) }}
-                  } @else {
-                    · Position {{ ticket.positionInQueue }}
-                    · ~{{ ticket.estimatedWaitMinutes }} min wait
-                  }
-                </p>
+                @if (!isAwaitingQueue(appt.slot)) {
+                  <p class="appointment-row-ticket">
+                    <i class="pi pi-users"></i>
+                    <span>
+                      Position {{ ticket.positionInQueue }}
+                      · ~{{ ticket.estimatedWaitMinutes }} min wait
+                    </span>
+                  </p>
+                }
               }
             </div>
             <div class="management-actions">
