@@ -93,8 +93,6 @@ export const getHolidayName = (date: string): string | null =>
 export const getHolidayDates = (): Date[] =>
   Object.keys(HOLIDAYS).map(parseDateParam);
 
-const CLINIC_OPENING_TIME = '08:00';
-
 // True while a booking's queue has not started: on any later day, and on the
 // day itself until the clinic opens (or the slot starts, if that is earlier).
 // A queue position means nothing before then.
@@ -102,13 +100,13 @@ export const isQueueNotStarted = (
   clinicDate: string,
   startTime: string,
   now: Date = new Date(),
+  openingTime: string = DEFAULT_CLINIC_HOURS.openingTime,
 ): boolean => {
   const today: string = toDateParam(now);
   if (clinicDate !== today) {
     return clinicDate > today;
   }
-  const opensAt =
-    startTime < CLINIC_OPENING_TIME ? startTime : CLINIC_OPENING_TIME;
+  const opensAt = startTime < openingTime ? startTime : openingTime;
   return toTimeParam(now) < opensAt;
 };
 

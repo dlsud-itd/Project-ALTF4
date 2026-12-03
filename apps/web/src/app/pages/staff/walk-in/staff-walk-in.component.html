@@ -9,7 +9,7 @@
   <section class="queue-panel" aria-labelledby="walk-in-title">
     <h3 id="walk-in-title">New walk-in</h3>
     @if (isBeforeOpening()) {
-      <p class="opening-notice" role="status">{{ clinicOpeningMessage }}</p>
+      <p class="opening-notice" role="status">{{ clinicOpeningMessage() }}</p>
     }
     @if (queueError()) {
       <p class="form-error" role="alert">{{ queueError() }}</p>

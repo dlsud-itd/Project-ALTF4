@@ -56,3 +56,27 @@ describe('getClinicClosedReason', () => {
     ).toBeNull();
   });
 });
+
+describe('getClinicClosedReason with the administrator\'s hours', () => {
+  const hours = {
+    slotDurationMinutes: 30,
+    openingTime: '07:00',
+    closingTime: '19:00',
+    lunchStart: '11:00',
+    lunchEnd: '11:30',
+  };
+  const at = (time: string) =>
+    getClinicClosedReason([], manila('2026-11-27', time), hours);
+
+  it('follows the saved opening, lunch and closing times', () => {
+    expect(at('07:00')).toBeNull();
+    expect(at('12:30')).toBeNull();
+    expect(at('18:59')).toBeNull();
+    expect(at('11:15')).toBe(
+      'The clinic is closed for lunch (11:00 AM to 11:30 AM).',
+    );
+    expect(at('19:00')).toBe(
+      'It is outside clinic hours (7:00 AM to 11:00 AM and 11:30 AM to 7:00 PM).',
+    );
+  });
+});

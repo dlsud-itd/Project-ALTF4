@@ -2,7 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { QueueStatus } from '@core/models';
-import { QueueService, AppConfirmService } from '@core/services';
+import {
+  QueueService,
+  AppConfirmService,
+  MaintenanceService,
+} from '@core/services';
 import { StaffWalkInComponent } from './staff-walk-in.component';
 
 describe('StaffWalkInComponent', () => {
@@ -57,6 +61,19 @@ describe('StaffWalkInComponent', () => {
         provideHttpClient(),
         { provide: QueueService, useValue: queueServiceMock },
         { provide: AppConfirmService, useValue: confirmServiceMock },
+        {
+          provide: MaintenanceService,
+          useValue: {
+            getClinicHours: () =>
+              of({
+                slotDurationMinutes: 30,
+                openingTime: '08:00',
+                closingTime: '17:00',
+                lunchStart: '12:00',
+                lunchEnd: '13:00',
+              }),
+          },
+        },
       ],
     }).compileComponents();
 

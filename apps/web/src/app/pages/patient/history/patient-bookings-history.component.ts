@@ -16,7 +16,11 @@ import { Button } from 'primeng/button';
 import { Tag } from 'primeng/tag';
 import { Message } from 'primeng/message';
 import { ConfirmDialog } from 'primeng/confirmdialog';
-import { AppointmentsService, PatientAppointmentsStore } from '@core/services';
+import {
+  AppointmentsService,
+  MaintenanceService,
+  PatientAppointmentsStore,
+} from '@core/services';
 import {
   AppointmentDisplayStatus,
   AppointmentStatus,
@@ -101,6 +105,7 @@ function formatTimeRange(start: string, end: string): string {
   styleUrl: './patient-bookings-history.component.scss',
 })
 export class PatientBookingsHistoryComponent implements OnInit {
+  private readonly maintenanceService = inject(MaintenanceService);
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly appointmentsStore = inject(PatientAppointmentsStore);
   private readonly destroyRef = inject(DestroyRef);
@@ -244,7 +249,12 @@ export class PatientBookingsHistoryComponent implements OnInit {
   }
 
   isAwaitingQueue(appt: PatientAppointment): boolean {
-    return isQueueNotStarted(appt.slot.clinicDate, appt.slot.startTime);
+    return isQueueNotStarted(
+      appt.slot.clinicDate,
+      appt.slot.startTime,
+      new Date(),
+      this.maintenanceService.clinicHours().openingTime,
+    );
   }
 
   // For example "Sat, Nov 28, 08:00 AM".

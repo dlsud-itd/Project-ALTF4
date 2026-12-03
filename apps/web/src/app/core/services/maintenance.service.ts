@@ -8,6 +8,7 @@ import {
   UpdateClinicHoursRequest,
   UpdateClinicHoursResponse,
 } from '../models/auth.models';
+import { DEFAULT_CLINIC_HOURS } from '../utils/slot.util';
 import { ApiConfigService } from './api-config.service';
 
 @Injectable({
@@ -18,12 +19,19 @@ export class MaintenanceService {
   private readonly apiConfig = inject(ApiConfigService);
 
   readonly isMaintenanceMode = signal<boolean>(false);
+  // The administrator's clinic hours, or the default ones until they arrive.
+  readonly clinicHours = signal<ClinicHours>(DEFAULT_CLINIC_HOURS);
 
   checkStatus(): Observable<boolean> {
     return this.http
       .get<SystemStatusResponse>(`${this.apiConfig.apiUrl}/system/status`)
       .pipe(
-        tap((res) => this.isMaintenanceMode.set(Boolean(res.maintenanceMode))),
+        tap((res) => {
+          this.isMaintenanceMode.set(Boolean(res.maintenanceMode));
+          if (res.clinicHours) {
+            this.clinicHours.set(res.clinicHours);
+          }
+        }),
         map((res) => Boolean(res.maintenanceMode)),
         catchError(() => of(this.isMaintenanceMode())),
       );

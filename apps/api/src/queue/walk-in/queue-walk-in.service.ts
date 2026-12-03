@@ -8,8 +8,7 @@ import {
 import { NotificationType, Prisma, QueueSource, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { ACTIVE_QUEUE_STATUSES, CLINIC_OPENING_TIME } from '../../common/clinic.constants';
-import { getManilaDateTime } from '../../common/is-slot-past.util';
+import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
 import { findWalkInClosedReason } from '../../common/clinic-hours';
 import { formatTicketNumber } from '../../common/ticket-number.util';
 import { WalkInDto } from '../dto/walk-in.dto';
@@ -40,19 +39,9 @@ export class QueueWalkInService {
     notifications?: NotificationsService,
   ) {
     if (source !== QueueSource.ONLINE) {
-      const clock = getManilaDateTime().split('T')[1]?.slice(0, 5) ?? '';
-      if (clock && clock < CLINIC_OPENING_TIME) {
-        throw new ConflictException({
-          code: 'CLINIC_NOT_OPEN_YET',
-          message:
-            'Clinic opens at 8:00 AM. Please book an appointment online or come back at 8:00 AM.',
-        });
-      }
-    }
-    if (source !== QueueSource.ONLINE) {
-      const closedReason = await findWalkInClosedReason(this.prisma);
-      if (closedReason) {
-        throw new ConflictException({ code: 'CLINIC_CLOSED', message: closedReason });
+      const closure = await findWalkInClosedReason(this.prisma);
+      if (closure) {
+        throw new ConflictException(closure);
       }
     }
     await this.ensureQueueOpen(queueId);

@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -15,9 +16,13 @@ import {
   Validators,
 } from '@angular/forms';
 import { Button } from 'primeng/button';
-import { QueueService, AppConfirmService } from '@core/services';
 import {
-  CLINIC_OPENING_MESSAGE,
+  QueueService,
+  AppConfirmService,
+  MaintenanceService,
+} from '@core/services';
+import {
+  clinicOpeningMessage,
   CLINIC_OPENING_TIME,
 } from '@core/config/clinic.constants';
 import { QueueStatus, WalkInRequest, WalkInResponse } from '@core/models';
@@ -53,6 +58,7 @@ type IssuedWalkInTicket = {
 export class StaffWalkInComponent implements OnInit {
   readonly QueueStatus = QueueStatus;
   private readonly queueService = inject(QueueService);
+  private readonly maintenanceService = inject(MaintenanceService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
   private readonly confirmService = inject(AppConfirmService);
@@ -88,11 +94,16 @@ export class StaffWalkInComponent implements OnInit {
     ],
   });
 
+  // The default applies until the saved clinic hours arrive.
+  private readonly openingTime = signal(CLINIC_OPENING_TIME);
   readonly isBeforeOpening = signal(this.checkBeforeOpening());
-  readonly clinicOpeningMessage = CLINIC_OPENING_MESSAGE;
+  readonly clinicOpeningMessage = computed(() =>
+    clinicOpeningMessage(this.openingTime()),
+  );
 
   ngOnInit(): void {
     this.loadQueue();
+    this.loadOpeningTime();
     const timer = setInterval(() => {
       this.isBeforeOpening.set(this.checkBeforeOpening());
     }, 30_000);
@@ -132,7 +143,7 @@ export class StaffWalkInComponent implements OnInit {
   onGenerateQueueNumber(): void {
     if (this.checkBeforeOpening()) {
       this.isBeforeOpening.set(true);
-      this.walkInError.set(CLINIC_OPENING_MESSAGE);
+      this.walkInError.set(this.clinicOpeningMessage());
       return;
     }
 
@@ -171,7 +182,22 @@ export class StaffWalkInComponent implements OnInit {
       minute: '2-digit',
       hour12: false,
     }).format(new Date());
-    return manilaTime < CLINIC_OPENING_TIME;
+    return manilaTime < this.openingTime();
+  }
+
+  private loadOpeningTime(): void {
+    this.maintenanceService
+      .getClinicHours()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (hours): void => {
+          if (hours?.openingTime) {
+            this.openingTime.set(hours.openingTime);
+            this.isBeforeOpening.set(this.checkBeforeOpening());
+          }
+        },
+        error: (): void => undefined,
+      });
   }
 
   private executeGenerateTicket(queueId: number, payload: WalkInRequest): void {

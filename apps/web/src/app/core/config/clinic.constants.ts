@@ -29,8 +29,11 @@ export const PASSWORD_RESET_OTP_LENGTH = 6;
 export const PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = 60;
 
 export const CLINIC_OPENING_TIME = '08:00';
-export const CLINIC_OPENING_MESSAGE =
-  'Clinic opens at 8:00 AM. Please book an appointment online or come back at 8:00 AM.';
+export const clinicOpeningMessage = (openingTime: string): string => {
+  const [hour, minute] = openingTime.split(':').map(Number);
+  const opens = `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  return `Clinic opens at ${opens}. Please book an appointment online or come back at ${opens}.`;
+};
 
 export const ACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   'BOOKED',

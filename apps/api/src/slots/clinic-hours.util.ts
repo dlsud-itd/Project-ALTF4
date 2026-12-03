@@ -32,7 +32,7 @@ const toTime = (minutes: number): string =>
 
 // Minutes the clinic is open before lunch and again after it. A lunch window
 // that is missing or inverted leaves a single unbroken session.
-const openWindows = (
+export const openWindows = (
   hours: ClinicHours,
 ): { start: number; end: number }[] => {
   const opening = toMinutes(hours.openingTime);

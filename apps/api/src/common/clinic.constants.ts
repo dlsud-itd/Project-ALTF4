@@ -2,7 +2,6 @@ import { AppointmentStatus, QueueStatus } from '@prisma/client';
 
 export const MAX_ACTIVE_BOOKINGS = 3;
 export const DEFAULT_SERVICE_DURATION_MINUTES = 15;
-export const CLINIC_OPENING_TIME = '08:00';
 export const SLOT_DURATION_MINUTES = 30;
 export const MILLISECONDS_PER_MINUTE = 60_000;
 export const MILLISECONDS_PER_SECOND = 1_000;

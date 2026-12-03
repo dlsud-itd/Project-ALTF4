@@ -1,4 +1,4 @@
-import { bySlotTime } from './slot.util';
+import { bySlotTime, isQueueNotStarted } from './slot.util';
 import { ClinicSlot } from '@core/models';
 import {
   formatTime12h,
@@ -93,5 +93,16 @@ describe('bySlotTime', () => {
       '2026-12-04 13:00',
       '2026-12-07 11:30',
     ]);
+  });
+});
+
+describe('isQueueNotStarted with a later opening time', () => {
+  const at = (time: string) => new Date(`2026-11-06T${time}:00`);
+  const started = (time: string, opening: string) =>
+    !isQueueNotStarted('2026-11-06', '14:00', at(time), opening);
+
+  it('waits for the saved opening time', () => {
+    expect(started('08:30', '09:00')).toBeFalse();
+    expect(started('09:00', '09:00')).toBeTrue();
   });
 });
