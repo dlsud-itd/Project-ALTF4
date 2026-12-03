@@ -307,6 +307,10 @@ export class StaffLayoutComponent implements OnInit {
     this.activeNotificationsStore().markAsRead(id);
   }
 
+  markNotificationUnread(id: number): void {
+    this.activeNotificationsStore().markAsUnread(id);
+  }
+
   markAllNotificationsRead(): void {
     this.activeNotificationsStore().markAllAsRead();
   }

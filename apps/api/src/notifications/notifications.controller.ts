@@ -101,4 +101,19 @@ export class NotificationsController {
       request.user.role as AccessRole,
     );
   }
+
+  @Patch(':id/unread')
+  @ApiOperation({ summary: 'Mark an owned notification as unread' })
+  @ApiResponse({ status: 200, type: NotificationResponseDto })
+  @ApiResponse({ status: 404, description: 'Notification not found' })
+  async markAsUnread(
+    @Request() request: { user: AuthenticatedUser },
+    @Param('id', ParseIntPipe) notificationId: number,
+  ): Promise<NotificationResponseDto> {
+    return this.notificationsService.markAsUnread(
+      request.user.id,
+      notificationId,
+      request.user.role as AccessRole,
+    );
+  }
 }

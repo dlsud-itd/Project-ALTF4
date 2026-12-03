@@ -1355,3 +1355,11 @@ $page-bg-light: #f5f3f2;
     }
   }
 }
+
+// The collapsed rail also shows the expand symbol, under the logo.
+@include bp.from-tablet {
+  .portal-wrapper .portal-sidebar.collapsed .sidebar-brand .collapse-toggle {
+    display: inline-flex;
+    margin: 0.5rem auto 0;
+  }
+}

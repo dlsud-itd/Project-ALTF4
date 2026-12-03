@@ -192,6 +192,10 @@ export class PatientLayoutComponent implements OnInit {
     this.notificationsStore.markAsRead(id);
   }
 
+  markNotificationUnread(id: number): void {
+    this.notificationsStore.markAsUnread(id);
+  }
+
   markAllNotificationsRead(): void {
     this.notificationsStore.markAllAsRead();
   }

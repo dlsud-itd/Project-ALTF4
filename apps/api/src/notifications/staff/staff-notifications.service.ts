@@ -52,6 +52,18 @@ export class StaffNotificationsService {
     return this.notifications.markAsRead(userId, notificationId, recipientRole);
   }
 
+  markAsUnreadForStaff(
+    userId: number,
+    notificationId: number,
+    recipientRole: AccessRole,
+  ): Promise<NotificationResponseDto> {
+    return this.notifications.markAsUnread(
+      userId,
+      notificationId,
+      recipientRole,
+    );
+  }
+
   markAllAsReadForStaff(
     userId: number,
     recipientRole: AccessRole,

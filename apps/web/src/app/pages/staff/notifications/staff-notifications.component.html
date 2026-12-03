@@ -35,6 +35,15 @@
       <i class="pi pi-check" aria-hidden="true"></i>
       Mark as read
     </button>
+    <button
+      type="button"
+      class="toolbar-button"
+      [disabled]="selectedReadCount() === 0"
+      (click)="markSelectedAsUnread()"
+    >
+      <i class="pi pi-envelope" aria-hidden="true"></i>
+      Mark as unread
+    </button>
   </div>
 
   @if (isLoading()) {
@@ -71,7 +80,7 @@
               </label>
             </th>
             <th scope="col" class="col-number">#</th>
-            <th scope="col" class="col-from">From</th>
+            <th scope="col" class="col-from">Type</th>
             <th scope="col">Subject</th>
             <th scope="col" class="col-sent">Sent</th>
             <th scope="col" class="col-read">Read?</th>

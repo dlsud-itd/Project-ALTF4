@@ -110,4 +110,19 @@ export class StaffNotificationsController {
       request.user.role as AccessRole,
     );
   }
+
+  @Patch(':id/unread')
+  @ApiOperation({ summary: 'Mark an owned staff notification as unread' })
+  @ApiResponse({ status: 200, type: NotificationResponseDto })
+  @ApiResponse({ status: 404, description: 'Notification not found' })
+  async markAsUnread(
+    @Request() request: { user: AuthenticatedUser },
+    @Param('id', ParseIntPipe) notificationId: number,
+  ): Promise<NotificationResponseDto> {
+    return this.staffNotificationsService.markAsUnreadForStaff(
+      request.user.id,
+      notificationId,
+      request.user.role as AccessRole,
+    );
+  }
 }

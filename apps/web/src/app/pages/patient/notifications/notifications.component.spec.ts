@@ -95,6 +95,26 @@ describe('PatientNotificationsComponent', () => {
     expect(element.querySelector('.notification-item.unread')).toBeNull();
   });
 
+  it('marks a read notification as unread through the API', () => {
+    fixture.detectChanges();
+    http.expectOne(`${apiUrl}/notifications?page=1&limit=100`).flush(listResponse);
+    component.markAsRead(notificationFixture.id);
+    http
+      .expectOne(`${apiUrl}/notifications/${notificationFixture.id}/read`)
+      .flush({ ...notificationFixture, isRead: true, readAt: '2026-11-20T08:05:00.000Z' });
+
+    component.markAsUnread(notificationFixture.id);
+    const request = http.expectOne(
+      `${apiUrl}/notifications/${notificationFixture.id}/unread`,
+    );
+    expect(request.request.method).toBe('PATCH');
+    request.flush({ ...notificationFixture, isRead: false, readAt: null });
+    fixture.detectChanges();
+
+    expect(component.unreadCount()).toBe(1);
+    expect(element.querySelector('.notification-item.unread')).toBeTruthy();
+  });
+
   it('persists bulk read changes through the API', () => {
     fixture.detectChanges();
     http.expectOne(`${apiUrl}/notifications?page=1&limit=100`).flush(listResponse);

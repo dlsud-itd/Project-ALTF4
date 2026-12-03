@@ -161,9 +161,9 @@
         <span class="nav-label">Bookings history</span>
       </a>
 
-      <div class="nav-section-title">Account</div>
+      <div class="nav-section-title mobile-only">Account</div>
 
-      <a [routerLink]="settingsRoute()" routerLinkActive="active" class="nav-link"
+      <a [routerLink]="settingsRoute()" routerLinkActive="active" class="nav-link mobile-only"
         [attr.title]="isCollapsed() ? 'Settings' : null" (click)="closeMobileMenu()">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
           stroke-linejoin="round" aria-hidden="true">
@@ -293,7 +293,15 @@
                               {{ linkLabel(item.type) }}
                             </a>
                           }
-                          @if (!item.isRead) {
+                          @if (item.isRead) {
+                            <button
+                              type="button"
+                              class="panel-action"
+                              (click)="markNotificationUnread(item.id)"
+                            >
+                              Mark as unread
+                            </button>
+                          } @else {
                             <button
                               type="button"
                               class="panel-action"

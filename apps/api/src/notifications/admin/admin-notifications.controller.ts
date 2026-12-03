@@ -98,4 +98,18 @@ export class AdminNotificationsController {
       notificationId,
     );
   }
+
+  @Patch(':id/unread')
+  @ApiOperation({ summary: 'Mark an owned admin notification as unread' })
+  @ApiResponse({ status: 200, type: NotificationResponseDto })
+  @ApiResponse({ status: 404, description: 'Notification not found' })
+  async markAsUnread(
+    @Request() request: { user: AuthenticatedUser },
+    @Param('id', ParseIntPipe) notificationId: number,
+  ): Promise<NotificationResponseDto> {
+    return this.adminNotificationsService.markAsUnreadForAdmin(
+      request.user.id,
+      notificationId,
+    );
+  }
 }

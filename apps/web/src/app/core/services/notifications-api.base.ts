@@ -15,6 +15,7 @@ const DATA_LINE_PATTERN = /^data:/m;
 export interface NotificationsApiClient {
   getMyNotifications(page?: number): Observable<NotificationsListResponse>;
   markAsRead(id: number): Observable<PatientNotification>;
+  markAsUnread(id: number): Observable<PatientNotification>;
   markAllAsRead(): Observable<MarkAllNotificationsReadResponse>;
   streamNotifications(token: string): Observable<void>;
 }
@@ -45,6 +46,13 @@ export abstract class BaseNotificationsApiService
   markAsRead(id: number): Observable<PatientNotification> {
     return this.http.patch<PatientNotification>(
       `${this.apiConfig.apiUrl}/${this.resourcePath}/${id}/read`,
+      {},
+    );
+  }
+
+  markAsUnread(id: number): Observable<PatientNotification> {
+    return this.http.patch<PatientNotification>(
+      `${this.apiConfig.apiUrl}/${this.resourcePath}/${id}/unread`,
       {},
     );
   }

@@ -51,6 +51,17 @@ export class AdminNotificationsService {
     );
   }
 
+  markAsUnreadForAdmin(
+    userId: number,
+    notificationId: number,
+  ): Promise<NotificationResponseDto> {
+    return this.notifications.markAsUnread(
+      userId,
+      notificationId,
+      AccessRole.ADMIN,
+    );
+  }
+
   markAllAsReadForAdmin(userId: number): Promise<{ updatedCount: number }> {
     return this.notifications.markAllAsRead(userId, AccessRole.ADMIN);
   }

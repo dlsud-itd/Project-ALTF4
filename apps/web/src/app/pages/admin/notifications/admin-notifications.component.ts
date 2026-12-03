@@ -63,6 +63,9 @@ export class AdminNotificationsComponent implements OnInit {
   readonly selectedUnreadCount = computed(
     (): number => this.selectedUnread().length,
   );
+  readonly selectedReadCount = computed(
+    (): number => this.selectedRead().length,
+  );
 
   ngOnInit(): void {
     this.store.load();
@@ -74,6 +77,10 @@ export class AdminNotificationsComponent implements OnInit {
 
   markAsRead(id: number): void {
     this.store.markAsRead(id);
+  }
+
+  markAsUnread(id: number): void {
+    this.store.markAsUnread(id);
   }
 
   markAllAsRead(): void {
@@ -112,6 +119,17 @@ export class AdminNotificationsComponent implements OnInit {
       selected.forEach((item) => this.markAsRead(item.id));
     }
     this.selectedIds.set(new Set());
+  }
+
+  markSelectedAsUnread(): void {
+    this.selectedRead().forEach((item) => this.markAsUnread(item.id));
+    this.selectedIds.set(new Set());
+  }
+
+  private selectedRead() {
+    return this.notifications().filter(
+      (item) => item.isRead && this.isSelected(item.id),
+    );
   }
 
   private selectedUnread() {

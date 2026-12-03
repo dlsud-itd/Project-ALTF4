@@ -420,6 +420,38 @@ export class NotificationsService {
     return this.toResponseDto(updatedNotification);
   }
 
+  async markAsUnread(
+    userId: number,
+    notificationId: number,
+    recipientRole?: AccessRole,
+  ): Promise<NotificationResponseDto> {
+    const notification = await this.findOwnedNotificationOrThrow(
+      userId,
+      notificationId,
+      recipientRole,
+    );
+
+    if (!notification.isRead) {
+      return this.toResponseDto(notification);
+    }
+
+    await this.prisma.notification.updateMany({
+      where: {
+        ...this.userScopeFilter(userId, recipientRole),
+        id: notificationId,
+      },
+      data: { isRead: false, readAt: null },
+    });
+
+    return this.toResponseDto(
+      await this.findOwnedNotificationOrThrow(
+        userId,
+        notificationId,
+        recipientRole,
+      ),
+    );
+  }
+
   async markAllAsRead(
     userId: number,
     recipientRole?: AccessRole,
