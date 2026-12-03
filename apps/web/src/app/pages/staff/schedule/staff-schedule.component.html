@@ -3,30 +3,6 @@
     <h2>Slot Schedule</h2>
     <p>Upcoming clinic slots</p>
   </div>
-  <!-- Only for an empty list; hidden while loading and on a load error. -->
-  @if (
-    !isLoading() &&
-    errorMessage() === null &&
-    slots().length === 0 &&
-    view() !== 'calendar'
-  ) {
-    <p-button label="Add slot" (onClick)="onAddSlot()">
-      <ng-template #icon
-        ><svg
-          class="add-ico"
-          viewBox="0 0 512 512"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="36"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="256" cy="256" r="190" />
-          <path d="M175 256H337M256 175V337" /></svg
-      ></ng-template>
-    </p-button>
-  }
 </header>
 
 <div class="schedule-page">
@@ -40,28 +16,148 @@
     />
   }
 
-  <div class="schedule-filters">
-    <label for="slot-view">View</label>
-    <select id="slot-view" class="form-select" (change)="onViewChange($event)">
-      <option value="day" [selected]="view() === 'day'">By day</option>
-      <option value="slot" [selected]="view() === 'slot'">By slot</option>
-      <option value="calendar" [selected]="view() === 'calendar'">
-        Calendar
-      </option>
-    </select>
-    <label for="slot-status-filter">Filter by status</label>
-    <select
-      id="slot-status-filter"
-      class="form-select"
-      [value]="statusFilter()"
-      (change)="onStatusFilterChange($event)"
-    >
-      <option value="ALL">All</option>
-      <option value="open">Open</option>
-      <option value="full">Full</option>
-      <option value="closed">Closed</option>
-      <option value="expired">Expired</option>
-    </select>
+  <div class="schedule-toolbar">
+    <div class="view-tabs" role="group" aria-label="Schedule view">
+      @for (option of viewOptions; track option.value) {
+        <button
+          type="button"
+          class="view-tab"
+          [class.active]="view() === option.value"
+          [attr.aria-pressed]="view() === option.value"
+          (click)="setView(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+    <div class="status-filter">
+      <label for="slot-status-filter">Status</label>
+      <select
+        id="slot-status-filter"
+        [value]="statusFilter()"
+        (change)="onStatusFilterChange($event)"
+      >
+        <option value="ALL">All</option>
+        <option value="open">Open</option>
+        <option value="full">Full</option>
+        <option value="closed">Closed</option>
+        <option value="expired">Expired</option>
+      </select>
+    </div>
+    <!-- Hidden while loading and on a load error. -->
+    @if (errorMessage() === null && !(isLoading() && slots().length === 0)) {
+      <div class="header-actions">
+        @if (view() === 'calendar') {
+          <p-button
+            class="calendar-add header-block"
+            [class.is-active]="pickMode() === 'block'"
+            label="Block day"
+            (onClick)="onTogglePickMode('block')"
+          >
+            <ng-template #icon
+              ><svg
+                class="add-ico"
+                viewBox="0 0 512 512"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="40"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="256" cy="256" r="190" />
+                <path d="M114 398 398 114" /></svg
+            ></ng-template>
+          </p-button>
+          <p-button
+            class="calendar-add"
+            [class.is-active]="pickMode() === 'add'"
+            label="Add day"
+            [loading]="isAddingDay()"
+            [disabled]="isAddingDay()"
+            (onClick)="onTogglePickMode('add')"
+          >
+            <ng-template #icon
+              ><svg
+                class="add-ico"
+                viewBox="0 0 512 512"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="36"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="256" cy="256" r="190" />
+                <path d="M175 256H337M256 175V337" /></svg
+            ></ng-template>
+          </p-button>
+        } @else {
+          @if (slots().length > 0) {
+            <p-button
+              class="header-block"
+              label="Block day"
+              severity="secondary"
+              [outlined]="true"
+              (onClick)="onOpenBlockDay()"
+            >
+              <ng-template #icon
+                ><svg
+                  class="add-ico"
+                  viewBox="0 0 512 512"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="40"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="256" cy="256" r="190" />
+                  <path d="M114 398 398 114" /></svg
+              ></ng-template>
+            </p-button>
+          }
+          @if (view() === 'day') {
+            <p-button
+              label="Add day"
+              [loading]="isAddingDay()"
+              [disabled]="isAddingDay()"
+              (onClick)="onOpenAddDay()"
+            >
+              <ng-template #icon
+                ><svg
+                  class="add-ico"
+                  viewBox="0 0 512 512"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="36"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="256" cy="256" r="190" />
+                  <path d="M175 256H337M256 175V337" /></svg
+              ></ng-template>
+            </p-button>
+          } @else {
+            <p-button label="Add slot" (onClick)="onAddSlot()">
+              <ng-template #icon
+                ><svg
+                  class="add-ico"
+                  viewBox="0 0 512 512"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="36"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="256" cy="256" r="190" />
+                  <path d="M175 256H337M256 175V337" /></svg
+              ></ng-template>
+            </p-button>
+          }
+        }
+      </div>
+    }
   </div>
 
   @if (isLoading() && slots().length === 0) {
@@ -88,49 +184,6 @@
           <div class="calendar-title">
             <h3 aria-live="polite">{{ calendarTitle() }}</h3>
             <div class="calendar-nav">
-              <p-button
-                class="calendar-add"
-                [class.is-active]="pickMode() === 'block'"
-                label="Block day"
-                (onClick)="onTogglePickMode('block')"
-              >
-                <ng-template #icon
-                  ><svg
-                    class="add-ico"
-                    viewBox="0 0 512 512"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="40"
-                    stroke-linecap="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="256" cy="256" r="190" />
-                    <path d="M114 398 398 114" /></svg
-                ></ng-template>
-              </p-button>
-              <p-button
-                class="calendar-add"
-                [class.is-active]="pickMode() === 'add'"
-                label="Add day"
-                [loading]="isAddingDay()"
-                [disabled]="isAddingDay()"
-                (onClick)="onTogglePickMode('add')"
-              >
-                <ng-template #icon
-                  ><svg
-                    class="add-ico"
-                    viewBox="0 0 512 512"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="36"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="256" cy="256" r="190" />
-                    <path d="M175 256H337M256 175V337" /></svg
-                ></ng-template>
-              </p-button>
               <button
                 type="button"
                 class="calendar-arrow"
@@ -202,8 +255,6 @@
                 </span>
                 @if (day.isInMonth && day.holiday) {
                   <span class="calendar-holiday">{{ day.holiday }}</span>
-                } @else if (day.isInMonth && day.isWeekend) {
-                  <span class="calendar-weekend">Weekend</span>
                 }
                 @if (
                   day.isInMonth &&
@@ -305,42 +356,6 @@
               </th>
               <th scope="col" class="actions-col">
                 <span class="sr-only">Actions</span>
-                <p-button
-                  label="Block day"
-                  severity="secondary"
-                  [outlined]="true"
-                  (onClick)="onOpenBlockDay()"
-                >
-                  <ng-template #icon
-                    ><svg
-                      class="add-ico"
-                      viewBox="0 0 512 512"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="40"
-                      stroke-linecap="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="256" cy="256" r="190" />
-                      <path d="M114 398 398 114" /></svg
-                  ></ng-template>
-                </p-button>
-                <p-button label="Add slot" (onClick)="onAddSlot()">
-                  <ng-template #icon
-                    ><svg
-                      class="add-ico"
-                      viewBox="0 0 512 512"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="36"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="256" cy="256" r="190" />
-                      <path d="M175 256H337M256 175V337" /></svg
-                  ></ng-template>
-                </p-button>
               </th>
             </tr>
           </thead>
@@ -449,7 +464,7 @@
       }
   </ng-template>
 
-  <app-slot-form
+  <app-slot-form [clinicHours]="clinicHours()"
     [isVisible]="isFormOpen()"
     [slot]="editingSlot()"
     [defaultDate]="newSlotDate()"
@@ -467,6 +482,46 @@
     (save)="onDayFormSave($event)"
     (cancel)="onDayFormCancel()"
   />
+
+  <p-dialog
+    header="Add a clinic day"
+    [visible]="isAddDayOpen()"
+    [modal]="true"
+    [draggable]="false"
+    styleClass="slot-dialog"
+    [style]="{ width: '24rem', maxWidth: '95vw' }"
+    (visibleChange)="isAddDayOpen.set($event)"
+  >
+    <div class="add-day">
+      <label for="add-day-date">Date</label>
+      <p-datepicker
+        inputId="add-day-date"
+        dateFormat="yy-mm-dd"
+        placeholder="YYYY-MM-DD"
+        appendTo="body"
+        [ngModel]="addDayDate()"
+        (ngModelChange)="addDayDate.set($event)"
+        [minDate]="addDayMin"
+        [maxDate]="addDayMax"
+        [disabledDates]="addDayHolidays"
+        [showIcon]="true"
+        [fluid]="true"
+      />
+      <div class="add-day-actions">
+        <p-button
+          label="Cancel"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="isAddDayOpen.set(false)"
+        />
+        <p-button
+          label="Continue"
+          [disabled]="addDayDate() === null"
+          (onClick)="onContinueAddDay()"
+        />
+      </div>
+    </div>
+  </p-dialog>
 
   <p-confirmdialog />
 </div>

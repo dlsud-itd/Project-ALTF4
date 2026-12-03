@@ -1475,3 +1475,230 @@ $schedule-gap-top: 1rem;
     font-size: 0.55rem;
   }
 }
+
+// Same spacing as Audit Logs: full width, close to the sidebar and top bar.
+@media (min-width: 768px) {
+  .schedule-page,
+  .schedule-page:has(.has-day-panel) {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0.75rem 1rem 2rem;
+  }
+}
+
+// Toolbar card matching Past Appointments: view tabs left, status filter right.
+.schedule-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  background: var(--surface-0);
+  border: 1px solid var(--surface-200);
+  border-radius: var(--card-radius-sm);
+  box-shadow: var(--card-shadow);
+}
+
+.view-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--surface-100);
+  border-radius: var(--pill-radius);
+}
+
+.view-tab {
+  min-height: 34px;
+  padding: 0.45rem 0.95rem;
+  background: transparent;
+  border: 0;
+  border-radius: var(--pill-radius);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--primary-color);
+  }
+
+  &.active {
+    background: var(--surface-0);
+    color: var(--primary-color);
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  }
+}
+
+.status-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 40px;
+  padding-left: 1rem;
+  border: 1px solid var(--surface-300);
+  border-radius: var(--pill-radius);
+  background: var(--surface-0);
+  font-size: 0.84rem;
+
+  label {
+    color: var(--text-muted);
+  }
+
+  select {
+    height: 100%;
+    min-width: 7.5rem;
+    padding: 0 2.4rem 0 0.25rem;
+    appearance: none;
+    border: 0;
+    border-radius: var(--pill-radius);
+    background: transparent
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23075a5b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E")
+      no-repeat right 1.1rem center / 0.65rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--text-main);
+    cursor: pointer;
+  }
+
+  &:focus-within {
+    border-color: var(--primary-color);
+  }
+}
+
+@media (max-width: 600px) {
+  .view-tabs,
+  .status-filter {
+    width: 100%;
+  }
+
+  .view-tab,
+  .status-filter select {
+    flex: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .view-tab {
+    min-height: 44px;
+  }
+
+  .status-filter {
+    height: 44px;
+  }
+}
+
+// Block day and Add slot share the toolbar row, after the status filter.
+.schedule-toolbar {
+  justify-content: flex-start;
+}
+
+.schedule-toolbar .status-filter {
+  margin-left: auto;
+}
+
+.schedule-toolbar .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+:host ::ng-deep .schedule-toolbar .header-actions .p-button {
+  min-height: 40px;
+  gap: 0.4rem;
+  padding: 0 1rem;
+  border-radius: var(--pill-radius);
+  background: var(--primary-color);
+  border: 1px solid var(--primary-color);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+
+  .p-button-label {
+    color: #ffffff;
+  }
+
+  &:hover {
+    background: var(--primary-hover);
+  }
+}
+
+:host ::ng-deep .schedule-toolbar .header-actions .header-block .p-button {
+  background: var(--surface-0);
+  color: var(--primary-color);
+
+  .p-button-label {
+    color: var(--primary-color);
+  }
+
+  &:hover {
+    background: var(--primary-light);
+  }
+}
+
+// While picking a day, the pressed button stays highlighted.
+:host ::ng-deep .schedule-toolbar .header-actions .calendar-add.is-active .p-button {
+  box-shadow: 0 0 0 3px rgb(11 119 119 / 0.35);
+}
+
+@media (max-width: 600px) {
+  .schedule-toolbar .header-actions {
+    width: 100%;
+  }
+
+  .schedule-toolbar .header-actions p-button,
+  :host ::ng-deep .schedule-toolbar .header-actions .p-button {
+    flex: 1;
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  :host ::ng-deep .schedule-toolbar .header-actions .p-button {
+    min-height: 44px;
+  }
+}
+
+// The table's action heading now holds no buttons, so phones can drop the bar.
+@include bp.below-tablet {
+  .schedule-page .table-wrapper .slot-table thead {
+    display: none;
+  }
+}
+
+// One focus ring around the whole Status pill, none around the select inside.
+.schedule-toolbar .status-filter select,
+.schedule-toolbar .status-filter select:focus,
+.schedule-toolbar .status-filter select:focus-visible {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.schedule-toolbar .status-filter:focus-within {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgb(11 119 119 / 0.18);
+}
+
+.add-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+
+  label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+}
+
+.add-day-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}

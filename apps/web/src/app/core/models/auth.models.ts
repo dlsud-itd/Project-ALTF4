@@ -87,8 +87,38 @@ export type VerifyPhoneChangeOtpRequest = {
   otp: string;
 };
 
+export type ClinicHours = {
+  slotDurationMinutes: number;
+  openingTime: string;
+  closingTime: string;
+  lunchStart: string | null;
+  lunchEnd: string | null;
+};
+
+export type ClinicHoursPreview = {
+  regenerateFrom: string;
+  affectedSlots: number;
+  affectedAppointments: number;
+  dates: string[];
+  bookings: { date: string; startTime: string; endTime: string }[];
+};
+
+export type UpdateClinicHoursRequest = ClinicHours & {
+  regenerateFrom: string;
+  bookingAction: 'KEEP' | 'CANCEL';
+};
+
+export type UpdateClinicHoursResponse = {
+  message: string;
+  clinicHours: ClinicHours;
+  slotsGenerated: number;
+  cancelledAppointments: number;
+  keptAppointments: number;
+};
+
 export type SystemStatusResponse = {
   maintenanceMode: boolean;
+  clinicHours?: ClinicHours;
 };
 
 export type SetMaintenanceResponse = {

@@ -1,4 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { NotificationType } from '@prisma/client';
+import { notifyBookingEvent } from '../appointments/shared/appointment.helpers';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { successResponse } from '../common/api-response';
 import { QueueLifecycleService } from '../queue/queue-lifecycle.service';
@@ -18,6 +21,7 @@ export class SystemService {
     private readonly prisma: PrismaService,
     private readonly slotGeneration: SlotGenerationService,
     private readonly queueLifecycle: QueueLifecycleService,
+    private readonly notifications?: NotificationsService,
   ) {}
 
   async isMaintenanceMode(): Promise<boolean> {
@@ -73,6 +77,13 @@ export class SystemService {
         (sum, slot) => sum + slot.appointments.length,
         0,
       ),
+      bookings: bookedSlots.flatMap((slot) =>
+        slot.appointments.map(() => ({
+          date: slot.clinicDate.toISOString().slice(0, 10),
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+        })),
+      ),
       dates: [
         ...new Set(
           bookedSlots.map((slot) =>
@@ -86,9 +97,8 @@ export class SystemService {
   /**
    * Saves the clinic hours, then regenerates slots from the chosen date.
    *
-   * Bookings on replaced slots are cancelled first so their patients receive a
-   * cancellation notice instead of being left pointing at a slot that no longer
-   * exists.
+   * Active bookings are kept unless the admin chooses to cancel them, in which
+   * case each patient is notified. Booking records are kept either way.
    */
   async updateClinicHours(adminId: number, dto: UpdateClinicHoursDto) {
     const current = await this.getClinicHours();
@@ -117,12 +127,27 @@ export class SystemService {
 
     const bookedSlots =
       await this.slotGeneration.findBookedSlotsFrom(dto.regenerateFrom);
+    const bookedCount = bookedSlots.reduce(
+      (sum, slot) => sum + slot.appointments.length,
+      0,
+    );
+    const slotsToCancel = dto.bookingAction === 'CANCEL' ? bookedSlots : [];
     let cancelledAppointments = 0;
-    for (const slot of bookedSlots) {
+    for (const slot of slotsToCancel) {
       for (const appointment of slot.appointments) {
         try {
           await this.queueLifecycle.cancelAppointment(appointment.id);
           cancelledAppointments += 1;
+          await notifyBookingEvent(
+            this.prisma,
+            this.notifications,
+            NotificationType.BOOKING_CANCELLATION,
+            appointment.id,
+            slot.clinicDate,
+            slot.startTime,
+            appointment.patientId,
+            true,
+          );
         } catch {
           // Fall through so one failure does not stop the regeneration.
         }
@@ -133,16 +158,19 @@ export class SystemService {
       dto.regenerateFrom,
     );
 
+    const keptAppointments = bookedCount - cancelledAppointments;
+
     await this.writeAuditEntry(adminId, current, next, dto.regenerateFrom, {
       replaced: regenerated.replaced,
       generated: regenerated.generated,
       cancelledAppointments,
+      keptAppointments,
     });
 
     const warnings =
       cancelledAppointments > 0
         ? [
-            `${cancelledAppointments} appointment(s) fell on removed slots and were cancelled. Those patients have been notified.`,
+            `${cancelledAppointments} appointment(s) were cancelled and the patients notified to book again.`,
           ]
         : [];
 
@@ -155,6 +183,7 @@ export class SystemService {
         slotsGenerated: regenerated.generated,
         daysRegenerated: regenerated.days,
         cancelledAppointments,
+        keptAppointments,
         warnings,
       },
     );
@@ -165,7 +194,12 @@ export class SystemService {
     previous: ClinicHours,
     next: ClinicHours,
     regenerateFrom: string,
-    counts: { replaced: number; generated: number; cancelledAppointments: number },
+    counts: {
+      replaced: number;
+      generated: number;
+      cancelledAppointments: number;
+      keptAppointments: number;
+    },
   ) {
     try {
       await this.prisma.auditLog.create({

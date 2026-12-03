@@ -43,6 +43,42 @@ describe('SystemService', () => {
     });
   });
 
+  it.each([
+    [undefined, 0, 1],
+    ['KEEP' as const, 0, 1],
+    ['CANCEL' as const, 1, 0],
+  ])(
+    'handles active bookings when hours change (%s)',
+    async (bookingAction, cancelled, kept) => {
+      prisma.systemSetting.findUnique.mockResolvedValue(null);
+      slotGeneration.findBookedSlotsFrom.mockResolvedValue([
+        {
+          clinicDate: new Date('2026-12-07T00:00:00.000Z'),
+          startTime: '08:00',
+          endTime: '08:30',
+          appointments: [{ id: 7, patientId: 3 }],
+        },
+      ]);
+      slotGeneration.regenerateFrom.mockResolvedValue({
+        replaced: 0,
+        generated: 0,
+        days: 1,
+      });
+
+      const res = await service.updateClinicHours(99, {
+        slotDurationMinutes: 45,
+        regenerateFrom: '2026-12-07',
+        bookingAction,
+      });
+
+      expect(queueLifecycle.cancelAppointment).toHaveBeenCalledTimes(cancelled);
+      expect(res).toMatchObject({
+        cancelledAppointments: cancelled,
+        keptAppointments: kept,
+      });
+    },
+  );
+
   it('enables maintenance mode, upserts singleton row, and creates audit log', async () => {
     prisma.systemSetting.findUnique.mockResolvedValue({ maintenanceMode: false });
     const updatedAt = new Date('2026-12-03T12:00:00.000Z');

@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, input, output } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormBuilder,
@@ -13,13 +22,16 @@ import { DatePicker } from 'primeng/datepicker';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { ClinicSlot, SlotFormValue } from '@core/models';
-import { SLOT_BOUNDARY_MINUTES } from '@core/config/clinic.constants';
+import { ClinicHours, ClinicSlot, SlotFormValue } from '@core/models';
 import {
+  DEFAULT_CLINIC_HOURS,
+  describeClinicHours,
   getHolidayDates,
   getHolidayName,
+  getSlotTimeError,
   latestScheduleDate,
   parseDateParam,
+  suggestSlotEnd,
   toDateParam,
   toTimeParam,
 } from '@core/utils';
@@ -29,7 +41,7 @@ const DEFAULT_CAPACITY = 1;
 const TIME_ORDER_ERROR = 'timeOrder';
 const PAST_DATE_ERROR = 'pastDate';
 const PAST_TIME_ERROR = 'pastTime';
-const SLOT_BOUNDARY_ERROR = 'slotBoundary';
+const SLOT_TIMES_ERROR = 'slotTimes';
 
 // Start of the current day in local time.
 const startOfToday = (): Date => {
@@ -53,24 +65,6 @@ const endAfterStart: ValidatorFn = (
   const start: string = group.get('startTime')?.value ?? '';
   const end: string = group.get('endTime')?.value ?? '';
   return start && end && end <= start ? { [TIME_ORDER_ERROR]: true } : null;
-};
-
-const isOnBoundary = (time: string): boolean => {
-  if (!time || !time.includes(':')) {
-    return true;
-  }
-  const minutes = Number(time.split(':')[1]);
-  return Number.isInteger(minutes) && minutes % SLOT_BOUNDARY_MINUTES === 0;
-};
-
-const onSlotBoundary: ValidatorFn = (
-  group: AbstractControl,
-): ValidationErrors | null => {
-  const start: string = group.get('startTime')?.value ?? '';
-  const end: string = group.get('endTime')?.value ?? '';
-  return !isOnBoundary(start) || !isOnBoundary(end)
-    ? { [SLOT_BOUNDARY_ERROR]: true }
-    : null;
 };
 
 // Dialog form for adding a clinic slot or editing an existing one.
@@ -98,6 +92,12 @@ export class SlotFormComponent {
   // Pre-fills the date of a new slot, as YYYY-MM-DD.
   readonly defaultDate = input<string | null>(null);
   readonly isSaving = input<boolean>(false);
+  // The admin's opening hours and slot length, which new times must follow.
+  readonly clinicHours = input<ClinicHours>(DEFAULT_CLINIC_HOURS);
+  readonly hoursHint = computed(
+    (): string =>
+      `Each slot is ${this.clinicHours().slotDurationMinutes} minutes, ${describeClinicHours(this.clinicHours())}.`,
+  );
   // Validation or conflict message returned by the API on save.
   readonly errorMessage = input<string | null>(null);
 
@@ -150,6 +150,26 @@ export class SlotFormComponent {
       : null;
   };
 
+  // Times must match the clinic hours. An existing slot keeps its old times.
+  private readonly fitsClinicHours: ValidatorFn = (
+    group: AbstractControl,
+  ): ValidationErrors | null => {
+    const start: string = group.get('startTime')?.value ?? '';
+    const end: string = group.get('endTime')?.value ?? '';
+    const slot: ClinicSlot | null = this.slot();
+    const date: Date | null = group.get('clinicDate')?.value ?? null;
+    const isUnchanged: boolean =
+      !!slot &&
+      start === slot.startTime &&
+      end === slot.endTime &&
+      (!date || toDateParam(date) === slot.clinicDate);
+    if (!start || !end || end <= start || isUnchanged) {
+      return null;
+    }
+    const problem = getSlotTimeError(start, end, this.clinicHours());
+    return problem ? { [SLOT_TIMES_ERROR]: problem } : null;
+  };
+
   readonly form = this.fb.nonNullable.group(
     {
       clinicDate: this.fb.nonNullable.control<Date | null>(null, [
@@ -161,7 +181,14 @@ export class SlotFormComponent {
       capacity: [DEFAULT_CAPACITY, [Validators.required]],
       isBookable: [true],
     },
-    { validators: [endAfterStart, onSlotBoundary, this.startNotPassed, this.notHoliday] },
+    {
+      validators: [
+        endAfterStart,
+        this.fitsClinicHours,
+        this.startNotPassed,
+        this.notHoliday,
+      ],
+    },
   );
 
   constructor() {
@@ -172,15 +199,34 @@ export class SlotFormComponent {
       }
       const slot: ClinicSlot | null = this.slot();
       const date: string | null = slot?.clinicDate ?? this.defaultDate();
-      this.form.reset({
-        clinicDate: date ? parseDateParam(date) : null,
-        startTime: slot?.startTime ?? '',
-        endTime: slot?.endTime ?? '',
-        capacity: slot?.capacity ?? DEFAULT_CAPACITY,
-        isBookable: slot?.isBookable ?? true,
+      untracked((): void => {
+        this.form.reset({
+          clinicDate: date ? parseDateParam(date) : null,
+          startTime: slot?.startTime ?? '',
+          endTime: slot?.endTime ?? '',
+          capacity: slot?.capacity ?? DEFAULT_CAPACITY,
+          isBookable: slot?.isBookable ?? true,
+        });
+        this.applyLockState();
       });
-      this.applyLockState();
     });
+
+    // Re-checks the times once the clinic hours arrive, without a reset.
+    effect((): void => {
+      this.clinicHours();
+      untracked((): void => this.form.updateValueAndValidity());
+    });
+
+    // Typing a start time fills in the matching end time.
+    this.form.controls.startTime.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((start: string): void => {
+        if (start && this.form.controls.startTime.dirty) {
+          this.form.controls.endTime.setValue(
+            suggestSlotEnd(start, this.clinicHours()),
+          );
+        }
+      });
   }
 
   // Shows a field error once the user has touched or changed the control.
@@ -207,11 +253,11 @@ export class SlotFormComponent {
     return this.form.hasError(TIME_ORDER_ERROR) && isTimeTouched;
   }
 
-  hasSlotBoundaryError(): boolean {
-    const isTimeTouched: boolean =
-      this.form.controls.startTime.touched ||
-      this.form.controls.endTime.touched;
-    return this.form.hasError(SLOT_BOUNDARY_ERROR) && isTimeTouched;
+  slotTimesError(): string | null {
+    const { startTime, endTime } = this.form.controls;
+    const isEntered: boolean =
+      startTime.touched || endTime.touched || startTime.dirty || endTime.dirty;
+    return isEntered ? this.form.getError(SLOT_TIMES_ERROR) : null;
   }
 
   hasCapacityError(): boolean {

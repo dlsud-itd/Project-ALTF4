@@ -41,6 +41,8 @@ describe('StaffScheduleComponent', () => {
     fixture = TestBed.createComponent(StaffScheduleComponent);
     component = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
+    // These tests cover the lists; the calendar default has its own test.
+    component.view.set('day');
     fixture.detectChanges();
   });
 
@@ -50,6 +52,17 @@ describe('StaffScheduleComponent', () => {
     });
     fixture.detectChanges();
   };
+
+  it('opens on the calendar and loads its month', () => {
+    flushSlots([]);
+    const opened = TestBed.createComponent(StaffScheduleComponent);
+    opened.detectChanges();
+
+    expect(opened.componentInstance.view()).toBe('calendar');
+    const requests = http.match((r) => SLOTS_URL_PATTERN.test(r.urlWithParams));
+    expect(requests.length).toBe(2);
+    requests.forEach((request) => request.flush({ slots: [] }));
+  });
 
   it('shows a loading skeleton while slots load', () => {
     const element = fixture.nativeElement as HTMLElement;
@@ -306,5 +319,33 @@ describe('StaffScheduleComponent', () => {
     flushSlots([buildSlot()]);
     expect(element.querySelector('app-error-state')).toBeNull();
     expect(element.querySelectorAll('tbody tr').length).toBe(1);
+  });
+
+  it('adds a whole day from By day after picking the date', () => {
+    flushSlots([]);
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    const spy = spyOn(confirmation, 'confirm');
+
+    component.onOpenAddDay();
+    component.addDayDate.set(new Date(2099, 4, 4));
+    component.onContinueAddDay();
+    http.expectOne((r) => r.url.endsWith('/system/status')).flush({
+      maintenanceMode: false,
+      clinicHours: {
+        slotDurationMinutes: 60,
+        openingTime: '08:00',
+        closingTime: '17:00',
+        lunchStart: '12:00',
+        lunchEnd: '13:00',
+      },
+    });
+
+    expect(component.isAddDayOpen()).toBeFalse();
+    expect(spy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        header: 'Add day',
+        message: jasmine.stringMatching(/8 slots.*60 minutes/),
+      }),
+    );
   });
 });

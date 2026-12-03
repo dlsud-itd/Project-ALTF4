@@ -31,7 +31,6 @@ export const PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = 60;
 export const CLINIC_OPENING_TIME = '08:00';
 export const CLINIC_OPENING_MESSAGE =
   'Clinic opens at 8:00 AM. Please book an appointment online or come back at 8:00 AM.';
-export const SLOT_BOUNDARY_MINUTES = 30;
 
 export const ACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   'BOOKED',

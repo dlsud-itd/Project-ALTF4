@@ -1,4 +1,5 @@
 import {
+  getSlotTimeError,
   buildDaySlots,
   ClinicHours,
   DEFAULT_CLINIC_HOURS,
@@ -70,15 +71,17 @@ describe('buildDaySlots', () => {
 });
 
 describe('isValidClinicHours', () => {
-  it('accepts the defaults and every allowed duration', () => {
+  it('accepts the defaults and any duration within the limits', () => {
     expect(isValidClinicHours(DEFAULT_CLINIC_HOURS)).toBe(true);
-    for (const duration of [30, 45, 60]) {
+    for (const duration of [5, 20, 45, 90]) {
       expect(isValidClinicHours(hours({ slotDurationMinutes: duration }))).toBe(true);
     }
   });
 
-  it('rejects an unsupported duration', () => {
-    expect(isValidClinicHours(hours({ slotDurationMinutes: 20 }))).toBe(false);
+  it('rejects a duration outside the limits or not a whole number', () => {
+    for (const duration of [4, 91, 22.5]) {
+      expect(isValidClinicHours(hours({ slotDurationMinutes: duration }))).toBe(false);
+    }
   });
 
   it('rejects closing at or before opening', () => {
@@ -103,5 +106,24 @@ describe('isValidClinicHours', () => {
         hours({ openingTime: '08:00', closingTime: '08:20', lunchStart: null, lunchEnd: null }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('getSlotTimeError', () => {
+  const hours = { ...DEFAULT_CLINIC_HOURS, slotDurationMinutes: 60 };
+
+  it('accepts a slot of the set length at any minute', () => {
+    expect(getSlotTimeError('13:10', '14:10', hours)).toBeNull();
+    expect(getSlotTimeError('13:10', '13:40', DEFAULT_CLINIC_HOURS)).toBeNull();
+  });
+
+  it('rejects the wrong length and times outside clinic hours', () => {
+    expect(getSlotTimeError('09:00', '09:30', hours)).toContain('60 minutes');
+    expect(getSlotTimeError('01:10', '01:40', DEFAULT_CLINIC_HOURS)).toContain(
+      'within clinic hours',
+    );
+    expect(getSlotTimeError('11:30', '12:30', hours)).toContain(
+      'within clinic hours',
+    );
   });
 });

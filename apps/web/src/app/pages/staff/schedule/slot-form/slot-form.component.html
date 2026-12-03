@@ -64,8 +64,10 @@
     @if (hasTimeOrderError()) {
       <small class="field-error">End time must be after start time.</small>
     }
-    @if (hasSlotBoundaryError()) {
-      <small class="field-error">Times must be on 30-minute intervals (:00 or :30).</small>
+    @if (slotTimesError(); as problem) {
+      <small class="field-error" role="alert">{{ problem }}</small>
+    } @else {
+      <small class="hours-hint">{{ hoursHint() }}</small>
     }
     @if (hasPastTimeError()) {
       <small class="field-error">Start time has already passed today.</small>
@@ -76,8 +78,10 @@
       <input
         id="slot-capacity"
         type="number"
+        inputmode="numeric"
         pInputText
         formControlName="capacity"
+        (keydown)="['e', 'E', '+', '-', '.'].includes($event.key) && $event.preventDefault()"
         [min]="minCapacity()"
         step="1"
       />

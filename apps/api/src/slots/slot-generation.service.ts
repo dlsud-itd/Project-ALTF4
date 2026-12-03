@@ -147,9 +147,9 @@ export class SlotGenerationService {
     return this.fillDates(dates, hours);
   }
 
-  // Replaces every slot from `fromDate` onward with the given hours. Slots are
-  // deleted and recreated, so any booking on a removed slot is cancelled and
-  // its patient notified by the caller before this runs.
+  // Rebuilds slots from `fromDate` onward with the given hours. A slot with any
+  // booking record is never deleted, because deleting it would delete the
+  // record too. New slots are added around the ones still booked.
   async regenerateFrom(
     fromDate: string,
     dayCount: number = ROLLING_DAYS,
@@ -160,13 +160,13 @@ export class SlotGenerationService {
       .filter((date) => !(date in HOLIDAYS))
       .filter((date) => date >= fromDate);
 
+    const clinicDates = dates.map((date) => new Date(`${date}T00:00:00.000Z`));
     const removed = await this.prisma.clinicSlot.deleteMany({
-      where: {
-        clinicDate: { in: dates.map((date) => new Date(`${date}T00:00:00.000Z`)) },
-      },
+      where: { clinicDate: { in: clinicDates }, appointments: { none: {} } },
     });
 
-    const result = await this.fillDates(dates, hours);
+    const retiredIds = await this.retireUnbookedSlots(clinicDates, hours);
+    const result = await this.fillDates(dates, hours, retiredIds);
     return { ...result, replaced: removed.count, hours };
   }
 
@@ -182,6 +182,7 @@ export class SlotGenerationService {
         id: true,
         clinicDate: true,
         startTime: true,
+        endTime: true,
         appointments: {
           where: { status: AppointmentStatus.BOOKED },
           select: { id: true, patientId: true },
@@ -191,7 +192,45 @@ export class SlotGenerationService {
     });
   }
 
-  private async fillDates(dates: readonly string[], hours: ClinicHours) {
+  // Kept slots with only past booking records stay open when they fit the new
+  // hours. The others are closed, and their ids are returned so new slots can
+  // be created over them.
+  private async retireUnbookedSlots(
+    clinicDates: Date[],
+    hours: ClinicHours,
+  ): Promise<Set<number>> {
+    const kept = await this.prisma.clinicSlot.findMany({
+      where: {
+        clinicDate: { in: clinicDates },
+        appointments: { none: { status: AppointmentStatus.BOOKED } },
+      },
+      select: { id: true, startTime: true, endTime: true },
+    });
+    const daySlots = buildDaySlots(hours);
+    const fits = (slot: { startTime: string; endTime: string }): boolean =>
+      daySlots.some(
+        (next) =>
+          next.startTime === slot.startTime && next.endTime === slot.endTime,
+      );
+
+    const setBookable = async (ids: number[], isBookable: boolean) => {
+      if (ids.length === 0) return;
+      await this.prisma.clinicSlot.updateMany({
+        where: { id: { in: ids } },
+        data: { isBookable },
+      });
+    };
+    const retired = kept.filter((slot) => !fits(slot)).map((slot) => slot.id);
+    await setBookable(kept.filter(fits).map((slot) => slot.id), true);
+    await setBookable(retired, false);
+    return new Set(retired);
+  }
+
+  private async fillDates(
+    dates: readonly string[],
+    hours: ClinicHours,
+    ignoredIds: ReadonlySet<number> = new Set(),
+  ) {
     const daySlots = buildDaySlots(hours);
     const existing = await this.prisma.clinicSlot.findMany({
       where: {
@@ -199,7 +238,7 @@ export class SlotGenerationService {
           in: dates.map((date) => new Date(`${date}T00:00:00.000Z`)),
         },
       },
-      select: { clinicDate: true, startTime: true, endTime: true },
+      select: { id: true, clinicDate: true, startTime: true, endTime: true },
     });
 
     // A slot is left out if it overlaps one already on that date.
@@ -209,6 +248,7 @@ export class SlotGenerationService {
     ): boolean =>
       existing.some(
         (slot) =>
+          !ignoredIds.has(slot.id) &&
           slot.clinicDate.toISOString().slice(0, 10) === date &&
           slot.startTime < candidate.endTime &&
           slot.endTime > candidate.startTime,

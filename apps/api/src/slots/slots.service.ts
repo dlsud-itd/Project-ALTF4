@@ -7,8 +7,8 @@ import {
 } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { SLOT_BOUNDARY_MINUTES } from '../common/clinic.constants';
 import { getManilaCalendarDate, isSlotPast } from '../common/is-slot-past.util';
+import { getSlotTimeError } from './clinic-hours.util';
 import { CreateSlotDto } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
 import { SlotBlockingService } from './slot-blocking.service';
@@ -150,7 +150,13 @@ export class SlotsService {
         : existing.clinicDate;
     const startTime = dto.startTime ?? existing.startTime;
     const endTime = dto.endTime ?? existing.endTime;
-    await this.assertValidSlot(clinicDate, startTime, endTime, id);
+    // Slots made under earlier clinic hours stay editable while their times do.
+    const isMoved =
+      startTime !== existing.startTime ||
+      endTime !== existing.endTime ||
+      dto.clinicDate !== undefined &&
+        dto.clinicDate !== existing.clinicDate.toISOString().slice(0, 10);
+    await this.assertValidSlot(clinicDate, startTime, endTime, id, isMoved);
 
     const updateData: Prisma.ClinicSlotUpdateInput = {
       ...(dto.clinicDate !== undefined && { clinicDate }),
@@ -175,25 +181,22 @@ export class SlotsService {
     };
   }
 
-  private isOnSlotBoundary(time: string): boolean {
-    const [, minuteStr] = time.split(':');
-    const minutes = Number.parseInt(minuteStr ?? '', 10);
-    return Number.isFinite(minutes) && minutes % SLOT_BOUNDARY_MINUTES === 0;
-  }
-
   private async assertValidSlot(
     clinicDate: Date,
     startTime: string,
     endTime: string,
     excludeId?: number,
+    checkHours = true,
   ): Promise<void> {
-    if (!this.isOnSlotBoundary(startTime) || !this.isOnSlotBoundary(endTime)) {
-      throw new BadRequestException(
-        `Slot startTime and endTime must fall on ${SLOT_BOUNDARY_MINUTES}-minute boundaries (:00 or :30).`,
-      );
-    }
     if (endTime <= startTime) {
       throw new BadRequestException('endTime must be later than startTime');
+    }
+    if (checkHours) {
+      const hours = await this.slotGeneration.getClinicHours();
+      const problem = getSlotTimeError(startTime, endTime, hours);
+      if (problem) {
+        throw new BadRequestException(problem);
+      }
     }
 
     const overlapping = await this.prisma.clinicSlot.findFirst({

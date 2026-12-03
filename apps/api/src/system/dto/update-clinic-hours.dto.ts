@@ -5,17 +5,27 @@ import {
   IsInt,
   IsOptional,
   Matches,
+  Max,
+  Min,
 } from 'class-validator';
-import { ALLOWED_SLOT_DURATIONS } from '../../slots/clinic-hours.util';
+import {
+  MAX_SLOT_MINUTES,
+  MIN_SLOT_MINUTES,
+} from '../../slots/clinic-hours.util';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class UpdateClinicHoursDto {
-  @ApiPropertyOptional({ example: 30, enum: [30, 45, 60] })
+  @ApiPropertyOptional({
+    example: 30,
+    minimum: MIN_SLOT_MINUTES,
+    maximum: MAX_SLOT_MINUTES,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @IsIn([...ALLOWED_SLOT_DURATIONS])
+  @Min(MIN_SLOT_MINUTES)
+  @Max(MAX_SLOT_MINUTES)
   slotDurationMinutes?: number;
 
   @ApiPropertyOptional({ example: '08:00', description: 'HH:mm' })
@@ -37,6 +47,15 @@ export class UpdateClinicHoursDto {
   @IsOptional()
   @Matches(TIME_PATTERN, { message: 'lunchEnd must use HH:mm format' })
   lunchEnd?: string | null;
+
+  @ApiPropertyOptional({
+    enum: ['KEEP', 'CANCEL'],
+    default: 'KEEP',
+    description: 'What happens to active bookings from the start date.',
+  })
+  @IsOptional()
+  @IsIn(['KEEP', 'CANCEL'])
+  bookingAction?: 'KEEP' | 'CANCEL';
 
   @ApiProperty({
     example: '2026-12-05',

@@ -11,10 +11,13 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ConfirmationService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { ConfirmDialog } from 'primeng/confirmdialog';
+import { DatePicker } from 'primeng/datepicker';
+import { Dialog } from 'primeng/dialog';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 import {
@@ -23,18 +26,26 @@ import {
   SlotFormValue,
   SlotsResponse,
   SlotStatus,
+  ClinicHours,
 } from '@core/models';
-import { SlotsService } from '@core/services';
+import {
+  SlotsService,
+  MaintenanceService,
+} from '@core/services';
 import { StaffLayoutComponent } from '../../../layouts/staff-layout/staff-layout.component';
 import {
   formatTime12h,
   formatTimeRange,
   getErrorMessage,
+  getHolidayDates,
   getHolidayName,
   getSlotStatus,
   latestScheduleDate,
   toDateParam,
   toTimeParam,
+  DEFAULT_CLINIC_HOURS,
+  buildDaySlots,
+  describeClinicHours,
 } from '@core/utils';
 import {
   EmptyStateComponent,
@@ -65,16 +76,9 @@ const BOOKED_SLOT_DELETE_ERROR =
 // How long the floating slot error stays on screen.
 const ERROR_DISMISS_MS = 5000;
 
-// Add day mirrors the API's default schedule (slot-generation.service.ts):
-// half-hour slots from 08:00 to 17:00, skipping the 12:00 lunch hour.
-const DAY_SLOT_HOURS: readonly number[] = [8, 9, 10, 11, 13, 14, 15, 16];
+const HOURS_ERROR_FALLBACK = 'Could not load the clinic hours.';
+// Seats per slot when a whole day is added.
 const DAY_SLOT_CAPACITY = 1;
-const toHourTime = (hour: number, minutes: number): string =>
-  `${String(hour).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-const DEFAULT_DAY_SLOTS = DAY_SLOT_HOURS.flatMap((hour) => [
-  { startTime: toHourTime(hour, 0), endTime: toHourTime(hour, 30) },
-  { startTime: toHourTime(hour, 30), endTime: toHourTime(hour + 1, 0) },
-]);
 
 type TagSeverity = 'success' | 'warn' | 'secondary';
 type SlotFilter = 'ALL' | 'open' | 'full' | 'closed' | 'expired';
@@ -135,6 +139,9 @@ const STATUS_SEVERITIES: Record<SlotStatus, TagSeverity> = {
     LoadingSkeletonComponent,
     SlotFormComponent,
     BlockDayFormComponent,
+    DatePicker,
+    Dialog,
+    FormsModule,
   ],
   providers: [ConfirmationService],
   templateUrl: './staff-schedule.component.html',
@@ -151,10 +158,11 @@ export class StaffScheduleComponent implements OnInit {
   private readonly layout = inject(StaffLayoutComponent, { optional: true });
 
   constructor() {
-    // The sidebar makes room for the whole Calendar view.
+    // The sidebar makes room only while a calendar date's panel is open.
     effect(() => {
-      const isCalendar: boolean = this.view() === 'calendar';
-      untracked(() => this.layout?.setSidePanelOpen(isCalendar));
+      const isDayOpen: boolean =
+        this.view() === 'calendar' && this.selectedDate() !== null;
+      untracked(() => this.layout?.setSidePanelOpen(isDayOpen));
     });
     this.destroyRef.onDestroy(() => this.layout?.setSidePanelOpen(false));
 
@@ -225,6 +233,15 @@ export class StaffScheduleComponent implements OnInit {
       });
   }
 
+  private readonly maintenance = inject(MaintenanceService);
+  // The admin's clinic hours, refreshed whenever slots are about to be made.
+  readonly clinicHours = signal<ClinicHours>(DEFAULT_CLINIC_HOURS);
+
+  readonly viewOptions: readonly { value: ScheduleView; label: string }[] = [
+    { value: 'calendar', label: 'Calendar' },
+    { value: 'day', label: 'By day' },
+    { value: 'slot', label: 'By slot' },
+  ];
   readonly slots = signal<ClinicSlot[]>([]);
   readonly statusFilter = signal<SlotFilter>('ALL');
   readonly filteredSlots = computed(() => this.sortAndFilter(this.slots()));
@@ -236,8 +253,8 @@ export class StaffScheduleComponent implements OnInit {
   private readonly filteredCalendarSlots = computed(() =>
     this.sortAndFilter(this.calendarSlots()),
   );
-  // The page always opens on By day.
-  readonly view = signal<ScheduleView>('day');
+  // The page always opens on the Calendar.
+  readonly view = signal<ScheduleView>('calendar');
   // Days the user has opened or closed, keyed by date.
   private readonly dayToggles = signal<Record<string, boolean>>({});
   readonly slotGroups = computed<SlotGroup[]>(() => {
@@ -366,14 +383,6 @@ export class StaffScheduleComponent implements OnInit {
       return;
     }
     this.setStatusFilter(target.value);
-  }
-
-  onViewChange(event: Event): void {
-    const target = event.target;
-    if (!(target instanceof HTMLSelectElement)) {
-      return;
-    }
-    this.setView(this.toScheduleView(target.value));
   }
 
   setView(view: ScheduleView): void {
@@ -685,10 +694,6 @@ export class StaffScheduleComponent implements OnInit {
   }
 
   // Anything unrecognised falls back to By day.
-  private toScheduleView(value: string): ScheduleView {
-    return value === 'slot' || value === 'calendar' ? value : 'day';
-  }
-
   // The most useful status first: open count, then Full, Closed or Expired.
   private describeCalendarDay(
     slots: ClinicSlot[],
@@ -725,12 +730,47 @@ export class StaffScheduleComponent implements OnInit {
       );
   }
 
+  // By day has no calendar to click, so Add day asks for the date first.
+  readonly isAddDayOpen = signal<boolean>(false);
+  readonly addDayDate = signal<Date | null>(null);
+  readonly addDayMin: Date = new Date(new Date().setHours(0, 0, 0, 0));
+  readonly addDayMax: Date = latestScheduleDate();
+  readonly addDayHolidays: Date[] = getHolidayDates();
+
+  onOpenAddDay(): void {
+    this.addDayDate.set(null);
+    this.isAddDayOpen.set(true);
+  }
+
+  onContinueAddDay(): void {
+    const date: Date | null = this.addDayDate();
+    if (!date) {
+      return;
+    }
+    this.isAddDayOpen.set(false);
+    this.confirmAddOnDate(toDateParam(date));
+  }
+
   // Offers to create the day's default slots, leaving existing ones alone.
   private confirmAddOnDate(date: string): void {
     if (this.rejectHoliday(date)) {
       return;
     }
     const day: string = this.formatDisplayDate(date);
+    this.maintenance
+      .getClinicHours()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (hours): void => {
+          this.clinicHours.set(hours ?? DEFAULT_CLINIC_HOURS);
+          this.confirmAddDay(date, day);
+        },
+        error: (error: HttpErrorResponse): void =>
+          this.deleteError.set(getErrorMessage(error, HOURS_ERROR_FALLBACK)),
+      });
+  }
+
+  private confirmAddDay(date: string, day: string): void {
     const missing: SlotFormValue[] = this.missingDaySlots(date);
     if (missing.length === 0) {
       this.deleteError.set(`There are no more slots to add on ${day}.`);
@@ -744,7 +784,7 @@ export class StaffScheduleComponent implements OnInit {
 
     this.confirmationService.confirm({
       header: 'Add day',
-      message: `Are you sure you want to add ${count} on ${day}? Slots are 30 minutes each between 8:00 AM and 5:00 PM, with a 12:00 PM lunch break.${weekendNotice}`,
+      message: `Are you sure you want to add ${count} on ${day}? Slots are ${this.clinicHours().slotDurationMinutes} minutes each, ${describeClinicHours(this.clinicHours())}.${weekendNotice}`,
       icon: 'pi pi-calendar-plus',
       acceptLabel: 'Add day',
       rejectLabel: 'Cancel',
@@ -771,10 +811,12 @@ export class StaffScheduleComponent implements OnInit {
   private missingDaySlots(date: string): SlotFormValue[] {
     const now = new Date();
     const isToday: boolean = date === toDateParam(now);
-    const existing: ClinicSlot[] = this.calendarSlots().filter(
+    const loaded: ClinicSlot[] =
+      this.view() === 'calendar' ? this.calendarSlots() : this.slots();
+    const existing: ClinicSlot[] = loaded.filter(
       (slot) => slot.clinicDate === date,
     );
-    return DEFAULT_DAY_SLOTS.filter(
+    return buildDaySlots(this.clinicHours()).filter(
       ({ startTime, endTime }) =>
         !(isToday && startTime < toTimeParam(now)) &&
         !existing.some(
@@ -878,6 +920,15 @@ export class StaffScheduleComponent implements OnInit {
   }
 
   private openForm(slot: ClinicSlot | null): void {
+    this.maintenance
+      .getClinicHours()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (hours): void =>
+          this.clinicHours.set(hours ?? DEFAULT_CLINIC_HOURS),
+        // The API still checks the times, so the form stays usable.
+        error: (): void => undefined,
+      });
     this.newSlotDate.set(null);
     this.editingSlot.set(slot);
     this.saveError.set(null);
