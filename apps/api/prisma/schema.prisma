@@ -72,11 +72,13 @@ model User {
   passwordHash String            @map("password_hash") @db.VarChar(255)
   affiliation       ClinicAffiliation @map("affiliation")
   role              AccessRole        @default(PATIENT) @map("role")
-  isActive          Boolean           @default(true) @map("is_active")
-  emailVerified     Boolean           @default(true) @map("email_verified")
-  passwordChangedAt DateTime?         @map("password_changed_at")
-  createdAt         DateTime          @default(now()) @map("created_at")
-  updatedAt         DateTime          @updatedAt @map("updated_at")
+  isActive                     Boolean           @default(true) @map("is_active")
+  emailVerified                Boolean           @default(true) @map("email_verified")
+  inAppNotificationsEnabled    Boolean           @default(true) @map("in_app_notifications_enabled")
+  externalNotificationsEnabled Boolean           @default(true) @map("external_notifications_enabled")
+  passwordChangedAt            DateTime?         @map("password_changed_at")
+  createdAt                    DateTime          @default(now()) @map("created_at")
+  updatedAt                    DateTime          @updatedAt @map("updated_at")
 
   appointments          Appointment[]
   queueEntries          QueueEntry[]
@@ -84,6 +86,7 @@ model User {
   auditLogs             AuditLog[]
   passwordResetOtps     PasswordResetOtp[]
   emailVerificationOtps EmailVerificationOtp[]
+  phoneChangeOtps       PhoneChangeOtp[]
 
   @@map("app_user")
 }
@@ -120,6 +123,32 @@ model PasswordResetOtp {
   @@index([userId, createdAt])
   @@index([expiresAt])
   @@map("password_reset_otp")
+}
+
+model PhoneChangeOtp {
+  id                Int       @id @default(autoincrement())
+  userId            Int       @map("user_id")
+  targetPhoneNumber String    @map("target_phone_number") @db.VarChar(30)
+  otpHash           String    @map("otp_hash") @db.VarChar(128)
+  expiresAt         DateTime  @map("expires_at")
+  attempts          Int       @default(0)
+  usedAt            DateTime? @map("used_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("phone_change_otp")
+}
+
+model SystemSetting {
+  id              Int      @id @default(1)
+  maintenanceMode Boolean  @default(false) @map("maintenance_mode")
+  updatedById     Int?     @map("updated_by_id")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("system_setting")
 }
 
 model RevokedToken {
