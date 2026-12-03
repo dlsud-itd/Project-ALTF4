@@ -217,6 +217,7 @@ describe('StaffScheduleComponent', () => {
     const spy = spyOn(confirmation, 'confirm');
 
     component.onRequestSlotBlock(emptySlot);
+    flushSlots([emptySlot, bookedSlot]);
     expect(spy).toHaveBeenCalledWith(
       jasmine.objectContaining({
         header: 'Block slot',
@@ -225,6 +226,7 @@ describe('StaffScheduleComponent', () => {
     );
 
     component.onRequestSlotBlock(bookedSlot);
+    flushSlots([emptySlot, bookedSlot]);
     expect(spy).toHaveBeenCalledWith(
       jasmine.objectContaining({
         header: 'Block slot',
@@ -233,12 +235,48 @@ describe('StaffScheduleComponent', () => {
     );
   });
 
+  // DATA: the cached row said nothing was booked, but a patient booked since
+  // the page loaded. The warning must come from the fresh read, not the cache.
+  it('re-reads the slot so a booking made since load still triggers the warning', () => {
+    const staleSlot = buildSlot({ id: 5, capacity: 1, remainingCapacity: 1 });
+    flushSlots([staleSlot]);
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    const spy = spyOn(confirmation, 'confirm');
+
+    component.onRequestSlotBlock(staleSlot);
+    flushSlots([buildSlot({ id: 5, capacity: 1, remainingCapacity: 0 })]);
+
+    expect(spy).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        header: 'Block slot',
+        message: jasmine.stringMatching(/1 active appointment\(s\) will be cancelled/i),
+      }),
+    );
+  });
+
+  it('does not confirm when the re-read fails', () => {
+    const staleSlot = buildSlot({ id: 5 });
+    flushSlots([staleSlot]);
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    const spy = spyOn(confirmation, 'confirm');
+
+    component.onRequestSlotBlock(staleSlot);
+    http
+      .expectOne((req) => SLOTS_URL_PATTERN.test(req.urlWithParams))
+      .flush({ message: 'Unable to verify the slot' }, { status: 500, statusText: 'Error' });
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(component.deleteError()).toContain('Unable to verify the slot');
+  });
+
   it('asks for confirmation before blocking a clinic day from the day form', () => {
-    flushSlots([buildSlot({ clinicDate: '2099-05-01', capacity: 3, remainingCapacity: 2 })]);
+    const daySlot = buildSlot({ clinicDate: '2099-05-01', capacity: 3, remainingCapacity: 2 });
+    flushSlots([daySlot]);
     const confirmation = fixture.debugElement.injector.get(ConfirmationService);
     const spy = spyOn(confirmation, 'confirm');
 
     component.onDayFormSave({ clinicDate: '2099-05-01', isBlocked: true });
+    flushSlots([daySlot]);
 
     expect(spy).toHaveBeenCalledWith(
       jasmine.objectContaining({

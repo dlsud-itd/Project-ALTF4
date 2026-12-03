@@ -541,9 +541,27 @@ export class StaffScheduleComponent implements OnInit {
       return;
     }
 
-    const activeSlots = (
-      this.view() === 'calendar' ? this.calendarSlots() : this.slots()
-    ).filter((slot) => slot.clinicDate === value.clinicDate && !slot.isExpired);
+    // Re-read the day first: bookings made since the page loaded would
+    // otherwise be cancelled without appearing in the warning.
+    this.slotsService
+      .getSlots(value.clinicDate, value.clinicDate)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response: SlotsResponse): void =>
+          this.confirmDayBlock(value, response.slots),
+        error: (error: HttpErrorResponse): void => {
+          this.dayError.set(getErrorMessage(error, BLOCK_ERROR_FALLBACK));
+        },
+      });
+  }
+
+  private confirmDayBlock(
+    value: BlockDayValue,
+    daySlots: readonly ClinicSlot[],
+  ): void {
+    const activeSlots = daySlots.filter(
+      (slot: ClinicSlot) => !slot.isExpired,
+    );
     const day: string = this.formatDisplayDate(value.clinicDate);
     const booked: number = activeSlots.reduce(
       (total, slot) => total + (slot.capacity - slot.remainingCapacity),
@@ -606,8 +624,33 @@ export class StaffScheduleComponent implements OnInit {
       });
   }
 
-  // Blocking a slot is destructive, so always ask for confirmation first.
+  // The list can be stale while a patient books elsewhere, so re-read the slot
+  // before warning: blocking cancels any appointment that arrived since load.
   onRequestSlotBlock(slot: ClinicSlot): void {
+    this.deleteError.set(null);
+    this.slotsService
+      .getSlots(slot.clinicDate, slot.clinicDate)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response: SlotsResponse): void => {
+          const fresh = response.slots.find(
+            (candidate: ClinicSlot) => candidate.id === slot.id,
+          );
+          if (!fresh) {
+            // The slot disappeared underneath us; reload instead of acting.
+            this.loadSlots();
+            return;
+          }
+          this.confirmSlotBlock(fresh);
+        },
+        error: (error: HttpErrorResponse): void => {
+          // Never fall back to the cached row; a blind cancel is worse.
+          this.deleteError.set(getErrorMessage(error, BLOCK_ERROR_FALLBACK));
+        },
+      });
+  }
+
+  private confirmSlotBlock(slot: ClinicSlot): void {
     if (!this.isSlotOpen(slot)) {
       if (this.rejectHoliday(slot.clinicDate)) {
         return;
