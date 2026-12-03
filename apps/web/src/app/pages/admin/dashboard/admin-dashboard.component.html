@@ -9,21 +9,6 @@
     />
   } @else {
     @if (stats(); as s) {
-      <!-- Chart date-range control sits cleanly below the top bar -->
-      <div class="admin-actions">
-        <label class="range-control">
-          <i class="pi pi-calendar" aria-hidden="true"></i>
-          <span class="sr-only">Date range for patient trends</span>
-          <select (change)="onRangeChange($event)">
-            @for (months of monthRanges; track months) {
-              <option [value]="months" [selected]="months === monthRange()">
-                Last {{ months }} months
-              </option>
-            }
-          </select>
-        </label>
-      </div>
-
       <section class="stats-grid" aria-label="System statistics">
         <!-- Total registered users -->
         <div class="stat-card users-card">
@@ -161,23 +146,36 @@
                   <h3 id="trend-title">Monthly Patient Trends</h3>
                   <p class="chart-subtitle">New patients and appointments over time</p>
                 </div>
-                <div class="view-switch" role="group" aria-label="Monthly patient trends view">
-                  <button
-                    type="button"
-                    [class.active]="trendView() === 'graph'"
-                    [attr.aria-pressed]="trendView() === 'graph'"
-                    (click)="trendView.set('graph')"
-                  >
-                    Graph
-                  </button>
-                  <button
-                    type="button"
-                    [class.active]="trendView() === 'table'"
-                    [attr.aria-pressed]="trendView() === 'table'"
-                    (click)="trendView.set('table')"
-                  >
-                    Table
-                  </button>
+                <div class="chart-tools">
+                <label class="range-control">
+                  <i class="pi pi-calendar" aria-hidden="true"></i>
+                  <span class="sr-only">Date range for patient trends</span>
+                  <select (change)="onRangeChange($event)">
+                    @for (months of monthRanges; track months) {
+                      <option [value]="months" [selected]="months === monthRange()">
+                        Last {{ months }} months
+                      </option>
+                    }
+                  </select>
+                </label>
+                  <div class="view-switch" role="group" aria-label="Monthly patient trends view">
+                    <button
+                      type="button"
+                      [class.active]="trendView() === 'graph'"
+                      [attr.aria-pressed]="trendView() === 'graph'"
+                      (click)="trendView.set('graph')"
+                    >
+                      Graph
+                    </button>
+                    <button
+                      type="button"
+                      [class.active]="trendView() === 'table'"
+                      [attr.aria-pressed]="trendView() === 'table'"
+                      (click)="trendView.set('table')"
+                    >
+                      Table
+                    </button>
+                  </div>
                 </div>
               </div>
               @if (trendView() === 'graph') {

@@ -46,20 +46,7 @@
           </button>
         </div>
 
-        @if (dataset() === 'summary') {
-          <label class="range-control">
-            <i class="pi pi-calendar" aria-hidden="true"></i>
-            <span class="sr-only">Month range</span>
-            <select
-              [ngModel]="monthRange()"
-              (ngModelChange)="monthRange.set($event)"
-            >
-              @for (months of monthRanges; track months) {
-                <option [ngValue]="months">Last {{ months }} months</option>
-              }
-            </select>
-          </label>
-        } @else {
+        @if (dataset() !== 'summary') {
           <div class="date-filters">
             <label class="date-field">
               <span>From</span>
@@ -153,85 +140,16 @@
 
     <!-- EXECUTIVE SUMMARY PREVIEW -->
     @if (dataset() === 'summary' && stats(); as s) {
-      <section class="summary-strip" aria-label="System summary metrics">
-        <div class="summary-card">
-          <span class="summary-label">Total Users</span>
-          <strong class="summary-value">{{ s.totalUsers }}</strong>
-          <span class="summary-note">
-            {{ s.totalPatients }} Patients &bull; {{ s.totalStaff }} Staff &bull;
-            {{ s.totalAdmins }} Admins
-          </span>
-        </div>
-        <div class="summary-card">
-          <span class="summary-label">Appointments</span>
-          <strong class="summary-value">{{ s.totalAppointments }}</strong>
-          <span class="summary-note">{{ s.todayAppointments }} scheduled today</span>
-        </div>
-        <div class="summary-card">
-          <span class="summary-label">Active Queue</span>
-          <strong class="summary-value">{{ s.waitingQueueCount }}</strong>
-          <span class="summary-note">{{ s.inConsultationCount }} in consultation</span>
-        </div>
-        <div class="summary-card">
-          <span class="summary-label">Audit Events</span>
-          <strong class="summary-value">{{ s.totalAuditLogs }}</strong>
-          <span class="summary-note">Immutable activity records</span>
-        </div>
-      </section>
-
-      <div class="preview-grid">
-        <section class="report-card" aria-labelledby="monthly-preview-heading">
-          <header class="card-head">
-            <h3 id="monthly-preview-heading">Monthly Activity (Last {{ monthRange() }} Months)</h3>
-          </header>
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Month</th>
-                  <th scope="col">Appointments (Active/Completed)</th>
-                  <th scope="col">New Patients</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (point of monthPoints(); track point.fullLabel) {
-                  <tr>
-                    <td>{{ point.fullLabel }}</td>
-                    <td>{{ point.visits }}</td>
-                    <td>{{ point.newPatients }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="report-card" aria-labelledby="weekly-preview-heading">
-          <header class="card-head">
-            <h3 id="weekly-preview-heading">Current Week Summary</h3>
-          </header>
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Day</th>
-                  <th scope="col">Scheduled</th>
-                  <th scope="col">Completed</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (day of weekPoints(); track day.label) {
-                  <tr>
-                    <td>{{ day.label }}</td>
-                    <td>{{ day.scheduled }}</td>
-                    <td>{{ day.completed }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
+      <app-report-summary
+        [stats]="s"
+        [months]="monthPoints()"
+        [week]="weekPoints()"
+        [appointments]="appointments()"
+        [monthRanges]="monthRanges"
+        [(monthRange)]="monthRange"
+        (showAppointments)="selectDataset('appointments')"
+        (showAudit)="selectDataset('audit')"
+      />
     }
 
     <!-- APPOINTMENTS & QUEUE PREVIEW -->
@@ -250,30 +168,38 @@
           </div>
         } @else {
           <div class="table-scroll">
-            <table>
+            <table class="record-table">
               <thead>
                 <tr>
+                  <th scope="col">Patient</th>
                   <th scope="col">Date</th>
                   <th scope="col">Time</th>
-                  <th scope="col">Patient</th>
-                  <th scope="col">Ticket</th>
+                  <th scope="col">Booking ID</th>
                   <th scope="col">Status</th>
                   <th scope="col">Reason</th>
                 </tr>
               </thead>
               <tbody>
                 @for (appt of filteredAppointments(); track appt.id) {
-                  <tr>
-                    <td>{{ appt.slot.clinicDate.slice(0, 10) }}</td>
-                    <td>{{ appt.slot.startTime }} - {{ appt.slot.endTime }}</td>
+                  <tr [class.off-page]="isOffPage($index, appointmentFirst(), appointmentRows())">
                     <td>
-                      <div class="cell-primary">{{ appt.patient.fullName }}</div>
-                      <div class="cell-muted">{{ appt.patient.email }}</div>
+                      <div class="person">
+                        <span class="avatar" aria-hidden="true">{{ initial(appt.patient.fullName) }}</span>
+                        <div>
+                          <div class="cell-primary">{{ appt.patient.fullName }}</div>
+                          <div class="cell-muted">{{ appt.patient.email }}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td>{{ appt.ticketNumber || '—' }}</td>
+                    <td class="nowrap">
+                      <div class="cell-primary">{{ appt.slot.clinicDate.slice(0, 10) | date: 'MMM d, y' }}</div>
+                      <div class="cell-muted">{{ appt.slot.clinicDate.slice(0, 10) | date: 'EEEE' }}</div>
+                    </td>
+                    <td class="nowrap">{{ formatTime(appt.slot.startTime) }} &ndash; {{ formatTime(appt.slot.endTime) }}</td>
+                    <td><span class="id-chip">{{ appt.bookingId || appt.ticketNumber || '—' }}</span></td>
                     <td>
                       <p-tag
-                        [value]="appt.status"
+                        [value]="readable(appt.status)"
                         [severity]="statusSeverity(appt.status)"
                       />
                     </td>
@@ -283,6 +209,12 @@
               </tbody>
             </table>
           </div>
+          <app-paginator
+            [totalRecords]="filteredAppointments().length"
+            [(first)]="appointmentFirst"
+            [(rows)]="appointmentRows"
+            [rowsPerPageOptions]="[10, 25, 50]"
+          />
         }
       </section>
     }
@@ -303,11 +235,11 @@
           </div>
         } @else {
           <div class="table-scroll">
-            <table>
+            <table class="record-table">
               <thead>
                 <tr>
-                  <th scope="col">Occurred At</th>
                   <th scope="col">Actor</th>
+                  <th scope="col">Occurred At</th>
                   <th scope="col">Action</th>
                   <th scope="col">Target</th>
                   <th scope="col">Description</th>
@@ -315,20 +247,34 @@
               </thead>
               <tbody>
                 @for (log of filteredAuditLogs(); track log.id) {
-                  <tr>
-                    <td>{{ log.occurredAt | date: 'MMM d, y, h:mm a' }}</td>
+                  <tr [class.off-page]="isOffPage($index, auditFirst(), auditRows())">
                     <td>
-                      <div class="cell-primary">{{ log.actor?.fullName || 'System' }}</div>
-                      <div class="cell-muted">{{ log.actor?.role || 'SYSTEM' }}</div>
+                      <div class="person">
+                        <span class="avatar" aria-hidden="true">{{ initial(log.actor?.fullName || 'System') }}</span>
+                        <div>
+                          <div class="cell-primary">{{ log.actor?.fullName || 'System' }}</div>
+                          <div class="cell-muted">{{ readable(log.actor?.role || 'SYSTEM') }}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td><code>{{ log.action }}</code></td>
-                    <td>{{ log.entityTable }}{{ log.entityId ? ' #' + log.entityId : '' }}</td>
+                    <td class="nowrap">
+                      <div class="cell-primary">{{ log.occurredAt | date: 'MMM d, y' }}</div>
+                      <div class="cell-muted">{{ log.occurredAt | date: 'h:mm a' }}</div>
+                    </td>
+                    <td><span class="action-chip {{ actionTone(log.action) }}" [title]="log.action">{{ readable(log.action) }}</span></td>
+                    <td class="nowrap">{{ readable(log.entityTable) }}{{ log.entityId ? ' #' + log.entityId : '' }}</td>
                     <td>{{ log.description || '—' }}</td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
+          <app-paginator
+            [totalRecords]="filteredAuditLogs().length"
+            [(first)]="auditFirst"
+            [(rows)]="auditRows"
+            [rowsPerPageOptions]="[10, 25, 50]"
+          />
         }
       </section>
     }

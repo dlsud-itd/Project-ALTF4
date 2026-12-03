@@ -19,15 +19,6 @@ $series-two: #72b9b2;
 }
 
 /* PAGE ACTIONS */
-.admin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
 .range-control {
   display: inline-flex;
   align-items: center;
@@ -588,5 +579,27 @@ $series-two: #72b9b2;
     padding: 0.35rem 0.5rem;
     border-bottom: 1px solid var(--surface-200);
     text-align: left;
+  }
+}
+
+// Date range sits beside the Graph/Table switch of the chart it changes.
+.chart-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// Same height and text size as the Graph/Table switch.
+.chart-tools .range-control {
+  box-sizing: border-box;
+  height: calc(28px + 0.4rem);
+  min-height: 0;
+  gap: 0.35rem;
+  padding: 0 0.65rem;
+  font-size: 0.75rem;
+
+  i {
+    font-size: 0.75rem;
   }
 }

@@ -1,4 +1,10 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  TestBed,
+  discardPeriodicTasks,
+  fakeAsync,
+  tick,
+} from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -67,7 +73,7 @@ describe('SettingsComponent', () => {
     localStorage.clear();
   });
 
-  it('displays editable display name, Save Profile Details button, and read-only affiliation', () => {
+  it('displays editable display name, Save button, and read-only affiliation', () => {
     setup();
     const el = fixture.nativeElement as HTMLElement;
 
@@ -78,7 +84,7 @@ describe('SettingsComponent', () => {
     expect(affiliationInput?.hasAttribute('readonly')).toBeTrue();
 
     const saveBtn = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Save Profile Details'),
+      b.textContent?.includes('Save'),
     );
     expect(saveBtn).toBeTruthy();
     expect(saveBtn?.disabled).toBeTrue();
@@ -128,6 +134,62 @@ describe('SettingsComponent', () => {
 
     expect(component.phoneStep()).toBe('IDLE');
     expect(authService.currentUser()?.phoneNumber).toBe('+639172223333');
+  });
+
+  it('takes the digits after +63 for a new mobile number', () => {
+    setup();
+    component.openPhoneChange();
+    fixture.detectChanges();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '#settings-new-phone',
+    )!;
+
+    for (const typed of ['9172223333', '09172223333', '+63 917 222 3333']) {
+      input.value = typed;
+      input.dispatchEvent(new Event('input'));
+      expect(component.phoneRequestForm.controls.newPhoneNumber.value).toBe('9172223333');
+    }
+    expect(component.phoneRequestForm.valid).toBeTrue();
+
+    component.onRequestPhoneOtp();
+    const request = http.expectOne(`${apiUrl}/users/me/phone/request-otp`);
+    expect(request.request.body).toEqual({ newPhoneNumber: '+639172223333' });
+    request.flush({ message: 'Code sent', cooldownSeconds: 60, maskedPhoneNumber: '+63917***3333' });
+  });
+
+  it('turns a please-wait reply into a countdown on a disabled button', fakeAsync(() => {
+    setup();
+    component.onRequestPasswordOtp();
+    http.expectOne(`${apiUrl}/users/me/password/request-otp`).flush(
+      { message: 'Please wait 2 seconds before requesting another code.' },
+      { status: 429, statusText: 'Too Many Requests' },
+    );
+    fixture.detectChanges();
+    const button = (): HTMLButtonElement =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ).find((item) => item.textContent?.includes('Change Password via Email'))!;
+    expect(component.passwordError()).toBeNull();
+    expect(button().disabled).toBeTrue();
+    expect(button().textContent).toContain('(2s)');
+
+    component.ngOnInit();
+    http.expectOne(`${apiUrl}/users/me`).flush(baseProfile);
+    tick(2000);
+    fixture.detectChanges();
+    expect(button().disabled).toBeFalse();
+    discardPeriodicTasks();
+  }));
+
+  it('keeps letters out of a code field', () => {
+    setup();
+    const input = document.createElement('input');
+    input.value = '12ab34';
+    component.onCodeInput(
+      { target: input } as unknown as Event,
+      component.passwordVerifyForm.controls.otp,
+    );
+    expect(component.passwordVerifyForm.controls.otp.value).toBe('1234');
   });
 
   it('executes Email OTP password change flow and stores refreshed token', () => {
@@ -187,6 +249,30 @@ describe('SettingsComponent', () => {
 
     expect(authService.currentUser()?.inAppNotificationsEnabled).toBeFalse();
     expect(authService.currentUser()?.externalNotificationsEnabled).toBeFalse();
+  });
+
+  it('shows one section at a time and offers Clinic only to admins', () => {
+    setup();
+    const el = fixture.nativeElement as HTMLElement;
+    const tabs = (): HTMLButtonElement[] =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.side-link'));
+    const visible = (): string[] =>
+      Array.from(el.querySelectorAll('.settings-panel:not([hidden]) h2')).map(
+        (heading) => heading.textContent!.trim(),
+      );
+
+    expect(tabs().length).toBe(3);
+    expect(visible()).toEqual(['Profile Details']);
+
+    tabs()[1].click();
+    fixture.detectChanges();
+    expect(visible()).toEqual(['Mobile Number', 'Password & Security']);
+
+    TestBed.resetTestingModule();
+    setup({ ...baseProfile, role: 'admin', affiliation: 'staff' });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.side-link').length,
+    ).toBe(4);
   });
 
   it('hides Maintenance Mode for patients and confirms before enabling for admins', () => {

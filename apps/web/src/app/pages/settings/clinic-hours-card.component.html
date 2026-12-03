@@ -1,0 +1,196 @@
+<section class="settings-card" aria-labelledby="clinic-hours-title">
+  <div class="card-header" [class.flush]="!isOpen() && !error() && !success()">
+    <div class="card-identity">
+      <span class="card-icon" aria-hidden="true"><i class="pi pi-clock"></i></span>
+      <div>
+        <h2 id="clinic-hours-title">Clinic Hours</h2>
+        <p class="card-subtitle">
+          Set opening hours, lunch break and appointment length for upcoming slots.
+        </p>
+      </div>
+    </div>
+    @if (!isOpen()) {
+      <p-button label="Edit Clinic Hours" [outlined]="true" [loading]="isLoading()" (onClick)="load()" />
+    }
+  </div>
+
+  @if (error(); as message) {
+    <p-message severity="error" [text]="message" />
+  }
+  @if (success(); as message) {
+    <p-message severity="success" [text]="message" />
+  }
+
+  @if (isOpen()) {
+    <form class="settings-form" [formGroup]="form" (ngSubmit)="onSave()">
+      <div class="form-row">
+        <div class="field">
+          <label for="opening-time">Opening time</label>
+          <input id="opening-time" class="hours-input" type="time" formControlName="openingTime" />
+        </div>
+        <div class="field">
+          <label for="closing-time">Closing time</label>
+          <input id="closing-time" class="hours-input" type="time" formControlName="closingTime" />
+        </div>
+      </div>
+
+      <label class="lunch-toggle">
+        <input type="checkbox" formControlName="hasLunch" />
+        <span>Lunch break</span>
+      </label>
+
+      @if (form.controls.hasLunch.value) {
+        <div class="form-row">
+          <div class="field">
+            <label for="lunch-start">Lunch starts</label>
+            <input id="lunch-start" class="hours-input" type="time" formControlName="lunchStart" />
+          </div>
+          <div class="field">
+            <label for="lunch-end">Lunch ends</label>
+            <input id="lunch-end" class="hours-input" type="time" formControlName="lunchEnd" />
+          </div>
+        </div>
+      }
+
+      <div class="form-row">
+        <div class="field">
+          <label for="slot-duration">Appointment length</label>
+          <div
+            class="length-box"
+            (focusout)="onLengthFocusOut($event)"
+            (keydown.escape)="isLengthMenuOpen.set(false)"
+          >
+            <input
+              id="slot-duration"
+              class="hours-input"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              formControlName="slotDurationMinutes"
+              maxlength="3"
+              (input)="onLengthInput($event)"
+              [attr.aria-invalid]="lengthError() !== null"
+              aria-describedby="slot-length-unit slot-length-note"
+            />
+            <span id="slot-length-unit" class="length-unit">min</span>
+            <button
+              type="button"
+              class="length-arrow"
+              aria-label="Show common lengths"
+              [attr.aria-expanded]="isLengthMenuOpen()"
+              (click)="isLengthMenuOpen.set(!isLengthMenuOpen())"
+            >
+              <i class="pi pi-chevron-down" aria-hidden="true"></i>
+            </button>
+            @if (isLengthMenuOpen()) {
+              <ul class="length-menu">
+                @for (minutes of presets; track minutes) {
+                  <li>
+                    <button type="button" (click)="pickLength(minutes)">{{ minutes }} min</button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+          @if (lengthError(); as problem) {
+            <span id="slot-length-note" class="field-error" role="alert">{{ problem }}</span>
+          }
+        </div>
+        <div class="field">
+          <label for="regenerate-from">Apply from</label>
+          <input id="regenerate-from" class="hours-input" type="date" [min]="minDate" formControlName="regenerateFrom" />
+        </div>
+      </div>
+
+      <p class="step-hint">
+        Slots for the next 14 days are rebuilt from this date. You will see how many bookings are affected before saving.
+      </p>
+
+      <div class="card-actions">
+        <p-button type="button" label="Cancel" severity="secondary" [outlined]="true" [disabled]="isSaving()" (onClick)="close()" />
+        <!-- The wrapper shows the tooltip, since a disabled button gets no hover. -->
+        <span
+          class="save-wrap"
+          [attr.title]="hasChanges() ? null : 'No changes to save yet'"
+          [attr.tabindex]="hasChanges() ? null : 0"
+        >
+          <p-button type="submit" label="Save" [loading]="isSaving()" [disabled]="!hasChanges()" />
+        </span>
+      </div>
+    </form>
+  }
+
+  <p-dialog
+    header="Save clinic hours?"
+    styleClass="clinic-hours-dialog"
+    [visible]="preview() !== null"
+    (visibleChange)="preview.set(null)"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: '30rem', maxWidth: '94vw' }"
+  >
+    @if (preview(); as summary) {
+      <form class="dialog-body" [formGroup]="form">
+        <div class="dialog-summary">
+          <i class="pi pi-calendar" aria-hidden="true"></i>
+          <p>
+            @if (summary.affectedAppointments === 0) {
+              No active bookings
+            } @else {
+              <strong>
+                {{ summary.affectedAppointments }}
+                active {{ summary.affectedAppointments === 1 ? 'booking' : 'bookings' }}
+              </strong>
+            }
+            from {{ summary.regenerateFrom | date: 'EEE, MMM d, y' }} onward.
+          </p>
+        </div>
+
+        @if (summary.affectedAppointments > 0) {
+          <fieldset class="booking-choice">
+            <legend>What should happen to {{ summary.affectedAppointments === 1 ? 'it' : 'them' }}?</legend>
+            <label class="choice">
+              <input type="radio" value="KEEP" formControlName="bookingAction" />
+              <span>
+                <strong>Keep appointments</strong>
+                <small>New slots are built around the booked times.</small>
+              </span>
+            </label>
+            <label class="choice">
+              <input type="radio" value="CANCEL" formControlName="bookingAction" />
+              <span>
+                <strong>Cancel and ask to rebook</strong>
+                <small>Patients are notified to choose a new time.</small>
+              </span>
+            </label>
+          </fieldset>
+
+          @if (form.controls.bookingAction.value === 'KEEP') {
+            @if (outsideBookings(summary); as outside) {
+              @if (outside.length > 0) {
+                <div class="outside-list">
+                  <p>Outside the new hours. Please contact these patients:</p>
+                  <ul>
+                    @for (booking of outside; track $index) {
+                      <li>{{ booking.date | date: 'MMM d' }} at {{ booking.startTime }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+            }
+          }
+        }
+
+        <p class="dialog-note">
+          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          <span>Blocked or manually added slots with no bookings will be removed on rebuilt days.</span>
+        </p>
+      </form>
+    }
+    <ng-template #footer>
+      <p-button label="Go Back" severity="secondary" [outlined]="true" [rounded]="true" (onClick)="preview.set(null)" />
+      <p-button label="Save and Rebuild" [rounded]="true" (onClick)="onConfirm()" />
+    </ng-template>
+  </p-dialog>
+</section>

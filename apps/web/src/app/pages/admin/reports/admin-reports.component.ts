@@ -5,6 +5,7 @@ import {
   OnInit,
   computed,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -24,7 +25,9 @@ import {
   EmptyStateComponent,
   ErrorStateComponent,
   LoadingSkeletonComponent,
+  PaginatorComponent,
 } from '@shared/ui';
+import { ReportSummaryComponent } from './report-summary.component';
 
 export type ReportDataset = 'summary' | 'appointments' | 'audit';
 export type AppointmentStatusFilter = 'ALL' | AppointmentStatus;
@@ -61,6 +64,8 @@ function escapeCsvCell(value: string | number): string {
     EmptyStateComponent,
     ErrorStateComponent,
     LoadingSkeletonComponent,
+    PaginatorComponent,
+    ReportSummaryComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-reports.component.html',
@@ -175,6 +180,23 @@ export class AdminReportsComponent implements OnInit {
     });
   });
 
+  // Page positions go back to the start whenever the filtered list changes.
+  readonly appointmentFirst = linkedSignal({
+    source: () => this.filteredAppointments(),
+    computation: () => 0,
+  });
+  readonly auditFirst = linkedSignal({
+    source: () => this.filteredAuditLogs(),
+    computation: () => 0,
+  });
+  readonly appointmentRows = signal<number>(10);
+  readonly auditRows = signal<number>(10);
+
+  // Other pages stay in the document, hidden, so Print / PDF includes every row.
+  isOffPage(index: number, first: number, rows: number): boolean {
+    return index < first || index >= first + rows;
+  }
+
   readonly activeRowCount = computed<number>(() => {
     switch (this.dataset()) {
       case 'summary':
@@ -267,6 +289,7 @@ export class AdminReportsComponent implements OnInit {
           'Patient Name',
           'Email',
           'Affiliation',
+          'Booking ID',
           'Ticket Number',
           'Status',
           'Reason for Visit',
@@ -278,6 +301,7 @@ export class AdminReportsComponent implements OnInit {
           appt.patient.fullName,
           appt.patient.email,
           appt.patient.affiliation,
+          appt.bookingId ?? '—',
           appt.ticketNumber ?? '—',
           appt.status,
           appt.reasonForVisit ?? '—',
@@ -333,6 +357,30 @@ export class AdminReportsComponent implements OnInit {
     if (typeof window !== 'undefined' && typeof window.print === 'function') {
       window.print();
     }
+  }
+
+  initial(name: string): string {
+    return name.trim().charAt(0).toUpperCase();
+  }
+
+  formatTime(time: string): string {
+    const [hour, minute] = time.split(':').map(Number);
+    const suffix = hour >= 12 ? 'PM' : 'AM';
+    return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${suffix}`;
+  }
+
+  // Turns codes such as NO_SHOW or APPOINTMENT_BOOKED into readable words.
+  readable(code: string): string {
+    if (code === 'NO_SHOW') return 'No-show';
+    const words = code.replace(/_/g, ' ').toLowerCase();
+    return words.replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+
+  actionTone(action: string): 'red' | 'green' | 'amber' | 'blue' {
+    if (/CANCEL|DEACTIVATED|NO_SHOW/.test(action)) return 'red';
+    if (/CREATED|COMPLETED/.test(action)) return 'green';
+    if (/UPDATED|RESCHEDULE/.test(action)) return 'amber';
+    return 'blue';
   }
 
   statusSeverity(

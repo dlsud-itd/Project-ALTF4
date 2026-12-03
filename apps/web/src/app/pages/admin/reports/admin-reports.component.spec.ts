@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -16,7 +17,11 @@ describe('AdminReportsComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminReportsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminReportsComponent);
@@ -139,5 +144,14 @@ describe('AdminReportsComponent', () => {
     expect(component.filteredAuditLogs().length).toBe(1);
     component.auditSearch.set('NO_MATCH');
     expect(component.filteredAuditLogs().length).toBe(0);
+  });
+
+  it('draws the visual summary with the status donut and recent bookings', () => {
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.querySelectorAll('.donut-slice').length).toBe(2);
+    expect(page.querySelector('.donut-center strong')?.textContent).toContain('50%');
+    expect(page.textContent).toContain('Maria Santos');
   });
 });

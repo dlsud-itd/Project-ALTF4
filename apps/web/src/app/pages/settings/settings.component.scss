@@ -5,8 +5,8 @@
 }
 
 .settings-page {
-  padding: 1.5rem 2rem 3.5rem;
-  max-width: 960px;
+  padding: 1.5rem 2rem 3rem;
+  max-width: 1300px;
   margin: 0 auto;
 
   @include bp.below-tablet {
@@ -14,22 +14,192 @@
   }
 }
 
-.settings-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+// Profile and section list on the left, the chosen section on the right.
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+
+  @include bp.from-desktop {
+    grid-template-columns: 22rem minmax(0, 1fr);
+    align-items: start;
+  }
 }
 
+.settings-side,
 .settings-card {
   background: var(--surface-0);
   border: 1px solid var(--surface-200);
   border-radius: var(--card-radius-sm);
-  padding: 1.5rem;
   box-shadow: var(--card-shadow);
+}
 
-  &.settings-card--admin {
-    border-color: rgb(245 158 11 / 0.45);
+.settings-side {
+  min-width: 0;
+  padding: 1rem;
+
+  @include bp.from-desktop {
+    position: sticky;
+    top: 0.75rem;
   }
+}
+
+.side-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-bottom: 1rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--surface-200);
+
+  @include bp.from-desktop {
+    flex-direction: column;
+    padding-top: 0.5rem;
+    text-align: center;
+  }
+}
+
+.side-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
+
+  @include bp.from-desktop {
+    align-items: center;
+  }
+}
+
+.side-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+
+.side-email {
+  margin-bottom: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+// Equal tabs across the card on small screens, a list beside the content on desktop.
+.side-nav {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+
+  @include bp.from-desktop {
+    grid-auto-flow: row;
+  }
+}
+
+.side-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0.5rem 0.25rem;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font: inherit;
+  text-align: center;
+  color: var(--text-main);
+  cursor: pointer;
+
+  @include bp.from-desktop {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    padding: 0.55rem 0.85rem;
+    text-align: left;
+  }
+
+  i {
+    font-size: 1rem;
+  }
+
+  strong,
+  small {
+    display: block;
+  }
+
+  strong {
+    font-size: 0.74rem;
+    font-weight: 600;
+
+    @include bp.from-tablet {
+      font-size: 0.875rem;
+    }
+  }
+
+  small {
+    display: none;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+
+    @include bp.from-desktop {
+      display: block;
+    }
+  }
+
+  &:hover {
+    background: #f4f7f7;
+  }
+
+  &.active {
+    background: var(--primary-color);
+    color: #ffffff;
+
+    small {
+      color: rgb(255 255 255 / 0.85);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+  }
+
+  &.active:focus-visible {
+    outline-color: #ffffff;
+    outline-offset: -4px;
+  }
+}
+
+.settings-content {
+  min-width: 0;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.settings-card {
+  display: block;
+  padding: 1.25rem;
+
+  @include bp.from-tablet {
+    padding: 1.5rem;
+  }
+}
+
+app-clinic-hours-card {
+  display: block;
 }
 
 .card-header {
@@ -38,6 +208,8 @@
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--surface-200);
 
   h2 {
     margin: 0;
@@ -53,10 +225,49 @@
   }
 }
 
+.card-header > p-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+// Nothing under the header: no divider or gap below it.
+.card-header.flush {
+  align-items: center;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .card-identity {
   display: flex;
   align-items: center;
   gap: 0.9rem;
+  min-width: 0;
+}
+
+// On phones the status pill moves under the text and the heading icon is dropped.
+@include bp.below-tablet {
+  .card-header {
+    flex-wrap: wrap;
+  }
+
+  .card-identity .card-icon {
+    display: none;
+  }
+}
+
+.card-icon,
+.toggle-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--primary-light);
+  color: var(--primary-color);
+  font-size: 1.1rem;
 }
 
 .avatar-circle {
@@ -71,6 +282,14 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.avatar-circle.large {
+  @include bp.from-desktop {
+    width: 76px;
+    height: 76px;
+    font-size: 1.9rem;
+  }
 }
 
 .settings-form,
@@ -114,10 +333,14 @@
   }
 }
 
-.readonly-field {
-  background: var(--surface-50);
+// Locked details read as information, not as boxes waiting for input.
+.field input.readonly-field {
+  background: #f8fafc;
+  border-style: dashed;
+  box-shadow: none;
   color: var(--text-muted);
-  cursor: default;
+  pointer-events: none;
+  user-select: none;
 }
 
 .step-hint {
@@ -141,7 +364,10 @@
   }
 }
 
-.phone-summary {
+.info-strip {
+  padding: 0.9rem 1.1rem;
+  border-radius: 12px;
+  background: #f8fafc;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -172,7 +398,60 @@
   color: var(--text-main);
 }
 
-.otp-input {
+// A field edited in place inside its shaded row.
+.strip-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: min(100%, 16rem);
+  max-width: 24rem;
+
+  input,
+  ::ng-deep .p-password,
+  ::ng-deep .p-password input {
+    width: 100%;
+  }
+}
+
+// Buttons line up with the input, below its label, even when an error shows.
+form.info-strip {
+  align-items: flex-start;
+
+  .phone-actions {
+    margin-left: auto;
+
+    @include bp.from-tablet {
+      margin-top: 1.5rem;
+    }
+  }
+}
+
+.phone-input {
+  display: flex;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+}
+
+.phone-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.9rem;
+  border: 1px solid var(--surface-300);
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: var(--primary-light);
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.field input.otp-input,
+.strip-field input.otp-input {
   max-width: 220px;
   letter-spacing: 0.28em;
   font-weight: 700;
@@ -192,23 +471,26 @@
 .toggle-list {
   display: flex;
   flex-direction: column;
+  gap: 0.75rem;
 }
 
 .toggle-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding: 0.9rem 0;
-  border-top: 1px solid var(--surface-200);
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--surface-200);
+  border-radius: 12px;
 
-  &:first-child {
-    border-top: none;
-    padding-top: 0;
+  p-toggleswitch {
+    flex-shrink: 0;
+    margin-left: auto;
   }
 
-  &:last-child {
-    padding-bottom: 0;
+  @include bp.below-tablet {
+    .toggle-icon {
+      display: none;
+    }
   }
 }
 
@@ -236,4 +518,25 @@
   .p-toggleswitch .p-toggleswitch-input:checked + .p-toggleswitch-slider {
     background: var(--primary-color);
   }
+}
+
+// Same spacing as Audit Logs: close to the sidebar and top bar.
+@media (min-width: 768px) {
+  .settings-page {
+    max-width: none;
+    margin: 0;
+    padding: 0.75rem 1rem 2rem;
+  }
+
+}
+
+// Every field on this page has the same corners.
+:host ::ng-deep .settings-card .p-inputtext {
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+:host ::ng-deep .settings-card .phone-input .p-inputtext {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }

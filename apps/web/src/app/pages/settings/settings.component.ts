@@ -5,12 +5,14 @@ import {
   computed,
   inject,
   signal,
+  WritableSignal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormBuilder,
+  FormControl,
   ReactiveFormsModule,
   ValidationErrors,
   Validators,
@@ -33,20 +35,51 @@ import {
   getErrorMessage,
   normalizePhMobile,
   phMobileValidator,
+  toPhLocalDigits,
 } from '@core/utils';
 import {
   LoadingSkeletonComponent,
   NoticeComponent,
   NoticeVariant,
 } from '@shared/ui';
+import { ClinicHoursCardComponent } from './clinic-hours-card.component';
 
 type PhoneStep = 'IDLE' | 'REQUEST' | 'VERIFY';
 type PasswordStep = 'IDLE' | 'VERIFY' | 'RESET';
 
+type SettingsSection = 'profile' | 'security' | 'notifications' | 'clinic';
+
+const SECTIONS: readonly {
+  id: SettingsSection;
+  label: string;
+  hint: string;
+  icon: string;
+}[] = [
+  { id: 'profile', label: 'Profile', hint: 'Name and account details', icon: 'pi-user' },
+  { id: 'security', label: 'Security', hint: 'Mobile number and password', icon: 'pi-shield' },
+  { id: 'notifications', label: 'Notifications', hint: 'Alert channels', icon: 'pi-bell' },
+  { id: 'clinic', label: 'Clinic', hint: 'Hours and maintenance', icon: 'pi-building' },
+];
+
 const OTP_PATTERN = /^\d{6}$/;
+// The server's "wait before requesting another code" reply.
+const WAIT_PATTERN = /wait (\d+) seconds?/i;
 
 function notBlank(control: AbstractControl<string>): ValidationErrors | null {
   return control.value.trim().length > 0 ? null : { required: true };
+}
+
+// The field shows +63, so the person types only the 10 digits after it.
+function withTrunkPrefix(value: string): string {
+  return /^9\d{9}$/.test(value) ? `0${value}` : value;
+}
+
+function prefixedMobileValidator(
+  control: AbstractControl<string>,
+): ValidationErrors | null {
+  return phMobileValidator({
+    value: withTrunkPrefix(control.value),
+  } as AbstractControl);
 }
 
 function passwordMatchValidator(
@@ -75,6 +108,7 @@ function passwordMatchValidator(
     ToggleSwitch,
     LoadingSkeletonComponent,
     NoticeComponent,
+    ClinicHoursCardComponent,
   ],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
@@ -100,6 +134,12 @@ export class SettingsComponent implements OnInit {
   );
   readonly isPatient = computed(
     (): boolean => this.user()?.role?.toUpperCase() === 'PATIENT',
+  );
+
+  readonly activeSection = signal<SettingsSection>('profile');
+  // Clinic controls are for administrators only.
+  readonly sections = computed(() =>
+    SECTIONS.filter((section) => section.id !== 'clinic' || this.isAdmin()),
   );
 
   readonly userInitial = computed((): string => {
@@ -167,7 +207,7 @@ export class SettingsComponent implements OnInit {
   private pendingNewPhone = '';
 
   readonly phoneRequestForm = this.fb.nonNullable.group({
-    newPhoneNumber: ['', [Validators.required, phMobileValidator]],
+    newPhoneNumber: ['', [Validators.required, prefixedMobileValidator]],
   });
   readonly phoneVerifyForm = this.fb.nonNullable.group({
     otp: ['', [Validators.required, Validators.pattern(OTP_PATTERN)]],
@@ -273,7 +313,11 @@ export class SettingsComponent implements OnInit {
   // Phone change via SMS OTP
   openPhoneChange(): void {
     this.phoneError.set(null);
-    this.phoneRequestForm.reset({ newPhoneNumber: '' });
+    // Starts from the current number, ready to be edited.
+    const current = this.user()?.phoneNumber;
+    this.phoneRequestForm.reset({
+      newPhoneNumber: current ? normalizePhMobile(current).replace(/^\+63/, '') : '',
+    });
     this.phoneVerifyForm.reset({ otp: '' });
     this.phoneStep.set('REQUEST');
   }
@@ -283,6 +327,39 @@ export class SettingsComponent implements OnInit {
     this.phoneError.set(null);
     this.pendingNewPhone = '';
     this.maskedTargetPhone.set('');
+  }
+
+  selectText(event: Event): void {
+    (event.target as HTMLInputElement).select();
+  }
+
+  // The field shows +63, so it keeps only the digits that follow.
+  onPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digits = toPhLocalDigits(input.value);
+    input.value = digits;
+    this.phoneRequestForm.controls.newPhoneNumber.setValue(digits);
+  }
+
+  // Letters and symbols never reach a code field.
+  onCodeInput(event: Event, control: FormControl<string>): void {
+    const input = event.target as HTMLInputElement;
+    const digits = input.value.replace(/\D/g, '').slice(0, 6);
+    input.value = digits;
+    control.setValue(digits);
+    control.markAsDirty();
+  }
+
+  // A "please wait" reply only starts the countdown shown on the button;
+  // any other failure is returned to be shown as an error.
+  private errorOrCountdown(
+    message: string,
+    cooldown: WritableSignal<number>,
+  ): string | null {
+    const wait = WAIT_PATTERN.exec(message);
+    if (!wait) return message;
+    cooldown.set(Number(wait[1]));
+    return null;
   }
 
   onRequestPhoneOtp(resend = false): void {
@@ -295,7 +372,7 @@ export class SettingsComponent implements OnInit {
       return;
     }
 
-    const normalized = normalizePhMobile(rawTarget);
+    const normalized = normalizePhMobile(withTrunkPrefix(rawTarget));
     const currentNormalized = this.user()?.phoneNumber
       ? normalizePhMobile(this.user()!.phoneNumber!)
       : '';
@@ -320,9 +397,8 @@ export class SettingsComponent implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.phoneLoading.set(false);
-        this.phoneError.set(
-          getErrorMessage(err, 'Could not send SMS verification code.'),
-        );
+        const message = getErrorMessage(err, 'Could not send SMS verification code.');
+        this.phoneError.set(this.errorOrCountdown(message, this.phoneCooldown));
       },
     });
   }
@@ -409,9 +485,8 @@ export class SettingsComponent implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.passwordLoading.set(false);
-        this.passwordError.set(
-          getErrorMessage(err, 'Unable to send verification code to your email.'),
-        );
+        const message = getErrorMessage(err, 'Unable to send verification code to your email.');
+        this.passwordError.set(this.errorOrCountdown(message, this.passwordCooldown));
       },
     });
   }

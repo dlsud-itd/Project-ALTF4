@@ -249,7 +249,13 @@
   overflow: hidden;
 
   .card-head {
-    padding: 1.1rem 1.35rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    min-height: 4.25rem;
+    padding: 0.75rem 1.35rem;
     border-bottom: 1px solid var(--surface-200);
 
     h3 {
@@ -259,6 +265,10 @@
       color: var(--text-main);
     }
   }
+}
+
+.print-range {
+  display: none;
 }
 
 .table-scroll {
@@ -328,9 +338,440 @@
     display: block;
   }
 
+  .print-range {
+    display: inline;
+  }
+
+  .report-card .range-control {
+    display: none;
+  }
+
   .report-card,
   .summary-card {
     box-shadow: none !important;
     border-color: #cbd5e1;
+  }
+}
+
+// Same spacing as Audit Logs: close to the sidebar and top bar.
+@media (min-width: 768px) {
+  .admin-reports-page {
+    max-width: none;
+    margin: 0;
+    padding: 0.75rem 1rem 2rem;
+  }
+
+  .admin-reports-page .toolbar-card,
+  .admin-reports-page .summary-strip {
+    margin-bottom: 0.75rem;
+  }
+
+  .admin-reports-page .summary-strip,
+  .admin-reports-page .preview-grid {
+    gap: 0.75rem;
+  }
+}
+
+@media print {
+  .admin-reports-page {
+    padding: 0;
+  }
+}
+
+// Compact Print and Export buttons.
+:host ::ng-deep .export-actions .p-button {
+  min-height: 34px;
+  gap: 0.35rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.75rem;
+
+  .p-button-icon {
+    font-size: 0.75rem;
+  }
+}
+
+@media (pointer: coarse) {
+  :host ::ng-deep .export-actions .p-button {
+    min-height: 44px;
+  }
+}
+
+// Compact, scannable record tables.
+.export-actions {
+  margin-left: auto;
+}
+
+.report-card .card-head {
+  min-height: 3.25rem;
+}
+
+.report-card .table-scroll {
+  table {
+    font-size: 0.82rem;
+  }
+
+  th,
+  td {
+    padding: 0.5rem 1rem;
+  }
+
+  tbody tr:hover td {
+    background: var(--primary-light);
+  }
+
+  .cell-muted {
+    font-size: 0.72rem;
+  }
+
+  ::ng-deep .p-tag {
+    font-size: 0.72rem;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  border: 1px solid var(--surface-200);
+  color: var(--primary-color);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.id-chip,
+.action-chip {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.id-chip {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.action-chip {
+  &.blue {
+    background: #e0f2fe;
+    color: #075985;
+  }
+
+  &.green {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  &.amber {
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  &.red {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+}
+
+// Wide screens: tabs, filters and exports share one row.
+@media (min-width: 1200px) {
+  .admin-reports-page .toolbar-card {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .toolbar-card .filter-group,
+  .toolbar-card .filter-tabs,
+  .toolbar-card .date-filters,
+  .toolbar-card .export-actions {
+    flex-wrap: nowrap;
+  }
+
+  .toolbar-card .filter-group {
+    flex: 1;
+    min-width: 0;
+    gap: 0.4rem;
+  }
+
+  .toolbar-card .date-filters,
+  .toolbar-card .export-actions {
+    gap: 0.4rem;
+  }
+
+  .toolbar-card .filter-tab {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+
+  .toolbar-card .date-field,
+  .toolbar-card .status-select,
+  .toolbar-card .search-box,
+  .toolbar-card .clear-filters-btn {
+    min-height: 34px;
+    padding-inline: 0.6rem;
+    font-size: 0.76rem;
+  }
+
+  .toolbar-card .date-field input {
+    width: 7.25rem;
+  }
+
+  .toolbar-card .search-box {
+    flex: 1;
+    min-width: 0;
+    max-width: 16rem;
+
+    input {
+      width: 100%;
+      min-width: 0;
+      font-size: 0.76rem;
+    }
+  }
+
+  :host ::ng-deep .export-actions .p-button {
+    white-space: nowrap;
+  }
+}
+
+// Less room: the export buttons show only their icons so the row still fits.
+@media (min-width: 1200px) and (max-width: 1319px) {
+  :host ::ng-deep .export-actions .p-button {
+    gap: 0;
+    width: 34px;
+    padding: 0;
+
+    .p-button-label {
+      width: 0;
+      overflow: hidden;
+    }
+  }
+}
+
+// Own chevron, so the arrow keeps clear of the pill's rounded edge.
+.admin-reports-page .toolbar-card .status-select {
+  appearance: none;
+  padding-right: 2.6rem;
+  background: var(--surface-0)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23075a5b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E")
+    no-repeat right 1.2rem center / 0.65rem;
+}
+
+// Wide desktops: Print and Export sit in the top bar, just left of the bell and
+// avatar, the same way the staff dashboard places its queue controls.
+$header-height: 88px;
+$header-side-padding: 2rem;
+$header-avatar-width: 44px;
+$header-bell-width: 44px;
+$header-gap: 0.75rem;
+
+@media (min-width: 1320px) {
+  .admin-reports-page .export-actions {
+    position: absolute;
+    top: 0;
+    right: calc(#{$header-side-padding} + #{$header-avatar-width} + #{$header-bell-width} + (#{$header-gap} * 2));
+    height: $header-height;
+    margin: 0;
+  }
+
+  :host ::ng-deep .export-actions .p-button {
+    min-height: 40px;
+    padding-inline: 1rem;
+  }
+}
+
+// Header row matches the Users and Audit Logs tables.
+.report-card .table-scroll th {
+  background: #f8fafc;
+}
+
+.report-card .table-scroll tr.off-page {
+  display: none;
+}
+
+@media print {
+  .report-card .table-scroll tr.off-page {
+    display: table-row;
+  }
+
+  .report-card app-paginator {
+    display: none;
+  }
+}
+
+// Record tables follow the Users table: the person on the left, every other
+// column centered under its heading, with roomy rows.
+.report-card .table-scroll .record-table {
+  th,
+  td {
+    padding: 0.85rem 1rem;
+    text-align: center;
+    border-bottom: 1px solid var(--surface-200);
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 1.5rem;
+    text-align: left;
+  }
+
+  th {
+    padding-block: 0.95rem;
+    font-size: 0.78rem;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr:hover td {
+    background: #f8fafc;
+  }
+
+  .person {
+    gap: 0.85rem;
+  }
+
+  .avatar {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    background: #eef7f5;
+    box-shadow: 0 2px 6px rgb(11 119 119 / 0.12);
+    font-size: 0.95rem;
+  }
+
+  .cell-primary {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  td:not(:first-child) .cell-primary {
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  ::ng-deep .p-tag,
+  .id-chip,
+  .action-chip {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+}
+
+// The tabs already show each count, so the table starts at its headings.
+@media screen {
+  .report-card .card-head {
+    display: none;
+  }
+}
+
+// Tabs stay left; From, To, status and search sit at the right end.
+@media (min-width: 768px) {
+  .admin-reports-page .toolbar-card .filter-group {
+    flex: 1;
+  }
+
+  .admin-reports-page .toolbar-card .date-filters {
+    margin-left: auto;
+  }
+}
+
+// Paper is narrow: let the record tables shrink and wrap so no column is cut.
+@media print {
+  .report-card {
+    overflow: visible;
+    border-radius: 0;
+  }
+
+  .report-card .card-head {
+    min-height: 0;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .report-card .table-scroll {
+    overflow: visible;
+  }
+
+  .report-card .table-scroll .record-table {
+    width: 100%;
+    table-layout: fixed;
+    font-size: 7.5pt;
+
+    th,
+    td,
+    th:first-child,
+    td:first-child {
+      padding: 4px 3px;
+      overflow-wrap: anywhere;
+      letter-spacing: 0;
+    }
+
+    th,
+    .cell-primary,
+    td:not(:first-child) .cell-primary,
+    .cell-muted,
+    .id-chip,
+    .action-chip,
+    ::ng-deep .p-tag {
+      font-size: 7.5pt;
+    }
+
+    .nowrap,
+    .id-chip,
+    .action-chip,
+    ::ng-deep .p-tag {
+      white-space: normal;
+    }
+
+    .id-chip,
+    .action-chip,
+    ::ng-deep .p-tag {
+      padding: 0;
+      background: transparent;
+      text-transform: none;
+    }
+
+    .avatar {
+      display: none;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+  }
+}
+
+// Shorter search box, just wide enough for its hint.
+@media (min-width: 768px) {
+  .admin-reports-page .toolbar-card .search-box {
+    flex: none;
+    width: 13rem;
+    max-width: 100%;
+
+    input {
+      width: 100%;
+      min-width: 0;
+    }
   }
 }
