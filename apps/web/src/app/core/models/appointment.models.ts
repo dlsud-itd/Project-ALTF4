@@ -22,6 +22,8 @@ export type PatientAppointment = {
   slot: ClinicSlot;
   reservedQueueEntry?: ReservedQueueEntry | null;
   reservedQueueEntries?: ReservedQueueEntry[];
+  // Kept after the visit ends, when there is no active queue entry.
+  ticketNumber?: string | null;
 };
 
 export type StaffAppointment = PatientAppointment & {

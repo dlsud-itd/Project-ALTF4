@@ -43,10 +43,8 @@ export async function findAppointmentsFlow(
           isBookable: true,
         },
       },
+      // Every status is loaded so finished bookings keep their ticket number.
       queueEntries: {
-        where: {
-          status: { in: [...ACTIVE_QUEUE_STATUSES] },
-        },
         orderBy: [{ queueNumber: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
@@ -88,9 +86,14 @@ export async function findAppointmentsFlow(
           return true;
         });
 
+  const isActiveEntry = (entry: { status: QueueStatus }): boolean =>
+    (ACTIVE_QUEUE_STATUSES as readonly QueueStatus[]).includes(entry.status);
+
   const activeQueueIds = new Set(
     visibleAppointments.flatMap((appointment) =>
-      appointment.queueEntries.map((entry) => entry.dailyQueueId),
+      appointment.queueEntries
+        .filter(isActiveEntry)
+        .map((entry) => entry.dailyQueueId),
     ),
   );
   const completedTicketsByQueue = new Map<
@@ -113,7 +116,11 @@ export async function findAppointmentsFlow(
   const formattedAppointments = await Promise.all(
     visibleAppointments.map(async (appt) => {
       const isPast = isSlotPast(appt.slot.clinicDate, appt.slot.endTime, now);
-      const activeEntries = isPast ? [] : appt.queueEntries;
+      const activeEntries = isPast
+        ? []
+        : appt.queueEntries.filter(isActiveEntry);
+      // The newest entry holds the booking's ticket, active or not.
+      const latestEntry = [...appt.queueEntries].sort((a, b) => b.id - a.id)[0];
       const reservedQueueEntries = await Promise.all(
         activeEntries.map(async (activeEntry) => {
           const ticketsAhead = await prisma.queueEntry.count({
@@ -152,6 +159,7 @@ export async function findAppointmentsFlow(
         patient: appt.patient,
         reservedQueueEntry: reservedQueueEntries[0] ?? null,
         reservedQueueEntries,
+        ticketNumber: latestEntry?.ticketNumber ?? null,
         slot: {
           id: appt.slot.id,
           clinicDate: appt.slot.clinicDate.toISOString().slice(0, 10),
