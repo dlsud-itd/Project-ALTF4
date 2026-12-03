@@ -112,11 +112,11 @@ describe('RegisterComponent', () => {
       expect(component.form.controls.middleName.valid).toBeTrue();
     });
 
-    it('should enforce minimum password length of 6 characters', () => {
-      component.form.controls.password.setValue('12345');
+    it('should enforce minimum password length of 8 characters', () => {
+      component.form.controls.password.setValue('1234567');
       expect(component.form.controls.password.hasError('minlength')).toBeTrue();
 
-      component.form.controls.password.setValue('123456');
+      component.form.controls.password.setValue('12345678');
       expect(component.form.controls.password.hasError('minlength')).toBeFalse();
     });
 

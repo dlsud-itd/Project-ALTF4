@@ -14,7 +14,13 @@ describe('QueueService – walk-in & online join', () => {
   let prisma: ReturnType<typeof createQueueTestContext>['prisma'];
 
   beforeEach(() => {
+    // Walk-ins are refused before opening, so the clock is held at 10 AM Manila.
+    jest.useFakeTimers({ now: new Date('2026-11-06T02:00:00.000Z') });
     ({ service, tx, prisma } = createQueueTestContext());
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('creates sequential W tickets for walk-ins and A tickets for online appointments', async () => {
@@ -160,7 +166,8 @@ describe('QueueService – walk-in & online join', () => {
       });
       tx.dailyQueue.update.mockResolvedValue({ ...queue, nextNumber: 3 });
       tx.queueEntry.create.mockResolvedValue(created);
-      prisma.queueEntry.findMany.mockResolvedValue([created]);
+      // Nobody is ahead of the new ticket.
+      prisma.queueEntry.findMany.mockResolvedValue([]);
 
       const result = await service.joinOnline(1, {
         name: 'Jane Doe',

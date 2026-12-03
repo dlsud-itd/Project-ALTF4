@@ -11,7 +11,15 @@ describe('StaffWalkInComponent', () => {
   let queueServiceMock: jasmine.SpyObj<QueueService>;
   let confirmServiceMock: jasmine.SpyObj<AppConfirmService>;
 
+  afterEach(() => {
+    jasmine.clock().uninstall();
+  });
+
   beforeEach(async () => {
+    // Walk-ins are refused before opening, so the clock is held at 10 AM Manila.
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date('2026-11-06T02:00:00.000Z'));
+
     queueServiceMock = jasmine.createSpyObj('QueueService', [
       'getTodayQueue',
       'generateStaffQueueNumber',
@@ -75,6 +83,7 @@ describe('StaffWalkInComponent', () => {
     component.walkInForm.setValue({
       name: '  Jane   Doe ',
       phoneNumber: '0917 123 4567',
+      email: '',
       reasonForVisit: '  Headache  ',
     });
 
@@ -111,6 +120,7 @@ describe('StaffWalkInComponent', () => {
     component.walkInForm.setValue({
       name: 'Jane Doe',
       phoneNumber: '09171234567',
+      email: '',
       reasonForVisit: '',
     });
     component.onGenerateQueueNumber();
@@ -135,6 +145,7 @@ describe('StaffWalkInComponent', () => {
     component.walkInForm.setValue({
       name: 'J',
       phoneNumber: '09171234567',
+      email: '',
       reasonForVisit: '',
     });
 
@@ -151,6 +162,7 @@ describe('StaffWalkInComponent', () => {
     component.walkInForm.setValue({
       name: 'Jane Doe',
       phoneNumber: '09171234567',
+      email: '',
       reasonForVisit: 'Routine checkup',
     });
 

@@ -57,7 +57,6 @@ describe('PatientLayoutComponent', () => {
       'Queue',
       'Book Appointment',
       'Booking History',
-      'Settings',
     ]);
   });
 

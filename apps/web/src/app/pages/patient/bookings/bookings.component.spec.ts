@@ -139,16 +139,15 @@ describe('BookingsComponent', () => {
     expect(component.availableSlots().length).toBe(2);
     expect(component.availableSlots().map((s) => s.id)).toEqual([1, 2]);
 
+    // The page opens on the morning session, which holds only slot 1.
     const slotCards = fixture.nativeElement.querySelectorAll('.slot-card');
-    expect(slotCards.length).toBe(2);
+    expect(slotCards.length).toBe(1);
   });
 
-  it('should display the attending doctor profile header', () => {
-    const doctorCard = fixture.nativeElement.querySelector(
-      '.doctor-banner-card',
-    );
-    expect(doctorCard).toBeTruthy();
-    expect(doctorCard.textContent).toContain(component.clinicDoctor);
+  it('should name the attending doctor on each slot card', () => {
+    const slotCard = fixture.nativeElement.querySelector('.slot-card');
+    expect(slotCard).toBeTruthy();
+    expect(slotCard.textContent).toContain(component.clinicDoctor);
   });
 
   it('should filter slots by morning and afternoon sessions', () => {

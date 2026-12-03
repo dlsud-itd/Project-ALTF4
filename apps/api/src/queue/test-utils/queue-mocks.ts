@@ -49,6 +49,13 @@ export function makeEntry(
   };
 }
 
+// Wait times are only estimated once a day has enough completed visits.
+export const completedVisits = (minutes: number) =>
+  Array.from({ length: 3 }, () => ({
+    consultationStartedAt: now,
+    completedAt: new Date(now.getTime() + minutes * 60_000),
+  }));
+
 export function createQueueTestContext() {
   const tx = {
     $queryRaw: jest.fn<(...args: unknown[]) => Promise<unknown>>(),

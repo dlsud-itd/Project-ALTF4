@@ -64,16 +64,25 @@ describe('QueueReadService patient response', () => {
   });
 
   it('estimates queue position and wait from active tickets and completed durations', async () => {
+    const completed = {
+      consultationStartedAt: new Date('2026-11-06T09:00:00.000Z'),
+      completedAt: new Date('2026-11-06T09:12:30.000Z'),
+    };
+    const waiting = {
+      status: QueueStatus.WAITING,
+      calledAt: null,
+      consultationStartedAt: null,
+    };
     const prisma = {
       queueEntry: {
         findUnique: jest.fn().mockResolvedValue({ queueNumber: 8 }),
-        count: jest.fn().mockResolvedValue(2),
-        findMany: jest.fn().mockResolvedValue([
-          {
-            consultationStartedAt: new Date('2026-11-06T09:00:00.000Z'),
-            completedAt: new Date('2026-11-06T09:12:30.000Z'),
-          },
-        ]),
+        findMany: jest.fn((query: { where: { queueNumber?: unknown } }) =>
+          Promise.resolve(
+            query.where.queueNumber
+              ? [waiting, waiting]
+              : [completed, completed, completed],
+          ),
+        ),
       },
     };
     const service = new QueueReadService(
@@ -84,10 +93,14 @@ describe('QueueReadService patient response', () => {
 
     await expect(
       service.getQueuePositionAndWait(4, { fallbackServiceMinutes: 15 }, 12),
-    ).resolves.toEqual({ position: 3, estimatedWaitMinutes: 26 });
-    expect(prisma.queueEntry.count).toHaveBeenCalledWith(
+    ).resolves.toEqual({
+      position: 3,
+      estimatedWaitMinutes: 26,
+      isRunningLate: false,
+    });
+    expect(prisma.queueEntry.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({
+        where: {
           dailyQueueId: 4,
           status: {
             in: [
@@ -97,7 +110,7 @@ describe('QueueReadService patient response', () => {
             ],
           },
           queueNumber: { lt: 8 },
-        }),
+        },
       }),
     );
   });
