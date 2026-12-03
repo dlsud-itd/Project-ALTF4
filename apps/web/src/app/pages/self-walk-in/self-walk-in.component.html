@@ -1,0 +1,137 @@
+<div class="auth-page">
+  <aside class="auth-aside auth-aside--compact-mobile">
+    <app-auth-brand />
+  </aside>
+
+  <app-auth-card [title]="ticket() ? 'Your Ticket' : 'Walk-in Check-in'">
+    @if (ticket(); as current) {
+      <div class="ticket" aria-live="polite">
+        <strong class="ticket-number">#{{ current.ticketNumber }}</strong>
+        @if (status(); as live) {
+          <p class="ticket-status">{{ statusLabel(live.status) }}</p>
+          @if (live.status === "WAITING") {
+            <p class="ticket-copy">
+              Position {{ live.position_in_queue }} in the queue
+              @if (live.estimated_wait_minutes !== null) {
+                &middot; about {{ live.estimated_wait_minutes }} min wait
+              }
+            </p>
+          }
+        }
+        <p class="ticket-copy">
+          Keep this page open or take a screenshot of your number.
+        </p>
+        @if (isFinished()) {
+          <p-button
+            type="button"
+            label="New check-in"
+            styleClass="auth-submit"
+            (onClick)="startOver()"
+          />
+        }
+      </div>
+    } @else if (isChecking()) {
+      <p class="auth-subtitle" role="status">Checking the QR code...</p>
+    } @else if (codeError()) {
+      <p-message severity="error" [text]="codeError()!" />
+      <p-button
+        type="button"
+        label="Try again"
+        styleClass="auth-submit"
+        (onClick)="checkCode()"
+      />
+    } @else if (closedReason()) {
+      <p-message severity="warn" [text]="closedReason()!" />
+      <p-button
+        type="button"
+        label="Check again"
+        styleClass="auth-submit"
+        (onClick)="checkCode()"
+      />
+    } @else {
+      <p class="auth-subtitle">Fill in your details to get a queue number.</p>
+
+      @if (submitError()) {
+        <p-message severity="error" [text]="submitError()!" />
+      }
+
+      <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="field">
+          <label for="self-name">Name</label>
+          <input
+            pInputText
+            id="self-name"
+            formControlName="name"
+            placeholder="e.g. Juan Dela Cruz"
+            autocomplete="name"
+          />
+          @if (showError("name")) {
+            <small class="field-error">
+              Enter 2–60 characters using letters, spaces, hyphens, or apostrophes.
+            </small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="self-phone">Mobile number</label>
+          <div class="phone-input">
+            <span class="phone-prefix" aria-hidden="true">+63</span>
+            <input
+              pInputText
+              id="self-phone"
+              type="tel"
+              inputmode="numeric"
+              placeholder="9171234567"
+              autocomplete="tel-national"
+              [value]="form.controls.phoneNumber.value.replace('+63', '')"
+              (input)="onPhoneInput($event)"
+              (blur)="form.controls.phoneNumber.markAsTouched()"
+            />
+          </div>
+          @if (showError("phoneNumber")) {
+            <small class="field-error">
+              Enter a 10-digit mobile number starting with 9.
+            </small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="self-email">Email (optional)</label>
+          <input
+            pInputText
+            id="self-email"
+            type="email"
+            formControlName="email"
+            placeholder="For queue updates"
+            autocomplete="email"
+          />
+          @if (showError("email")) {
+            <small class="field-error">Enter a valid email address.</small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="self-reason">Visit reason</label>
+          <input
+            pInputText
+            id="self-reason"
+            formControlName="reasonForVisit"
+            maxlength="200"
+            placeholder="e.g. Fever and headache"
+          />
+          @if (showError("reasonForVisit")) {
+            <small class="field-error">A visit reason is required.</small>
+          }
+        </div>
+
+        <p-button
+          type="submit"
+          label="Get my queue number"
+          styleClass="auth-submit"
+          [loading]="isSubmitting()"
+          [disabled]="isSubmitting()"
+        />
+      </form>
+    }
+  </app-auth-card>
+</div>

@@ -4,6 +4,7 @@ export * from './auth/forgot-password/forgot-password.component';
 export * from './auth/verify-email/verify-email.component';
 export * from './auth/maintenance/maintenance.component';
 export * from './settings/settings.component';
+export * from './self-walk-in/self-walk-in.component';
 export * from './patient/dashboard/patient-dashboard.component';
 export * from './patient/bookings/bookings.component';
 export * from './patient/history/patient-bookings-history.component';

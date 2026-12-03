@@ -16,6 +16,7 @@ import {
   PatientBookingsHistoryComponent,
   PatientQueueComponent,
   PatientNotificationsComponent,
+  SelfWalkInComponent,
   StaffDashboardComponent,
   StaffWalkInComponent,
   StaffScheduleComponent,
@@ -56,6 +57,11 @@ export const routes: Routes = [
         path: 'verify-email',
         component: VerifyEmailComponent,
         canActivate: [guestGuard],
+      },
+      // Opened by scanning the clinic's daily QR code. No account needed.
+      {
+        path: 'walk-in/:code',
+        component: SelfWalkInComponent,
       },
       {
         path: 'maintenance',

@@ -49,6 +49,31 @@ export class QueueController {
     return this.queueService.getQueueEvents(queueId);
   }
 
+  @Get('walk-in-qr')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(AccessRole.STAFF, AccessRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get today's walk-in QR code (Staff/Admin)" })
+  getWalkInQr() {
+    return this.queueService.getWalkInQr();
+  }
+
+  @Get('self-walk-in/:code')
+  @ApiOperation({ summary: "Check a scanned walk-in QR code" })
+  @ApiResponse({ status: 404, description: 'QR code is not valid today' })
+  async getSelfWalkInInfo(@Param('code') code: string) {
+    return this.queueService.getSelfWalkInInfo(code);
+  }
+
+  @Post('self-walk-in/:code')
+  @ApiOperation({ summary: "Join today's queue from the walk-in QR code" })
+  @ApiResponse({ status: 201, description: 'Walk-in ticket created' })
+  @ApiResponse({ status: 404, description: 'QR code is not valid today' })
+  @ApiResponse({ status: 409, description: 'Clinic closed or already queued' })
+  async joinSelfWalkIn(@Param('code') code: string, @Body() dto: WalkInDto) {
+    return this.queueService.joinSelfWalkIn(code, dto);
+  }
+
   // Registers an online queue entry for an existing user or registered patient.
   @Post(':queueId/online')
   @ApiOperation({ summary: 'Join online queue' })

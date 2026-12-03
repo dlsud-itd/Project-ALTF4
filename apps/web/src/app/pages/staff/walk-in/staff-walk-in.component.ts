@@ -32,6 +32,7 @@ import {
   requiredTextValidator,
   toPhLocalDigits,
 } from '@core/utils';
+import { WalkInQrComponent } from './walk-in-qr/walk-in-qr.component';
 
 const NAME_PATTERN = /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u;
 const NAME_MIN_LENGTH = 2;
@@ -51,7 +52,7 @@ type IssuedWalkInTicket = {
 @Component({
   selector: 'app-staff-walk-in',
   standalone: true,
-  imports: [Button, DatePipe, ReactiveFormsModule],
+  imports: [Button, DatePipe, ReactiveFormsModule, WalkInQrComponent],
   templateUrl: './staff-walk-in.component.html',
   styleUrl: './staff-walk-in.component.scss',
 })

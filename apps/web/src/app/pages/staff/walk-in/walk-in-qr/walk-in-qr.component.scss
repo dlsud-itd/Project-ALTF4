@@ -1,0 +1,82 @@
+:host {
+  display: block;
+}
+
+.qr-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding: 1.125rem;
+  background: var(--surface-0);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.qr-intro {
+  flex: 1 1 18rem;
+  display: grid;
+  gap: 0.6rem;
+
+  h3 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.1rem;
+  }
+
+  p {
+    margin: 0;
+    max-width: 34rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  .qr-error {
+    color: #b42318;
+  }
+}
+
+.qr-actions {
+  margin-top: 0.35rem;
+}
+
+.qr-preview {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  margin: 0 auto;
+
+  img {
+    width: 220px;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--surface-200);
+    border-radius: 12px;
+  }
+
+  figcaption {
+    display: grid;
+    justify-items: center;
+    gap: 0.15rem;
+    color: var(--text-main);
+    font-size: 0.85rem;
+  }
+
+  a {
+    color: var(--primary-color);
+    font-weight: 600;
+  }
+}
+
+:host ::ng-deep .qr-actions .p-button {
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border-radius: var(--pill-radius);
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+}

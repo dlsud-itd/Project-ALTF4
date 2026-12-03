@@ -108,6 +108,16 @@ export type UpdateEntryStatusResponse = {
   cancelled_at?: string | null;
 };
 
+export type WalkInQrResponse = {
+  code: string;
+  clinic_date: string;
+};
+
+export type SelfWalkInInfoResponse = {
+  clinic_date: string;
+  closed_reason: string | null;
+};
+
 export type TrackingStatusResponse = {
   ticket_number: string;
   status: QueueStatus;
