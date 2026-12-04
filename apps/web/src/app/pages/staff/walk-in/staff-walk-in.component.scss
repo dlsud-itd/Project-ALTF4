@@ -14,13 +14,19 @@ $touch-target-min: 44px;
   max-width: 1280px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.walk-in-secondary {
+  min-width: 0;
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
 }
 
 .qr-section {
-  grid-column: 1 / -1;
   min-width: 0;
 }
 
@@ -280,29 +286,24 @@ $touch-target-min: 44px;
   }
 }
 
-// Same spacing as the staff dashboard: a little left and close to the header.
-@include bp.from-tablet {
-  .walk-in-page {
-    width: calc(100% - 3rem);
-    max-width: none;
-    margin: 0.75rem auto 0 1rem;
-    padding: 0 0 2rem;
-  }
-}
-
-// Walk-in: both cards are the same size, and the space on the right matches
-// the space on the left.
+// Walk-in form sits in the primary column while the issued ticket and self
+// check-in QR card stack cleanly in the secondary column.
 @include bp.from-tablet {
   .walk-in-page {
     width: calc(100% - 2rem);
+    max-width: none;
     margin: 0.75rem 1rem 0;
     padding: 0 0 2rem;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   }
 
-  .walk-in-page > .queue-panel,
-  .walk-in-page > .ticket-card {
+  .walk-in-page > .queue-panel {
     max-width: none;
-    min-height: 21rem;
+    min-height: 0;
+  }
+
+  .walk-in-secondary > .ticket-card {
+    max-width: none;
+    min-height: 15.5rem;
   }
 }
