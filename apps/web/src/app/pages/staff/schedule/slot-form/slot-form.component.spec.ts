@@ -60,9 +60,24 @@ describe('SlotFormComponent', () => {
       clinicDate: null,
       startTime: '',
       endTime: '',
-      capacity: 1,
+      capacity: 3,
       isBookable: true,
     });
+  });
+
+  it('allows staff to type a capacity of one', () => {
+    open();
+    const capacityInput = fixture.nativeElement.querySelector(
+      '#slot-capacity',
+    ) as HTMLInputElement;
+
+    expect(capacityInput.type).toBe('number');
+    capacityInput.value = '1';
+    capacityInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component.form.controls.capacity.value).toBe(1);
+    expect(component.form.controls.capacity.valid).toBeTrue();
   });
 
   it('does not emit save when required fields are empty', () => {
@@ -139,11 +154,11 @@ describe('SlotFormComponent', () => {
   });
 
   it('prefills the slot values in edit mode', () => {
-    open(buildSlot({ capacity: 4, remainingCapacity: 4, isBookable: false }));
+    open(buildSlot({ capacity: 2, remainingCapacity: 2, isBookable: false }));
 
     expect(component.isEditing()).toBeTrue();
     expect(component.form.getRawValue().startTime).toBe('10:15');
-    expect(component.form.getRawValue().capacity).toBe(4);
+    expect(component.form.getRawValue().capacity).toBe(2);
     expect(component.form.getRawValue().isBookable).toBeFalse();
   });
 
@@ -154,7 +169,7 @@ describe('SlotFormComponent', () => {
   });
 
   it('locks date and time and floors capacity when seats are booked', () => {
-    open(buildSlot({ capacity: 4, remainingCapacity: 1 }));
+    open(buildSlot({ capacity: 3, remainingCapacity: 0 }));
 
     expect(component.isScheduleLocked()).toBeTrue();
     expect(component.form.controls.clinicDate.disabled).toBeTrue();

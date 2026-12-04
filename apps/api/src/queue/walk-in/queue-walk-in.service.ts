@@ -4,6 +4,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { NotificationType, Prisma, QueueSource, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -13,6 +14,7 @@ import { findWalkInClosedReason } from '../../common/clinic-hours';
 import { formatTicketNumber } from '../../common/ticket-number.util';
 import { WalkInDto } from '../dto/walk-in.dto';
 import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
+import { QueueEventsService } from '../queue-events.service';
 import { GRACE_PERIOD_MS, QueueReadService } from '../queue-read.service';
 
 /** Shared active-status list used inside transactions. */
@@ -30,6 +32,7 @@ export class QueueWalkInService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly queueRead: QueueReadService,
+    @Optional() private readonly events?: QueueEventsService,
   ) {}
 
   async createQueueEntry(
@@ -61,6 +64,14 @@ export class QueueWalkInService {
           result.queueSession,
           result.createdEntry.id,
         );
+
+      this.events?.emit(queueId, 'queue:updated', {
+        queueId,
+        queueEntryId: result.createdEntry.id,
+        ticketNumber: result.ticketNumber,
+        status: result.createdEntry.status,
+        timestamp: result.createdEntry.createdAt.toISOString(),
+      });
 
       await notifyActiveStaffInApp(this.prisma, notifications, {
         type: NotificationType.QUEUE_STATUS_UPDATE,
@@ -113,7 +124,7 @@ export class QueueWalkInService {
     if (!queue.isOpen) {
       throw new ConflictException({
         code: 'QUEUE_CLOSED',
-        message: 'The specified queue session is no longer accepting new queue entries.',
+        message: 'The queue is closed for today.',
       });
     }
     return queue;
@@ -149,7 +160,7 @@ export class QueueWalkInService {
       throw new NotFoundException({ code: 'QUEUE_NOT_FOUND', message: 'The target queue session was not found.' });
     }
     if (!queueSession.isOpen) {
-      throw new ConflictException({ code: 'QUEUE_CLOSED', message: 'The specified queue session is no longer accepting new queue entries.' });
+      throw new ConflictException({ code: 'QUEUE_CLOSED', message: 'The queue is closed for today.' });
     }
 
     if (dto.patientId) {

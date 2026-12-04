@@ -469,3 +469,67 @@ $transition-speed: 180ms;
     font-weight: 600;
   }
 }
+
+.slot-ending-warning {
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.missed-section {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--surface-200);
+
+  h4 {
+    margin: 0 0 0.65rem;
+    color: var(--text-main);
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+}
+
+.missed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.missed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #fed7aa;
+  background: #fff7ed;
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+
+.missed-info {
+  display: grid;
+  gap: 0.15rem;
+
+  strong {
+    color: var(--text-main);
+    font-size: 0.88rem;
+  }
+
+  span {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+  }
+}
+
+.missed-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}

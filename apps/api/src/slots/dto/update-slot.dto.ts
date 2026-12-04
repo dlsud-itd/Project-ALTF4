@@ -1,13 +1,14 @@
 import {
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsString,
   Matches,
-  Min,
   ValidateIf,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ALLOWED_SLOT_CAPACITIES } from '../../common/clinic.constants';
 
 export class UpdateSlotDto {
   @ApiPropertyOptional({
@@ -31,9 +32,15 @@ export class UpdateSlotDto {
   @ValidateIf((_object: object, value: unknown) => value !== undefined)
   endTime?: string;
 
-  @ApiPropertyOptional({ example: 3, description: 'Updated capacity' })
+  @ApiPropertyOptional({
+    example: 3,
+    description: 'Updated capacity (1, 2, or 3)',
+    enum: [...ALLOWED_SLOT_CAPACITIES],
+  })
   @IsInt()
-  @Min(1)
+  @IsIn([...ALLOWED_SLOT_CAPACITIES], {
+    message: 'Capacity must be 1, 2, or 3',
+  })
   @ValidateIf((_object: object, value: unknown) => value !== undefined)
   capacity?: number;
 

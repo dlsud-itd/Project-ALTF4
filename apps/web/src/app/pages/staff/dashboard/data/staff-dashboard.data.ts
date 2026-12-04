@@ -23,6 +23,8 @@ export const dateDisplayFormat = 'EEE, MMM d';
 
 const APPOINTMENT_STATUS_LABELS: Record<AppointmentDisplayStatus, string> = {
   BOOKED: 'Booked',
+  NEEDS_RESCHEDULE: 'Needs Reschedule',
+  RESCHEDULED: 'Rescheduled',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
   NO_SHOW: 'No-show',
@@ -34,6 +36,8 @@ const APPOINTMENT_STATUS_SEVERITIES: Record<
   AppointmentTagSeverity
 > = {
   BOOKED: 'info',
+  NEEDS_RESCHEDULE: 'warn',
+  RESCHEDULED: 'info',
   CANCELLED: 'danger',
   COMPLETED: 'success',
   NO_SHOW: 'secondary',

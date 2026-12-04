@@ -18,6 +18,12 @@ import {
 } from './walk-in/walk-in-code.util';
 import { QueueCallService } from './call/queue-call.service';
 import { QueueStatusUpdateService } from './status/queue-status-update.service';
+import {
+  callMissedAppointmentNowFlow,
+  carryOverAppointmentFlow,
+  closeQueueAndMoveUnservedFlow,
+  moveAppointmentToNeedsRescheduleFlow,
+} from './missed/missed-appointments.helper';
 
 @Injectable()
 export class QueueService {
@@ -32,7 +38,7 @@ export class QueueService {
     private readonly lifecycle: QueueLifecycleService,
     @Optional() private readonly notifications?: NotificationsService,
   ) {
-    this.walkIn = new QueueWalkInService(prisma, queueRead);
+    this.walkIn = new QueueWalkInService(prisma, queueRead, events);
     this.call = new QueueCallService(prisma, events, queueRead, lifecycle);
     this.statusUpdate = new QueueStatusUpdateService(prisma, events, queueRead, lifecycle);
   }
@@ -103,5 +109,55 @@ export class QueueService {
 
   async getMyQueueEntry(queueId: number, patientId: number) {
     return this.queueRead.getMyQueueEntry(queueId, patientId);
+  }
+
+  async closeQueue(queueId: number) {
+    return closeQueueAndMoveUnservedFlow(
+      {
+        prisma: this.prisma,
+        events: this.events,
+        notifications: this.notifications,
+      },
+      queueId,
+    );
+  }
+
+  async callMissedAppointmentNow(
+    queueId: number,
+    appointmentId: number,
+    dto: CallNextDto,
+  ) {
+    return callMissedAppointmentNowFlow(
+      {
+        prisma: this.prisma,
+        events: this.events,
+        notifications: this.notifications,
+      },
+      queueId,
+      appointmentId,
+      dto,
+    );
+  }
+
+  async carryOverMissedAppointment(appointmentId: number) {
+    return carryOverAppointmentFlow(
+      {
+        prisma: this.prisma,
+        events: this.events,
+        notifications: this.notifications,
+      },
+      appointmentId,
+    );
+  }
+
+  async sendRescheduleOfferForMissed(appointmentId: number) {
+    return moveAppointmentToNeedsRescheduleFlow(
+      {
+        prisma: this.prisma,
+        events: this.events,
+        notifications: this.notifications,
+      },
+      appointmentId,
+    );
   }
 }

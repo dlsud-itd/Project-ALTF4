@@ -81,13 +81,19 @@
         inputmode="numeric"
         pInputText
         formControlName="capacity"
-        (keydown)="['e', 'E', '+', '-', '.'].includes($event.key) && $event.preventDefault()"
         [min]="minCapacity()"
+        max="3"
         step="1"
+        placeholder="1 to 3"
+        (keydown)="['e', 'E', '+', '-', '.'].includes($event.key) && $event.preventDefault()"
       />
-      @if (hasCapacityError()) {
+      @if (hasCapacityBelowBookedError()) {
         <small class="field-error">
-          Capacity must be at least {{ minCapacity() }}.
+          Capacity cannot be lower than {{ bookedCount() }} booked appointment(s).
+        </small>
+      } @else if (hasCapacityError()) {
+        <small class="field-error">
+          Enter a capacity of 1, 2, or 3.
         </small>
       }
     </div>

@@ -44,6 +44,7 @@ export type HistoryFilterTab =
 const STATUS_TABS: readonly { value: HistoryFilterTab; label: string }[] = [
   { value: 'ALL', label: 'All' },
   { value: 'BOOKED', label: 'Booked' },
+  { value: 'NEEDS_RESCHEDULE', label: 'Needs Reschedule' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'NO_SHOW', label: 'No-show' },
   { value: 'CANCELLED', label: 'Cancelled' },
@@ -55,6 +56,8 @@ type TagSeverity =
 
 const STATUS_LABELS: Record<AppointmentDisplayStatus, string> = {
   BOOKED: 'Confirmed',
+  NEEDS_RESCHEDULE: 'Needs Reschedule',
+  RESCHEDULED: 'Rescheduled',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
   NO_SHOW: 'No Show',
@@ -63,6 +66,8 @@ const STATUS_LABELS: Record<AppointmentDisplayStatus, string> = {
 
 const STATUS_SEVERITIES: Record<AppointmentDisplayStatus, TagSeverity> = {
   BOOKED: 'success',
+  NEEDS_RESCHEDULE: 'warn',
+  RESCHEDULED: 'info',
   CANCELLED: 'danger',
   COMPLETED: 'info',
   NO_SHOW: 'secondary',
@@ -241,6 +246,14 @@ export class PatientBookingsHistoryComponent implements OnInit {
 
   isUpcoming(appt: PatientAppointment): boolean {
     return appt.status === 'BOOKED' && !appt.slot.isExpired;
+  }
+
+  canReschedule(appt: PatientAppointment): boolean {
+    return (
+      this.isUpcoming(appt) ||
+      (appt.status === 'NEEDS_RESCHEDULE' &&
+        this.displayStatus(appt) !== 'EXPIRED')
+    );
   }
 
   // Still marked booked after its time passed, with no recorded outcome.

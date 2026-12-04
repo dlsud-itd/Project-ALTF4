@@ -4,7 +4,12 @@ import {
   ErrorStateComponent,
   LoadingSkeletonComponent,
 } from '@shared/ui';
-import { QueueStatus, QueueTicketSummary, ServingTicket } from '@core/models';
+import {
+  MissedAppointmentItem,
+  QueueStatus,
+  QueueTicketSummary,
+  ServingTicket,
+} from '@core/models';
 import { Button } from 'primeng/button';
 
 @Component({
@@ -36,6 +41,8 @@ export class StaffQueuePanelComponent {
   readonly averageWaitMinutes = input<number | null>(null);
   readonly callNextClosedReason = input<string | null>(null);
   readonly waitingTickets = input.required<QueueTicketSummary[]>();
+  readonly missedAppointments = input<MissedAppointmentItem[]>([]);
+  readonly missedActionId = input<number | null>(null);
   readonly isStatsLoading = input.required<boolean>();
   readonly hasStatsError = input.required<boolean>();
 
@@ -44,6 +51,9 @@ export class StaffQueuePanelComponent {
   readonly markNoShow = output<void>();
   readonly cancelEntry = output<void>();
   readonly complete = output<void>();
+  readonly callMissedNow = output<MissedAppointmentItem>();
+  readonly carryOverMissed = output<MissedAppointmentItem>();
+  readonly sendRescheduleOffer = output<MissedAppointmentItem>();
   readonly retryStats = output<void>();
   onCallNext(): void {
     this.callNext.emit();

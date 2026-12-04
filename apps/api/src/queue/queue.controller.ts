@@ -7,10 +7,12 @@ import {
   Body,
   Request,
   ParseIntPipe,
+  Res,
   UseGuards,
   Sse,
   MessageEvent,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { Observable } from 'rxjs';
 import {
   ApiTags,
@@ -45,7 +47,12 @@ export class QueueController {
   })
   streamEvents(
     @Param('queueId', ParseIntPipe) queueId: number,
+    @Res({ passthrough: true }) res: Response,
   ): Observable<MessageEvent> {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     return this.queueService.getQueueEvents(queueId);
   }
 
@@ -243,5 +250,50 @@ export class QueueController {
     @Body() dto: UpdateEntryStatusDto,
   ) {
     return this.queueService.updateEntryStatus(queueId, entryId, dto);
+  }
+
+  @Post(':queueId/close')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(AccessRole.STAFF, AccessRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Close today queue for new check-ins and walk-ins' })
+  async closeQueue(@Param('queueId', ParseIntPipe) queueId: number) {
+    return this.queueService.closeQueue(queueId);
+  }
+
+  @Post(':queueId/missed/:appointmentId/call-now')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(AccessRole.STAFF, AccessRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Call a missed appointment patient immediately' })
+  async callMissedNow(
+    @Param('queueId', ParseIntPipe) queueId: number,
+    @Param('appointmentId', ParseIntPipe) appointmentId: number,
+    @Body() dto: CallNextDto,
+  ) {
+    return this.queueService.callMissedAppointmentNow(queueId, appointmentId, dto);
+  }
+
+  @Post(':queueId/missed/:appointmentId/carry-over')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(AccessRole.STAFF, AccessRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Carry over a missed patient to the next open slot today' })
+  async carryOverMissed(
+    @Param('appointmentId', ParseIntPipe) appointmentId: number,
+  ) {
+    return this.queueService.carryOverMissedAppointment(appointmentId);
+  }
+
+  @Post(':queueId/missed/:appointmentId/needs-reschedule')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(AccessRole.STAFF, AccessRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Move a missed patient to NEEDS_RESCHEDULE and notify them' })
+  async sendRescheduleOffer(
+    @Param('appointmentId', ParseIntPipe) appointmentId: number,
+  ) {
+    const moved = await this.queueService.sendRescheduleOfferForMissed(appointmentId);
+    return { moved };
   }
 }

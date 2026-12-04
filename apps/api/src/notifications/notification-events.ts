@@ -41,6 +41,9 @@ export interface NotificationContextByType {
   [NotificationType.BOOKING_CONFIRMATION]: AppointmentNotificationContext;
   [NotificationType.BOOKING_CANCELLATION]: AppointmentNotificationContext;
   [NotificationType.BOOKING_RESCHEDULE]: AppointmentNotificationContext;
+  [NotificationType.APPOINTMENT_DELAY]: AppointmentNotificationContext;
+  [NotificationType.NEEDS_RESCHEDULE]: AppointmentNotificationContext;
+  [NotificationType.RESCHEDULE_REMINDER]: AppointmentNotificationContext;
   [NotificationType.QUEUE_STATUS_UPDATE]: QueueNotificationContext;
   [NotificationType.APPROACHING_TURN]: ApproachingTurnContext;
   [NotificationType.QUEUE_CALL]: QueueCallContext;
@@ -128,6 +131,30 @@ export const NOTIFICATION_EVENT_RULES: {
       `Appointment rescheduled to ${appointmentDate} at ${appointmentTime}.`,
     staffMessage: ({ appointmentDate, appointmentTime }) =>
       `An appointment was rescheduled to ${appointmentDate} at ${appointmentTime}.`,
+    references: ({ appointmentId }) => ({ appointmentId }),
+  },
+  [NotificationType.APPOINTMENT_DELAY]: {
+    recipients: [NotificationRecipientRole.PATIENT],
+    referenceFields: ['appointmentId'],
+    title: 'Clinic running behind',
+    message: ({ appointmentTime }) =>
+      `The clinic is running behind today. Your ${appointmentTime} appointment may be pushed back. You will stay in the queue, and we'll notify you when you're about to be called.`,
+    references: ({ appointmentId }) => ({ appointmentId }),
+  },
+  [NotificationType.NEEDS_RESCHEDULE]: {
+    recipients: [NotificationRecipientRole.PATIENT],
+    referenceFields: ['appointmentId'],
+    title: 'Please reschedule your appointment',
+    message: ({ appointmentTime }) =>
+      `We're sorry, we couldn't attend to you at your scheduled time (${appointmentTime}). Your schedule has been moved. Please choose a new slot within 7 days. Your booking has not been lost.`,
+    references: ({ appointmentId }) => ({ appointmentId }),
+  },
+  [NotificationType.RESCHEDULE_REMINDER]: {
+    recipients: [NotificationRecipientRole.PATIENT],
+    referenceFields: ['appointmentId'],
+    title: 'Reschedule reminder',
+    message: () =>
+      'Reminder: you have 2 days left to choose a new schedule before your booking expires.',
     references: ({ appointmentId }) => ({ appointmentId }),
   },
   [NotificationType.QUEUE_STATUS_UPDATE]: {
@@ -236,6 +263,14 @@ export function buildNotificationPayload(
         recipientRole,
       );
     case NotificationType.BOOKING_RESCHEDULE:
+      return buildPayloadForEvent(
+        event,
+        NOTIFICATION_EVENT_RULES[event.type],
+        recipientRole,
+      );
+    case NotificationType.APPOINTMENT_DELAY:
+    case NotificationType.NEEDS_RESCHEDULE:
+    case NotificationType.RESCHEDULE_REMINDER:
       return buildPayloadForEvent(
         event,
         NOTIFICATION_EVENT_RULES[event.type],

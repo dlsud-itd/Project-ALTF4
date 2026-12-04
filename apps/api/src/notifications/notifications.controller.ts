@@ -7,9 +7,11 @@ import {
   Patch,
   Query,
   Request,
+  Res,
   Sse,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { Observable } from 'rxjs';
 import {
   ApiBearerAuth,
@@ -68,7 +70,12 @@ export class NotificationsController {
   })
   stream(
     @Request() request: { user: AuthenticatedUser },
+    @Res({ passthrough: true }) res: Response,
   ): Observable<MessageEvent> {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     return this.notificationsService.getUserNotificationStream(
       request.user.id,
       request.user.role as AccessRole,

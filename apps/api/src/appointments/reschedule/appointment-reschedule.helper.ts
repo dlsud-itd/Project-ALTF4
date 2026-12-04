@@ -60,9 +60,23 @@ export async function rescheduleAppointmentFlow(
       'You are not authorized to reschedule this appointment',
     );
   }
-  if (appointment.status !== AppointmentStatus.BOOKED) {
+  const isNeedsReschedule =
+    appointment.status === AppointmentStatus.NEEDS_RESCHEDULE;
+  if (
+    appointment.status !== AppointmentStatus.BOOKED &&
+    !isNeedsReschedule
+  ) {
     throw new BadRequestException(
-      'Only active booked appointments can be rescheduled',
+      'Only active or reschedule-eligible appointments can be rescheduled',
+    );
+  }
+  if (
+    isNeedsReschedule &&
+    appointment.rescheduleDeadline &&
+    appointment.rescheduleDeadline <= new Date()
+  ) {
+    throw new BadRequestException(
+      'The 7-day reschedule window for this booking has expired',
     );
   }
   if (dto.slotId === appointment.slotId) {
@@ -75,7 +89,7 @@ export async function rescheduleAppointmentFlow(
   try {
     slot = await prisma.$transaction(async (tx) => {
       // Lock the target slot row so concurrent bookings/reschedules serialize on capacity.
-      const lockedSlot = await lockAndValidateSlotTx(tx, dto.slotId, patientId);
+      const lockedSlot = await lockAndValidateSlotTx(tx, dto.slotId, patientId, true);
 
       const duplicateTime = await tx.appointment.findFirst({
         where: {
@@ -97,7 +111,14 @@ export async function rescheduleAppointmentFlow(
 
       await tx.appointment.update({
         where: { id: appointmentId },
-        data: { slotId: lockedSlot.id },
+        data: {
+          slotId: lockedSlot.id,
+          status: AppointmentStatus.BOOKED,
+          wasRescheduled: true,
+          rescheduleDeadline: null,
+          delayNotifiedAt: null,
+          rescheduleReminderSentAt: null,
+        },
       });
 
       return lockedSlot;
@@ -115,10 +136,7 @@ export async function rescheduleAppointmentFlow(
   // Cancel old date's queue entry and issue a new queue entry for the new slot
   try {
     const previousEntry = await prisma.queueEntry.findFirst({
-      where: {
-        appointmentId,
-        status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] },
-      },
+      where: { appointmentId },
       select: { reasonForVisit: true },
       orderBy: { queueNumber: 'desc' },
     });

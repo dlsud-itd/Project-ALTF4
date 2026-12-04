@@ -45,6 +45,7 @@ type TagSeverity = 'success' | 'warn' | 'danger' | 'info' | 'secondary';
 
 const STATUS_LABELS: Record<AppointmentStatus, string> = {
   BOOKED: 'Confirmed',
+  NEEDS_RESCHEDULE: 'Needs Reschedule',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
   NO_SHOW: 'No Show',
@@ -52,6 +53,7 @@ const STATUS_LABELS: Record<AppointmentStatus, string> = {
 
 const STATUS_SEVERITIES: Record<AppointmentStatus, TagSeverity> = {
   BOOKED: 'success',
+  NEEDS_RESCHEDULE: 'warn',
   CANCELLED: 'danger',
   COMPLETED: 'info',
   NO_SHOW: 'secondary',

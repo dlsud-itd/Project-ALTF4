@@ -22,17 +22,21 @@ import {
 } from '@core/services';
 import {
   AppointmentStatus,
+  MissedAppointmentItem,
   QueueStatus,
   QueueStatusResponse,
   QueueTicketSummary,
   ServingTicket,
 } from '@core/models';
+import { AppConfirmService } from '@core/services';
+import { getErrorMessage } from '@core/utils';
 import { NoticeVariant } from '@shared/ui';
 import { StaffDashboardQueueActions } from './staff-dashboard-queue-actions';
 import { StaffAppointmentRow } from '../data/staff-dashboard.data';
 
 const HTTP_NOT_FOUND = 404;
 const APPOINTMENT_REFRESH_INTERVAL_MS = 30_000;
+const SSE_POLL_FALLBACK_INTERVAL_MS = 12_000;
 const UPCOMING_APPOINTMENT_STATUS: AppointmentStatus = 'BOOKED';
 const NOTES_MAX_LENGTH = 500;
 const ROOM_MAX_LENGTH = 60;
@@ -68,6 +72,7 @@ export class StaffDashboardFacade {
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly queueService = inject(QueueService);
   private readonly sseService = inject(SseService);
+  private readonly confirmService = inject(AppConfirmService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
   readonly queueId = signal<number>(1);
@@ -77,6 +82,9 @@ export class StaffDashboardFacade {
   readonly gracePeriodMs = signal<number>(0);
   readonly waitingCount = signal<number>(0);
   readonly waitingTickets = signal<QueueTicketSummary[]>([]);
+  readonly missedAppointments = signal<MissedAppointmentItem[]>([]);
+  readonly isClosingQueue = signal<boolean>(false);
+  readonly missedActionId = signal<number | null>(null);
   readonly completedCount = signal<number>(0);
   readonly noShowCount = signal<number>(0);
   readonly averageWaitMinutes = signal<number | null>(null);
@@ -140,6 +148,13 @@ export class StaffDashboardFacade {
         this.loadAppointments();
         this.refreshClinicHours();
       });
+    interval(SSE_POLL_FALLBACK_INTERVAL_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((): void => {
+        if (!this.sseService.isConnected) {
+          this.loadQueueStatus();
+        }
+      });
     this.destroyRef.onDestroy(() => this.sseService.disconnect());
     this.destroyRef.onDestroy(() => this.clearNoticeTimer());
 
@@ -161,7 +176,11 @@ export class StaffDashboardFacade {
   }
 
   private listenForSseEvents(): void {
-    merge(this.sseService.queueUpdated$, this.sseService.queueCalled$)
+    merge(
+      this.sseService.queueUpdated$,
+      this.sseService.queueCalled$,
+      this.sseService.reconnected$,
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.loadQueueStatus();
@@ -277,6 +296,7 @@ export class StaffDashboardFacade {
         this.currentTicket.set(currentTicket);
         this.waitingCount.set(response.total_waiting ?? 0);
         this.waitingTickets.set(response.waiting_tickets ?? []);
+        this.missedAppointments.set(response.missed_appointments ?? []);
         this.completedCount.set(response.total_completed_today ?? 0);
         this.noShowCount.set(response.total_no_shows_today ?? 0);
         this.averageWaitMinutes.set(response.avg_wait_time_minutes ?? null);
@@ -425,6 +445,121 @@ export class StaffDashboardFacade {
 
   onConfirmStatusAction(): void {
     this.actions.onConfirmStatusAction();
+  }
+
+  onCloseQueue(): void {
+    if (!this.isQueueActive() || this.isClosingQueue()) {
+      return;
+    }
+    this.confirmService.confirmWarning({
+      header: 'Close Queue for Today',
+      message:
+        'Close the queue for new check-ins and walk-ins? Unserved patients will be moved to Needs Reschedule.',
+      acceptLabel: 'Close Queue',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.isClosingQueue.set(true);
+        this.queueService.closeQueue(this.queueId()).subscribe({
+          next: (res) => {
+            this.isClosingQueue.set(false);
+            this.isQueueActive.set(res.is_open);
+            this.loadQueueStatus();
+            this.loadAppointments();
+            this.showNotice(
+              res.message || 'The queue is closed for today.',
+              NoticeVariant.INFO,
+            );
+          },
+          error: (err: HttpErrorResponse) => {
+            this.isClosingQueue.set(false);
+            this.showNotice(
+              getErrorMessage(err, 'Could not close the queue.'),
+              NoticeVariant.ERROR,
+            );
+          },
+        });
+      },
+    });
+  }
+
+  onCallMissedNow(appt: MissedAppointmentItem): void {
+    if (this.missedActionId() !== null) return;
+    const room = this.callNextForm.controls.room.value.trim() || 'Counter 1';
+    const provider =
+      this.callNextForm.controls.provider.value.trim() || 'Dr. Maria Santos, MD';
+    this.missedActionId.set(appt.appointment_id);
+    this.queueService
+      .callMissedNow(this.queueId(), appt.appointment_id, { room, provider })
+      .subscribe({
+        next: () => {
+          this.missedActionId.set(null);
+          this.loadQueueStatus();
+          this.loadAppointments();
+          this.showNotice(
+            `Called ${appt.patient_name}.`,
+            NoticeVariant.SUCCESS,
+          );
+        },
+        error: (err: HttpErrorResponse) => {
+          this.missedActionId.set(null);
+          this.showNotice(
+            getErrorMessage(err, 'Could not call this patient now.'),
+            NoticeVariant.ERROR,
+          );
+        },
+      });
+  }
+
+  onCarryOverMissed(appt: MissedAppointmentItem): void {
+    if (this.missedActionId() !== null) return;
+    this.missedActionId.set(appt.appointment_id);
+    this.queueService
+      .carryOverMissed(this.queueId(), appt.appointment_id)
+      .subscribe({
+        next: (res) => {
+          this.missedActionId.set(null);
+          this.loadQueueStatus();
+          this.loadAppointments();
+          this.showNotice(
+            res.carriedOver
+              ? `${appt.patient_name} carried over to the next open slot today.`
+              : 'No open slot left today. Please send a reschedule offer instead.',
+            res.carriedOver ? NoticeVariant.SUCCESS : NoticeVariant.WARNING,
+          );
+        },
+        error: (err: HttpErrorResponse) => {
+          this.missedActionId.set(null);
+          this.showNotice(
+            getErrorMessage(err, 'Could not carry over appointment.'),
+            NoticeVariant.ERROR,
+          );
+        },
+      });
+  }
+
+  onSendRescheduleOffer(appt: MissedAppointmentItem): void {
+    if (this.missedActionId() !== null) return;
+    this.missedActionId.set(appt.appointment_id);
+    this.queueService
+      .sendRescheduleOffer(this.queueId(), appt.appointment_id)
+      .subscribe({
+        next: () => {
+          this.missedActionId.set(null);
+          this.loadQueueStatus();
+          this.loadAppointments();
+          this.showNotice(
+            `Reschedule offer sent to ${appt.patient_name}.`,
+            NoticeVariant.SUCCESS,
+          );
+        },
+        error: (err: HttpErrorResponse) => {
+          this.missedActionId.set(null);
+          this.showNotice(
+            getErrorMessage(err, 'Could not send reschedule offer.'),
+            NoticeVariant.ERROR,
+          );
+        },
+      });
   }
 
   onRetryAppointments(): void {

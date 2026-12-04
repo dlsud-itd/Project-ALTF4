@@ -36,8 +36,11 @@ describe('SlotsService – DTO validation', () => {
     });
     await expect(validate(invalidSlot)).resolves.not.toHaveLength(0);
     await expect(
-      validate(plainToInstance(CreateSlotDto, { clinicDate: '2026-11-12', startTime: '10:05', endTime: '10:45', capacity: 2 })),
+      validate(plainToInstance(CreateSlotDto, { clinicDate: '2026-11-12', startTime: '10:05', endTime: '10:45', capacity: 1 })),
     ).resolves.toHaveLength(0);
+    await expect(
+      validate(plainToInstance(CreateSlotDto, { clinicDate: '2026-11-12', startTime: '10:05', endTime: '10:45', capacity: 4 })),
+    ).resolves.not.toHaveLength(0);
   });
 
   it('rejects null values for optional update fields', async () => {
@@ -123,13 +126,13 @@ describe('SlotsService – CRUD', () => {
   });
 
   it('creates a slot after checking for overlaps', async () => {
-    const dto: CreateSlotDto = { clinicDate: '2026-11-12', startTime: '10:15', endTime: '10:45', capacity: 2 };
+    const dto: CreateSlotDto = { clinicDate: '2026-11-12', startTime: '10:15', endTime: '10:45', capacity: 1 };
     mockPrismaService.clinicSlot.findFirst.mockResolvedValue(null);
     mockPrismaService.clinicSlot.create.mockResolvedValue({ id: 4 });
 
     await expect(service.createSlot(dto)).resolves.toEqual({ message: 'Slot created successfully', id: 4 });
     expect(mockPrismaService.clinicSlot.create).toHaveBeenCalledWith({
-      data: { clinicDate: new Date('2026-11-12T00:00:00.000Z'), startTime: '10:15', endTime: '10:45', capacity: 2, isBookable: true },
+      data: { clinicDate: new Date('2026-11-12T00:00:00.000Z'), startTime: '10:15', endTime: '10:45', capacity: 1, isBookable: true },
     });
   });
 

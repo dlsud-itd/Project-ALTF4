@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { ALLOWED_SLOT_CAPACITIES } from '../common/clinic.constants';
 import { getManilaCalendarDate, isSlotPast } from '../common/is-slot-past.util';
 import { getSlotTimeError } from './clinic-hours.util';
 import { CreateSlotDto } from './dto/create-slot.dto';
@@ -98,6 +99,7 @@ export class SlotsService {
   }
 
   async createSlot(dto: CreateSlotDto) {
+    this.assertAllowedCapacity(dto.capacity);
     const clinicDate = toUtcDate(dto.clinicDate, 'clinicDate');
     await this.assertValidSlot(clinicDate, dto.startTime, dto.endTime);
 
@@ -135,13 +137,13 @@ export class SlotsService {
       throw new NotFoundException('Slot not found');
     }
 
-    if (
-      dto.capacity !== undefined &&
-      dto.capacity < existing.appointments.length
-    ) {
-      throw new ConflictException(
-        'Capacity cannot be lower than booked appointments',
-      );
+    if (dto.capacity !== undefined) {
+      this.assertAllowedCapacity(dto.capacity);
+      if (dto.capacity < existing.appointments.length) {
+        throw new ConflictException(
+          'Capacity cannot be lower than booked appointments',
+        );
+      }
     }
 
     const clinicDate =
@@ -179,6 +181,12 @@ export class SlotsService {
     return {
       message: 'Slot updated successfully',
     };
+  }
+
+  private assertAllowedCapacity(capacity: number): void {
+    if (!(ALLOWED_SLOT_CAPACITIES as readonly number[]).includes(capacity)) {
+      throw new BadRequestException('Capacity must be 1, 2, or 3');
+    }
   }
 
   private async assertValidSlot(

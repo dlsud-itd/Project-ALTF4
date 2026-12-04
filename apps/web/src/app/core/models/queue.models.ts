@@ -33,8 +33,20 @@ export type QueueStatusResponse = {
   // Staff only: why patients cannot be called now, or null when open.
   call_next_closed_reason?: string | null;
   avg_wait_time_minutes: number | null;
+  missed_appointments?: MissedAppointmentItem[];
   server_time: string;
   last_updated: string;
+};
+
+export type MissedAppointmentItem = {
+  appointment_id: number;
+  booking_id: string | null;
+  patient_name: string;
+  ticket_number: string | null;
+  queue_entry_id: number | null;
+  start_time: string;
+  end_time: string;
+  in_grace_period: boolean;
 };
 
 export type QueueTicketSummary = {
@@ -43,6 +55,8 @@ export type QueueTicketSummary = {
   status: QueueStatus;
   patient_name?: string | null;
   reason_for_visit?: string | null;
+  is_slot_ending_soon?: boolean;
+  slot_end_time?: string | null;
 };
 
 export type WalkInRequest = {

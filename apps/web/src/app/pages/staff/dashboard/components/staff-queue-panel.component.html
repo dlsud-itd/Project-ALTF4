@@ -6,8 +6,8 @@
     @if (!isQueueActive()) {
       <app-empty-state
         icon="pi-calendar-times"
-        title="No active queue today"
-        message="The queue opens when a clinic session starts."
+        title="The queue is closed for today"
+        message="No new check-ins or walk-ins are accepted. Unserved patients have been moved to Needs Reschedule."
       />
     } @else {
       @if (currentTicket(); as ticket) {
@@ -147,6 +147,11 @@
                   <strong class="patient-name">{{
                     ticket.patient_name || "Unnamed patient"
                   }}</strong>
+                  @if (ticket.is_slot_ending_soon) {
+                    <span class="slot-ending-warning" role="status">
+                      Slot ending soon
+                    </span>
+                  }
                 </div>
                 <span class="patient-reason">{{
                   ticket.reason_for_visit || "No reason provided"
@@ -170,6 +175,55 @@
             </li>
           }
         </ol>
+      }
+
+      @if (missedAppointments().length > 0) {
+        <div class="missed-section" aria-label="Missed or unserved booked patients">
+          <h4>Missed / Unserved ({{ missedAppointments().length }})</h4>
+          <ul class="missed-list">
+            @for (appt of missedAppointments(); track appt.appointment_id) {
+              <li class="missed-item">
+                <div class="missed-info">
+                  <strong>{{ appt.patient_name }}</strong>
+                  <span>
+                    {{ appt.start_time }}–{{ appt.end_time }}
+                    @if (appt.booking_id) {
+                      &bull; {{ appt.booking_id }}
+                    }
+                    @if (appt.in_grace_period) {
+                      &bull; Grace period
+                    }
+                  </span>
+                </div>
+                <div class="missed-actions">
+                  <p-button
+                    label="Call now"
+                    size="small"
+                    severity="primary"
+                    [disabled]="missedActionId() !== null"
+                    (onClick)="callMissedNow.emit(appt)"
+                  />
+                  <p-button
+                    label="Carry over"
+                    size="small"
+                    severity="secondary"
+                    [outlined]="true"
+                    [disabled]="missedActionId() !== null"
+                    (onClick)="carryOverMissed.emit(appt)"
+                  />
+                  <p-button
+                    label="Send reschedule offer"
+                    size="small"
+                    severity="warn"
+                    [outlined]="true"
+                    [disabled]="missedActionId() !== null"
+                    (onClick)="sendRescheduleOffer.emit(appt)"
+                  />
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
       }
     }
   </section>

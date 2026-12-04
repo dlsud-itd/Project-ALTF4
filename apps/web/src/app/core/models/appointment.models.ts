@@ -2,9 +2,12 @@ import { ClinicSlot } from './slot.models';
 import { QueueStatus } from './queue.models';
 
 export type AppointmentStatus =
-  'BOOKED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+  'BOOKED' | 'NEEDS_RESCHEDULE' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
 
-export type AppointmentDisplayStatus = AppointmentStatus | 'EXPIRED';
+export type AppointmentDisplayStatus =
+  | AppointmentStatus
+  | 'EXPIRED'
+  | 'RESCHEDULED';
 
 export type ReservedQueueEntry = {
   id?: number;
@@ -20,6 +23,8 @@ export type PatientAppointment = {
   id: number;
   status: AppointmentStatus;
   displayStatus?: AppointmentDisplayStatus;
+  wasRescheduled?: boolean;
+  rescheduleDeadline?: string | null;
   createdAt: string;
   archived?: boolean;
   bookingId?: string | null;
