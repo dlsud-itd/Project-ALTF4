@@ -26,6 +26,7 @@ import { Tag } from 'primeng/tag';
 import { PATIENT_APPOINTMENTS_REFRESH_INTERVAL_MS } from '@core/config/clinic.constants';
 import {
   PatientAppointmentsStore,
+  MaintenanceService,
   QueueService,
   selectActiveQueueEntries,
   SseService,
@@ -41,7 +42,7 @@ import {
   ErrorStateComponent,
   LoadingSkeletonComponent,
 } from '@shared/ui';
-import { isQueueNotStarted } from '@core/utils';
+import { describeClinicHours, isQueueNotStarted } from '@core/utils';
 
 type TagSeverity = 'success' | 'warn' | 'danger' | 'info' | 'secondary';
 
@@ -174,6 +175,10 @@ function isQueueNotFound(error: unknown): boolean {
   styleUrl: './queue.component.scss',
 })
 export class PatientQueueComponent implements OnInit {
+  private readonly maintenanceService = inject(MaintenanceService);
+  readonly operatingHours = computed(() =>
+    describeClinicHours(this.maintenanceService.clinicHours()),
+  );
   private readonly queueService = inject(QueueService);
   private readonly appointmentsStore = inject(PatientAppointmentsStore);
   private readonly sseService = inject(SseService);
@@ -443,7 +448,12 @@ export class PatientQueueComponent implements OnInit {
     return (
       !!entry.clinicDate &&
       !!entry.startTime &&
-      isQueueNotStarted(entry.clinicDate, entry.startTime)
+      isQueueNotStarted(
+        entry.clinicDate,
+        entry.startTime,
+        new Date(),
+        this.maintenanceService.clinicHours().openingTime,
+      )
     );
   }
 

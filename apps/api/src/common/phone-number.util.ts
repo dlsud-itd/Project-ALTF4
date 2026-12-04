@@ -1,10 +1,5 @@
 export const PH_MOBILE_E164_REGEX = /^\+639\d{9}$/;
 
-/**
- * Strips whitespace, hyphens, and parentheses and converts common Philippine
- * mobile formats (09XXXXXXXXX, 639XXXXXXXXX, +639XXXXXXXXX) into E.164 (+639XXXXXXXXX).
- * Returns the original trimmed value if it cannot be normalized so DTO validation fails cleanly.
- */
 export function normalizePhMobile(value: unknown): unknown {
   if (typeof value !== 'string') {
     return value;
@@ -44,9 +39,22 @@ export function isValidPhMobile(value: string | null | undefined): boolean {
   );
 }
 
-/**
- * Masks a phone number for safe logging (e.g., +639171234567 -> +63917***4567).
- */
+export function getPhPhoneLookupVariants(value: string): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  const normalized = normalizePhMobile(trimmed);
+  if (typeof normalized === 'string' && PH_MOBILE_E164_REGEX.test(normalized)) {
+    const local09 = `0${normalized.slice(3)}`;
+    const withoutPlus = normalized.slice(1);
+    return Array.from(new Set([normalized, local09, withoutPlus, trimmed]));
+  }
+
+  return [trimmed];
+}
+
 export function maskPhoneNumber(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length <= 7) {

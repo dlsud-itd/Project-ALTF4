@@ -1,11 +1,14 @@
 import {
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
+  OnInit,
   signal,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NavigationEnd,
@@ -16,7 +19,23 @@ import {
 } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { Button } from 'primeng/button';
+import { Tag } from 'primeng/tag';
+import { NotificationType } from '@core/models';
 import { AuthService } from '@core/services';
+import {
+  StaffNotificationTagSeverity,
+  staffNotificationLinkLabel,
+  staffNotificationRoute,
+  staffNotificationTypeSeverity,
+  StaffNotificationsStore,
+} from '../../pages/staff/notifications/staff-notifications.store';
+import {
+  AdminNotificationTagSeverity,
+  adminNotificationLinkLabel,
+  adminNotificationRoute,
+  adminNotificationTypeSeverity,
+  AdminNotificationsStore,
+} from '../../pages/admin/notifications/admin-notifications.store';
 
 const WALK_IN_ROUTE = '/staff/walk-in';
 const WALK_IN_TITLE = 'Walk-in';
@@ -28,10 +47,15 @@ const PAST_APPOINTMENTS_ROUTE = '/staff/past-appointments';
 const PAST_APPOINTMENTS_TITLE = 'Bookings history';
 const PAST_APPOINTMENTS_SUBTITLE =
   'Archive of all past patient consultations and appointment outcomes';
-const PROFILE_ROUTE = '/staff/profile';
-const PROFILE_TITLE = 'Staff Profile';
-const PROFILE_SUBTITLE =
-  'Manage clinic staff credentials, duty assignments, and station preferences';
+const SETTINGS_ROUTE = '/staff/settings';
+const SETTINGS_TITLE = 'Settings';
+const SETTINGS_SUBTITLE =
+  'Manage your display name, notifications, and account security';
+const NOTIFICATIONS_ROUTE = '/staff/notifications';
+const NOTIFICATIONS_TITLE = 'Notifications';
+const NOTIFICATIONS_SUBTITLE =
+  'Live updates on bookings, cancellations, and clinic queue activity';
+const MAX_BADGE_COUNT = 9;
 const DASHBOARD_ROUTE = '/staff/dashboard';
 const DASHBOARD_TITLE = 'Dashboard';
 const DASHBOARD_SUBTITLE = 'Walk-in queue with a 3-minute grace period';
@@ -53,6 +77,18 @@ const ADMIN_AUDIT_ROUTE = '/admin/audit-logs';
 const ADMIN_AUDIT_TITLE = 'Audit Trail';
 const ADMIN_AUDIT_SUBTITLE =
   'Immutable activity history and security operations';
+const ADMIN_REPORTS_ROUTE = '/admin/reports';
+const ADMIN_REPORTS_TITLE = 'Reports';
+const ADMIN_REPORTS_SUBTITLE =
+  'Generate, preview, and export clinic summaries, activity, and audit logs';
+const ADMIN_NOTIFICATIONS_ROUTE = '/admin/notifications';
+const ADMIN_NOTIFICATIONS_TITLE = 'Admin Notifications';
+const ADMIN_NOTIFICATIONS_SUBTITLE =
+  'Account lifecycle, clinic disruption, and system delivery alerts';
+const ADMIN_SETTINGS_ROUTE = '/admin/settings';
+const ADMIN_SETTINGS_TITLE = 'Settings';
+const ADMIN_SETTINGS_SUBTITLE =
+  'Manage your account details, notifications, security, and system maintenance';
 
 // Title and subtitle shown on the left of the desktop top bar.
 interface PageHeader {
@@ -64,14 +100,27 @@ interface PageHeader {
 @Component({
   selector: 'app-staff-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button, Tag, DatePipe],
   templateUrl: './staff-layout.component.html',
   styleUrl: './staff-layout.component.scss',
 })
-export class StaffLayoutComponent {
+export class StaffLayoutComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly staffNotificationsStore = inject(StaffNotificationsStore);
+  private readonly adminNotificationsStore = inject(AdminNotificationsStore);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  private readonly activeNotificationsStore = computed(() =>
+    this.isAdmin() ? this.adminNotificationsStore : this.staffNotificationsStore,
+  );
+  readonly notificationsRoute = computed((): string =>
+    this.isAdmin() ? ADMIN_NOTIFICATIONS_ROUTE : NOTIFICATIONS_ROUTE,
+  );
+  readonly settingsRoute = computed((): string =>
+    this.isAdmin() ? ADMIN_SETTINGS_ROUTE : SETTINGS_ROUTE,
+  );
 
   readonly staffName = computed(
     (): string => this.authService.currentUser()?.fullName ?? 'Staff Nurse',
@@ -122,6 +171,21 @@ export class StaffLayoutComponent {
     if (url.startsWith(ADMIN_AUDIT_ROUTE)) {
       return { title: ADMIN_AUDIT_TITLE, subtitle: ADMIN_AUDIT_SUBTITLE };
     }
+    if (url.startsWith(ADMIN_REPORTS_ROUTE)) {
+      return { title: ADMIN_REPORTS_TITLE, subtitle: ADMIN_REPORTS_SUBTITLE };
+    }
+    if (url.startsWith(ADMIN_NOTIFICATIONS_ROUTE)) {
+      return {
+        title: ADMIN_NOTIFICATIONS_TITLE,
+        subtitle: ADMIN_NOTIFICATIONS_SUBTITLE,
+      };
+    }
+    if (url.startsWith(ADMIN_SETTINGS_ROUTE)) {
+      return {
+        title: ADMIN_SETTINGS_TITLE,
+        subtitle: ADMIN_SETTINGS_SUBTITLE,
+      };
+    }
     if (url.startsWith(DASHBOARD_ROUTE)) {
       return { title: DASHBOARD_TITLE, subtitle: DASHBOARD_SUBTITLE };
     }
@@ -137,8 +201,11 @@ export class StaffLayoutComponent {
         subtitle: PAST_APPOINTMENTS_SUBTITLE,
       };
     }
-    if (url.startsWith(PROFILE_ROUTE)) {
-      return { title: PROFILE_TITLE, subtitle: PROFILE_SUBTITLE };
+    if (url.startsWith(SETTINGS_ROUTE)) {
+      return { title: SETTINGS_TITLE, subtitle: SETTINGS_SUBTITLE };
+    }
+    if (url.startsWith(NOTIFICATIONS_ROUTE)) {
+      return { title: NOTIFICATIONS_TITLE, subtitle: NOTIFICATIONS_SUBTITLE };
     }
     return null;
   });
@@ -158,6 +225,38 @@ export class StaffLayoutComponent {
   // page when expanded instead of pushing it aside.
   readonly isSidePanelOpen = signal<boolean>(false);
   private wasCollapsedBeforePanel = false;
+
+  readonly notifications = computed(() =>
+    this.activeNotificationsStore().notifications(),
+  );
+  readonly unreadCount = computed(() =>
+    this.activeNotificationsStore().unreadCount(),
+  );
+  readonly notificationsLoading = computed(() =>
+    this.activeNotificationsStore().isLoading(),
+  );
+  readonly notificationsError = computed(() =>
+    this.activeNotificationsStore().loadError(),
+  );
+  readonly notificationActionError = computed(() =>
+    this.activeNotificationsStore().actionError(),
+  );
+  readonly isNotificationsOpen = signal<boolean>(false);
+  readonly unreadLabel = computed((): string =>
+    this.unreadCount() > MAX_BADGE_COUNT
+      ? `${MAX_BADGE_COUNT}+`
+      : String(this.unreadCount()),
+  );
+
+  ngOnInit(): void {
+    const store = this.activeNotificationsStore();
+    store.load();
+    store.connectLiveUpdates();
+    this.destroyRef.onDestroy(() => {
+      this.staffNotificationsStore.disconnectLiveUpdates();
+      this.adminNotificationsStore.disconnectLiveUpdates();
+    });
+  }
 
   toggleMobileMenu(): void {
     this.isMobileMenuOpen.update((open: boolean): boolean => !open);
@@ -187,6 +286,7 @@ export class StaffLayoutComponent {
   }
 
   toggleProfileMenu(): void {
+    this.isNotificationsOpen.set(false);
     this.isProfileMenuOpen.update((open: boolean): boolean => !open);
   }
 
@@ -194,17 +294,68 @@ export class StaffLayoutComponent {
     this.isProfileMenuOpen.set(false);
   }
 
-  // Closes the profile dropdown on an outside click or the Escape key.
+  toggleNotifications(): void {
+    this.isProfileMenuOpen.set(false);
+    this.isNotificationsOpen.update((open: boolean): boolean => !open);
+  }
+
+  closeNotifications(): void {
+    this.isNotificationsOpen.set(false);
+  }
+
+  markNotificationRead(id: number): void {
+    this.activeNotificationsStore().markAsRead(id);
+  }
+
+  markNotificationUnread(id: number): void {
+    this.activeNotificationsStore().markAsUnread(id);
+  }
+
+  markAllNotificationsRead(): void {
+    this.activeNotificationsStore().markAllAsRead();
+  }
+
+  retryNotifications(): void {
+    this.activeNotificationsStore().load(true);
+  }
+
+  typeSeverity(
+    type: NotificationType,
+  ): StaffNotificationTagSeverity | AdminNotificationTagSeverity {
+    return this.isAdmin()
+      ? adminNotificationTypeSeverity(type)
+      : staffNotificationTypeSeverity(type);
+  }
+
+  routeFor(type: NotificationType): string | null {
+    return this.isAdmin()
+      ? adminNotificationRoute(type)
+      : staffNotificationRoute(type);
+  }
+
+  linkLabel(type: NotificationType): string {
+    return this.isAdmin()
+      ? adminNotificationLinkLabel(type)
+      : staffNotificationLinkLabel(type);
+  }
+
+  // Closes the profile/notifications dropdown on an outside click or Escape.
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
-    const menu = this.host.nativeElement.querySelector('.profile-menu');
-    if (menu && !menu.contains(event.target as Node)) {
+    const root = this.host.nativeElement;
+    const target = event.target as Node;
+    const menu = root.querySelector('.profile-menu');
+    const bell = root.querySelector('.notifications-menu');
+    if (menu && !menu.contains(target)) {
       this.closeProfileMenu();
+    }
+    if (bell && !bell.contains(target)) {
+      this.closeNotifications();
     }
 
     // With a side panel open, a click outside the sidebar collapses it again.
-    const sidebar = this.host.nativeElement.querySelector('.portal-sidebar');
-    if (this.isSidePanelOpen() && !sidebar?.contains(event.target as Node)) {
+    const sidebar = root.querySelector('.portal-sidebar');
+    if (this.isSidePanelOpen() && !sidebar?.contains(target)) {
       this.isCollapsed.set(true);
     }
   }
@@ -212,6 +363,7 @@ export class StaffLayoutComponent {
   @HostListener('document:keydown.escape')
   onEscape(): void {
     this.closeProfileMenu();
+    this.closeNotifications();
   }
 
   onLogout(): void {

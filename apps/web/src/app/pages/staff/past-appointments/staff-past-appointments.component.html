@@ -22,6 +22,11 @@
         (click)="setStatusFilter('CANCELLED')">
         <span>Cancelled</span>
       </button>
+
+      <button type="button" class="filter-tab" [class.active]="statusFilter() === 'EXPIRED'"
+        (click)="setStatusFilter('EXPIRED')">
+        <span>Expired</span>
+      </button>
     </div>
 
     <div class="toolbar-actions">
@@ -30,7 +35,7 @@
         <input
           pInputText
           type="text"
-          placeholder="Search patient or date..."
+          placeholder="Search patient, booking ID or date..."
           [ngModel]="searchQuery()"
           (ngModelChange)="onSearchChange($event)"
         />
@@ -68,6 +73,7 @@
             <span class="col-affiliation">Affiliation</span>
             <span class="col-date">Clinic Date</span>
             <span class="col-time">Time Slot</span>
+            <span class="col-booking">Booking ID</span>
             <span class="col-status">Status</span>
           </div>
 
@@ -91,8 +97,14 @@
                 <i class="pi pi-clock"></i>
                 <span>{{ formatTimeRange(appt.slot.startTime, appt.slot.endTime) }}</span>
               </div>
+              <div class="col-booking">
+                <span class="booking-tag">{{ bookingId(appt) }}</span>
+              </div>
               <div class="col-status">
-                <p-tag [value]="statusLabel(appt.status)" [severity]="statusSeverity(appt.status)" />
+                <p-tag
+                  [value]="statusLabel(appt.displayStatus ?? appt.status)"
+                  [severity]="statusSeverity(appt.displayStatus ?? appt.status)"
+                />
               </div>
             </li>
             }
@@ -120,7 +132,10 @@
                     </div>
                     <span class="card-patient-name">{{ appt.patient.fullName }}</span>
                   </div>
-                  <p-tag [value]="statusLabel(appt.status)" [severity]="statusSeverity(appt.status)" />
+                  <p-tag
+                    [value]="statusLabel(appt.displayStatus ?? appt.status)"
+                    [severity]="statusSeverity(appt.displayStatus ?? appt.status)"
+                  />
                 </div>
                 <div class="card-details">
                   <div class="detail-line">
@@ -131,6 +146,10 @@
                   <div class="detail-line">
                     <i class="pi pi-clock"></i>
                     <span>{{ formatTimeRange(appt.slot.startTime, appt.slot.endTime) }}</span>
+                  </div>
+                  <div class="detail-line">
+                    <i class="pi pi-ticket"></i>
+                    <span class="booking-tag">{{ bookingId(appt) }}</span>
                   </div>
                 </div>
               </div>

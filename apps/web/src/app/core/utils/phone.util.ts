@@ -25,6 +25,14 @@ export function normalizePhMobile(value: string): string {
   return trimmed;
 }
 
+/** The digits after a fixed +63, capped at 10, from whatever was typed or pasted. */
+export function toPhLocalDigits(value: string): string {
+  return value
+    .replace(/\D/g, '')
+    .replace(/^(63|0)/, '') // pasted or autofilled +63 / 09 numbers
+    .slice(0, 10);
+}
+
 export const phMobileValidator: ValidatorFn = (
   control: AbstractControl<string>,
 ): ValidationErrors | null => {

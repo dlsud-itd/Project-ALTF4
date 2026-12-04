@@ -46,7 +46,10 @@ export class AdminUpdateUserDto {
     description: 'Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX)',
   })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => normalizePhMobile(value))
+  @Transform(({ value }: { value: unknown }) => {
+    const normalized = normalizePhMobile(value);
+    return normalized === '' ? undefined : normalized;
+  })
   @IsString()
   @MaxLength(30)
   @Matches(PH_MOBILE_E164_REGEX, {

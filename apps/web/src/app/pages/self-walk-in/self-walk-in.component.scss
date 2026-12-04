@@ -1,0 +1,57 @@
+@import '../auth/auth-form.scss';
+
+.phone-input {
+  position: relative;
+  display: flex;
+
+  .phone-prefix {
+    position: absolute;
+    top: 50%;
+    left: 0.9rem;
+    transform: translateY(-50%);
+    font-weight: 600;
+    color: #043536;
+    pointer-events: none;
+  }
+}
+
+:host ::ng-deep .auth-page .phone-input input.p-inputtext {
+  width: 100%;
+  padding-left: 3.4rem;
+}
+
+@media (max-width: 767px) {
+  .phone-input .phone-prefix {
+    left: 0;
+  }
+
+  // As specific as the shared underlined-field rule, so the room for +63 stays.
+  :host ::ng-deep .auth-page:has(.auth-aside--compact-mobile) .auth-form .phone-input input.p-inputtext {
+    padding-left: 2.75rem;
+  }
+}
+
+.ticket {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.ticket-number {
+  color: #075a5b;
+  font-size: 3.5rem;
+  line-height: 1.1;
+}
+
+.ticket-status {
+  margin: 0;
+  font-weight: 700;
+  color: #043536;
+}
+
+.ticket-copy {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}

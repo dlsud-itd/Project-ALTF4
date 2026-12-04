@@ -134,4 +134,25 @@ describe('StaffDashboardComponent consultation actions', () => {
       (fixture.nativeElement as HTMLElement).querySelector('.stats-grid'),
     ).toBeTruthy();
   });
+
+  it('shows the expired booking message when completing an expired booking', () => {
+    spyOnQueueUpdate().and.returnValue(
+      throwError(() =>
+        conflictError(
+          'BOOKING_EXPIRED',
+          'This booking has expired and can no longer be called or completed.',
+        ),
+      ),
+    );
+    component.dashboard.onComplete();
+    component.dashboard.onConfirmComplete();
+    fixture.detectChanges();
+
+    expect(component.dashboard.isCompleteDialogOpen()).toBeTrue();
+    expect(
+      queryDashboardDocument('.dialog-form [role="alert"]')?.textContent,
+    ).toContain(
+      'This booking has expired and can no longer be called or completed.',
+    );
+  });
 });

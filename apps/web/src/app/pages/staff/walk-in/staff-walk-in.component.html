@@ -1,4 +1,4 @@
-<header class="page-top">
+  <header class="page-top">
   <div class="welcome-banner">
     <h2>Walk-in</h2>
     <p>Create a ticket for a patient who is on site</p>
@@ -8,6 +8,9 @@
 <div class="walk-in-page">
   <section class="queue-panel" aria-labelledby="walk-in-title">
     <h3 id="walk-in-title">New walk-in</h3>
+    @if (isBeforeOpening()) {
+      <p class="opening-notice" role="status">{{ clinicOpeningMessage() }}</p>
+    }
     @if (queueError()) {
       <p class="form-error" role="alert">{{ queueError() }}</p>
       <p-button
@@ -19,114 +22,148 @@
       />
     }
     <form [formGroup]="walkInForm" (ngSubmit)="onGenerateQueueNumber()">
-      <label for="walk-in-name">Name <span>(required)</span></label>
-      <input
-        id="walk-in-name"
-        type="text"
-        formControlName="name"
-        placeholder="e.g. Juan Dela Cruz"
-        autocomplete="off"
-      />
-      @if (
-        walkInForm.controls.name.touched && walkInForm.controls.name.invalid
-      ) {
-        <small class="field-error">
-          Enter 2–60 characters using letters, spaces, hyphens, or apostrophes.
-        </small>
-      }
+      <div class="form-field">
+        <label for="walk-in-name">Name<span class="required-asterisk" aria-hidden="true">*</span></label>
+        <input
+          id="walk-in-name"
+          type="text"
+          formControlName="name"
+          placeholder="e.g. Juan Dela Cruz"
+          autocomplete="off"
+          required
+        />
+        @if (
+          walkInForm.controls.name.touched && walkInForm.controls.name.invalid
+        ) {
+          <small class="field-error">
+            Enter 2–60 characters using letters, spaces, hyphens, or apostrophes.
+          </small>
+        }
+      </div>
 
-      <label for="walk-in-phone">Mobile number <span>(required)</span></label>
-      <input
-        id="walk-in-phone"
-        type="tel"
-        formControlName="phoneNumber"
-        placeholder="e.g. 09171234567"
-        maxlength="30"
-        autocomplete="off"
-      />
-      @if (
-        walkInForm.controls.phoneNumber.touched &&
-        walkInForm.controls.phoneNumber.invalid
-      ) {
-        <small class="field-error">
-          @if (walkInForm.controls.phoneNumber.hasError('required')) {
-            A mobile number is required.
-          } @else {
-            Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).
-          }
-        </small>
-      }
+      <div class="form-field">
+        <label for="walk-in-phone">Mobile number<span class="required-asterisk" aria-hidden="true">*</span></label>
+        <div class="phone-input">
+          <span class="phone-prefix" aria-hidden="true">+63</span>
+          <input
+            id="walk-in-phone"
+            type="tel"
+            inputmode="numeric"
+            placeholder="9171234567"
+            autocomplete="off"
+            required
+            [value]="walkInForm.controls.phoneNumber.value.replace('+63', '')"
+            (input)="onPhoneInput($event)"
+            (blur)="walkInForm.controls.phoneNumber.markAsTouched()"
+          />
+        </div>
+        @if (
+          walkInForm.controls.phoneNumber.touched &&
+          walkInForm.controls.phoneNumber.invalid
+        ) {
+          <small class="field-error">
+            @if (walkInForm.controls.phoneNumber.hasError('required')) {
+              A mobile number is required.
+            } @else {
+              Enter a 10-digit mobile number starting with 9.
+            }
+          </small>
+        }
+      </div>
 
-      <label for="walk-in-reason">Visit reason <span>(required)</span></label>
-      <textarea
-        id="walk-in-reason"
-        formControlName="reasonForVisit"
-        maxlength="200"
-        rows="2"
-        placeholder="Visit reason"
-      ></textarea>
-      @if (
-        walkInForm.controls.reasonForVisit.touched &&
-        walkInForm.controls.reasonForVisit.invalid
-      ) {
-        <small class="field-error">
-          @if (walkInForm.controls.reasonForVisit.hasError('required')) {
-            A visit reason is required.
-          } @else {
-            Enter a visit reason of up to 200 characters.
-          }
+      <div class="form-field">
+        <label for="walk-in-email">Email <span>(optional)</span></label>
+        <input
+          id="walk-in-email"
+          type="email"
+          formControlName="email"
+          placeholder="e.g. juan@dlsud.edu.ph"
+          autocomplete="off"
+        />
+        <small class="field-hint">
+          Optional. Send queue updates to this email address.
         </small>
-      }
+        @if (
+          walkInForm.controls.email.touched && walkInForm.controls.email.invalid
+        ) {
+          <small class="field-error">
+            Enter a valid email address.
+          </small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="walk-in-reason">Visit reason<span class="required-asterisk" aria-hidden="true">*</span></label>
+        <textarea
+          id="walk-in-reason"
+          formControlName="reasonForVisit"
+          maxlength="200"
+          rows="2"
+          placeholder="Visit reason"
+          required
+        ></textarea>
+        @if (
+          walkInForm.controls.reasonForVisit.touched &&
+          walkInForm.controls.reasonForVisit.invalid
+        ) {
+          <small class="field-error">
+            @if (walkInForm.controls.reasonForVisit.hasError('required')) {
+              A visit reason is required.
+            } @else {
+              Enter a visit reason of up to 200 characters.
+            }
+          </small>
+        }
+      </div>
 
       @if (walkInError()) {
         <p class="form-error" role="alert">{{ walkInError() }}</p>
       }
-      <p-button
-        type="submit"
-        label="Get ticket"
-        icon="pi pi-ticket"
-        severity="info"
-        [loading]="isGeneratingQueue()"
-        [disabled]="walkInForm.invalid || isGeneratingQueue() || isLoadingQueue() || queueId() === null"
-      />
+      <div class="form-actions">
+        <p-button
+          type="submit"
+          label="Get ticket"
+          icon="pi pi-ticket"
+          severity="info"
+          [loading]="isGeneratingQueue()"
+          [disabled]="isBeforeOpening() || walkInForm.invalid || isGeneratingQueue() || isLoadingQueue() || queueId() === null"
+        />
+      </div>
     </form>
   </section>
 
-  <section
-    class="ticket-card"
-    aria-live="polite"
-    aria-labelledby="ticket-title"
-  >
-    @if (issuedTicket(); as ticket) {
-      <div class="ticket-content">
-        <h3 id="ticket-title">Walk-in ticket</h3>
-        <strong class="ticket-number">#{{ ticket.ticketNumber }}</strong>
-        <div class="ticket-details">
-          <p class="ticket-patient">{{ ticket.patientName }}</p>
-          <p class="ticket-reason">
-            {{ ticket.visitReason || "No reason provided" }}
-          </p>
-          <p class="ticket-issued">
-            Issued {{ ticket.issuedAt | date: "MMM d, y, h:mm a" }}
-          </p>
-          <span class="ticket-status">{{
-            ticket.status === QueueStatus.WAITING ? "Waiting" : ticket.status
-          }}</span>
+  <div class="walk-in-secondary">
+    <section
+      class="ticket-card"
+      aria-live="polite"
+      aria-labelledby="ticket-title"
+    >
+      @if (issuedTicket(); as ticket) {
+        <div class="ticket-content">
+          <h3 id="ticket-title">Walk-in ticket</h3>
+          <strong class="ticket-number">#{{ ticket.ticketNumber }}</strong>
+          <div class="ticket-details">
+            <p class="ticket-patient">{{ ticket.patientName }}</p>
+            <p class="ticket-reason">
+              {{ ticket.visitReason || "No reason provided" }}
+            </p>
+            <p class="ticket-issued">
+              Issued {{ ticket.issuedAt | date: "MMM d, y, h:mm a" }}
+            </p>
+            <span class="ticket-status">{{
+              ticket.status === QueueStatus.WAITING ? "Waiting" : ticket.status
+            }}</span>
+          </div>
         </div>
-        <p-button
-          type="button"
-          label="New walk-in"
-          icon="pi pi-plus"
-          [outlined]="true"
-          (onClick)="onNewWalkIn()"
-        />
-      </div>
-    } @else {
-      <div class="ticket-placeholder">
-        <i class="pi pi-ticket" aria-hidden="true"></i>
-        <h3 id="ticket-title">Ticket will appear here</h3>
-        <p>Create a walk-in ticket to see its details.</p>
-      </div>
-    }
-  </section>
+      } @else {
+        <div class="ticket-placeholder">
+          <i class="pi pi-ticket" aria-hidden="true"></i>
+          <h3 id="ticket-title">Ticket will appear here</h3>
+          <p>Create a walk-in ticket to see its details.</p>
+        </div>
+      }
+    </section>
+
+    <app-walk-in-qr class="qr-section" />
+  </div>
 </div>

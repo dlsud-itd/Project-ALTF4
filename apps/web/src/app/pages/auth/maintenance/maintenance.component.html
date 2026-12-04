@@ -1,0 +1,28 @@
+<div class="auth-page">
+  <aside class="auth-aside auth-aside--compact-mobile">
+    <app-auth-brand />
+  </aside>
+
+  <app-auth-card title="System Under Maintenance">
+    <div class="maintenance-body">
+      <div class="maintenance-icon" aria-hidden="true">
+        <i class="pi pi-wrench"></i>
+      </div>
+      <p class="maintenance-copy">
+        ClinicQueue is temporarily paused while administrators perform system maintenance.
+        Patient and staff access will resume shortly.
+      </p>
+      <div class="maintenance-actions">
+        <p-button
+          type="button"
+          label="Check Status Again"
+          icon="pi pi-refresh"
+          [loading]="checking()"
+          [disabled]="checking()"
+          (onClick)="recheckStatus()"
+        />
+        <a class="admin-link" routerLink="/login">Administrator Sign In</a>
+      </div>
+    </div>
+  </app-auth-card>
+</div>

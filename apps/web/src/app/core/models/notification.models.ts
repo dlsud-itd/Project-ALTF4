@@ -6,6 +6,9 @@ export type NotificationType =
   | 'APPROACHING_TURN'
   | 'QUEUE_CALL'
   | 'APPOINTMENT_REMINDER'
+  | 'ADMIN_ACCOUNT_EVENT'
+  | 'ADMIN_CLINIC_DISRUPTION'
+  | 'ADMIN_SYSTEM_ALERT'
   | 'GENERAL';
 
 export type PatientNotification = {

@@ -18,13 +18,18 @@ describe('SessionTimeoutService', () => {
       'logout',
       'clearSession',
       'getProfile',
+      'hydrateSession',
     ]);
     authServiceSpy.logout.and.returnValue(of(undefined));
     authServiceSpy.getProfile.and.returnValue(of({} as any));
+    authServiceSpy.hydrateSession.and.returnValue(of(null));
 
     sseServiceSpy = jasmine.createSpyObj('SseService', ['disconnect']);
-    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+    routerSpy = jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl'], {
+      url: '/patient/dashboard',
+    });
     routerSpy.navigate.and.returnValue(Promise.resolve(true));
+    routerSpy.navigateByUrl.and.returnValue(Promise.resolve(true));
 
     TestBed.configureTestingModule({
       providers: [
@@ -152,6 +157,30 @@ describe('SessionTimeoutService', () => {
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
       queryParams: { reason: 'session_terminated' },
     });
+  });
+
+  it('re-hydrates session and redirects on cross-tab user switch', () => {
+    authServiceSpy.hydrateSession.and.returnValue(
+      of({
+        id: 2,
+        fullName: 'Staff User',
+        email: 'staff@dlsud.edu.ph',
+        role: 'STAFF',
+        isActive: true,
+      }),
+    );
+
+    const storageEvent = new StorageEvent('storage', {
+      key: 'clinicqueue_token',
+      newValue: 'staff-token',
+      oldValue: 'patient-token',
+    });
+    window.dispatchEvent(storageEvent);
+
+    expect(authServiceSpy.clearSession).not.toHaveBeenCalled();
+    expect(sseServiceSpy.disconnect).toHaveBeenCalled();
+    expect(authServiceSpy.hydrateSession).toHaveBeenCalled();
+    expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/staff');
   });
 });
 

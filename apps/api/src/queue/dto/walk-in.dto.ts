@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsEmail,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -64,4 +65,18 @@ export class WalkInDto {
   @IsNotEmpty()
   @MaxLength(200)
   reasonForVisit!: string;
+
+  @ApiPropertyOptional({
+    example: 'patient@dlsud.edu.ph',
+    description: 'Optional email address for walk-in queue notifications',
+  })
+  @Transform(({ value }: { value: unknown }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim().toLowerCase();
+    return trimmed === '' ? undefined : trimmed;
+  })
+  @IsOptional()
+  @IsEmail({}, { message: 'email must be a valid email address' })
+  @MaxLength(255)
+  email?: string;
 }

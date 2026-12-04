@@ -3,12 +3,15 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { getManilaCalendarDate, isSlotPast } from '../common/is-slot-past.util';
+import { getSlotTimeError } from './clinic-hours.util';
 import { CreateSlotDto } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
+import { SlotBlockingService } from './slot-blocking.service';
 import { SlotGenerationService } from './slot-generation.service';
 import { toUtcDate } from './slot-date.util';
 
@@ -23,6 +26,7 @@ export class SlotsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly slotGeneration: SlotGenerationService,
+    @Optional() private readonly slotBlocking?: SlotBlockingService,
   ) {}
 
   async findSlots(from?: string, to?: string, availableOnly = false) {
@@ -146,7 +150,13 @@ export class SlotsService {
         : existing.clinicDate;
     const startTime = dto.startTime ?? existing.startTime;
     const endTime = dto.endTime ?? existing.endTime;
-    await this.assertValidSlot(clinicDate, startTime, endTime, id);
+    // Slots made under earlier clinic hours stay editable while their times do.
+    const isMoved =
+      startTime !== existing.startTime ||
+      endTime !== existing.endTime ||
+      dto.clinicDate !== undefined &&
+        dto.clinicDate !== existing.clinicDate.toISOString().slice(0, 10);
+    await this.assertValidSlot(clinicDate, startTime, endTime, id, isMoved);
 
     const updateData: Prisma.ClinicSlotUpdateInput = {
       ...(dto.clinicDate !== undefined && { clinicDate }),
@@ -161,6 +171,11 @@ export class SlotsService {
       data: updateData,
     });
 
+    // Blocking a slot via PATCH /slots/:id cancels active bookings without rescheduling and notifies patients.
+    if (dto.isBookable === false && existing.isBookable && this.slotBlocking) {
+      await this.slotBlocking.setSlotBlocked(id, true);
+    }
+
     return {
       message: 'Slot updated successfully',
     };
@@ -171,9 +186,17 @@ export class SlotsService {
     startTime: string,
     endTime: string,
     excludeId?: number,
+    checkHours = true,
   ): Promise<void> {
     if (endTime <= startTime) {
       throw new BadRequestException('endTime must be later than startTime');
+    }
+    if (checkHours) {
+      const hours = await this.slotGeneration.getClinicHours();
+      const problem = getSlotTimeError(startTime, endTime, hours);
+      if (problem) {
+        throw new BadRequestException(problem);
+      }
     }
 
     const overlapping = await this.prisma.clinicSlot.findFirst({

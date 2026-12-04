@@ -17,6 +17,7 @@ import { Tag } from 'primeng/tag';
 import { catchError, merge, of, Subject, switchMap } from 'rxjs';
 import {
   AuthService,
+  MaintenanceService,
   AppointmentsService,
   QueueService,
   PatientAppointmentsStore,
@@ -28,6 +29,7 @@ import {
   QueueStatusResponse,
 } from '@core/models';
 import {
+  bySlotTime,
   formatTime12h,
   formatTimeRange,
   getErrorMessage,
@@ -74,6 +76,7 @@ const STATUS_SEVERITIES: Record<AppointmentStatus, TagSeverity> = {
   styleUrl: './patient-dashboard.component.scss',
 })
 export class PatientDashboardComponent implements OnInit {
+  private readonly maintenanceService = inject(MaintenanceService);
   private readonly authService = inject(AuthService);
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly queueService = inject(QueueService);
@@ -100,7 +103,9 @@ export class PatientDashboardComponent implements OnInit {
   // Set until the queue starts, so no position or wait is shown yet.
   readonly reservedFor = computed((): string | null => {
     const slot = this.activeQueueEntry()?.slot;
-    return slot && isQueueNotStarted(slot.clinicDate, slot.startTime)
+    const openingTime = this.maintenanceService.clinicHours().openingTime;
+    return slot &&
+      isQueueNotStarted(slot.clinicDate, slot.startTime, new Date(), openingTime)
       ? `${this.formatClinicDate(slot.clinicDate)}, ${this.formatTime(slot.startTime)}`
       : null;
   });
@@ -127,10 +132,12 @@ export class PatientDashboardComponent implements OnInit {
 
   // Computed subsets
   readonly upcomingAppointments = computed((): PatientAppointment[] => {
-    return this.appointments().filter(
-      (a: PatientAppointment): boolean =>
-        a.status === 'BOOKED' && !a.slot.isExpired,
-    );
+    return this.appointments()
+      .filter(
+        (a: PatientAppointment): boolean =>
+          a.status === 'BOOKED' && !a.slot.isExpired,
+      )
+      .sort(bySlotTime);
   });
 
   ngOnInit(): void {
@@ -228,7 +235,12 @@ export class PatientDashboardComponent implements OnInit {
   }
 
   isAwaitingQueue(slot: PatientAppointment['slot']): boolean {
-    return isQueueNotStarted(slot.clinicDate, slot.startTime);
+    return isQueueNotStarted(
+      slot.clinicDate,
+      slot.startTime,
+      new Date(),
+      this.maintenanceService.clinicHours().openingTime,
+    );
   }
 
   formatClinicDate(dateStr: string): string {

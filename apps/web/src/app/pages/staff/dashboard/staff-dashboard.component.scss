@@ -154,6 +154,11 @@ $transition-speed: 180ms;
   color: #b42318;
 }
 
+.stats-grid .stat-card .stat-icon.neutral {
+  background: #f1f3f5;
+  color: #4b5563;
+}
+
 .stats-grid .stat-card .stat-body {
   position: relative;
   z-index: 1;
@@ -189,6 +194,10 @@ $transition-speed: 180ms;
 
 .stats-grid .stat-card .stat-number.danger {
   color: #b42318;
+}
+
+.stats-grid .stat-card .stat-number.neutral {
+  color: #4b5563;
 }
 
 @include bp.below-tablet {
@@ -460,18 +469,19 @@ $transition-speed: 180ms;
 }
 
 // On wide desktops the queue controls sit in the layout header, just left of
-// the avatar. Narrower screens keep them in a row under the header so they do
-// not collide with the title.
+// the notification bell and avatar. Narrower screens keep them in a row under
+// the header so they do not collide with the title.
 $header-height: 88px;
 $header-side-padding: 2rem;
 $header-avatar-width: 44px;
+$header-bell-width: 44px;
 $header-gap: 0.75rem;
 
-@media (min-width: 1320px) {
+@media (min-width: 1200px) {
   .page-top {
     position: absolute;
     top: 0;
-    right: calc(#{$header-side-padding} + #{$header-avatar-width} + #{$header-gap});
+    right: calc(#{$header-side-padding} + #{$header-avatar-width} + #{$header-bell-width} + (#{$header-gap} * 2));
     width: auto;
     max-width: none;
     height: $header-height;
@@ -483,11 +493,6 @@ $header-gap: 0.75rem;
 // Stat cards: a vertical stack in the right column, beside the queue panel.
 .stats-grid {
   grid-template-columns: 1fr;
-}
-
-// Stat cards: dark green with white text, closer to the header.
-.dashboard-page {
-  padding-top: 0.875rem;
 }
 
 .stats-grid .stat-card {
@@ -505,26 +510,37 @@ $header-gap: 0.75rem;
   .stat-number.primary,
   .stat-number.success,
   .stat-number.warning,
-  .stat-number.danger {
+  .stat-number.danger,
+  .stat-number.neutral {
     color: #ffffff;
   }
-}
-
-// Tighter gap under the header: an empty notice slot does not take a grid row.
-.dashboard-page {
-  padding-top: 0.5rem;
 }
 
 .dashboard-page > app-notice:not(:has(*)) {
   display: none;
 }
 
-// Content sits a little further left and a little higher on desktop.
+// Align the dashboard cleanly with the header and layout edges on desktop.
 @include bp.from-tablet {
+  .page-top {
+    width: calc(100% - 2rem);
+    max-width: none;
+    margin: 0.75rem 1rem 0;
+  }
+
   .dashboard-page {
-    width: calc(100% - 3rem);
-    margin: -0.5rem auto 0 1rem;
-    padding-top: 0;
+    width: calc(100% - 2rem);
+    max-width: none;
+    margin: 0.75rem 1rem 0;
+    padding: 0 0 2rem;
+    grid-template-columns: minmax(0, 1fr) minmax(11.5rem, 13.5rem);
+  }
+}
+
+@media (min-width: 1200px) {
+  .page-top {
+    width: auto;
+    margin: 0;
   }
 }
 
@@ -558,12 +574,5 @@ $header-gap: 0.75rem;
 
   .stat-number {
     font-size: 1.6rem;
-  }
-}
-
-// Stat cards sit closer to the right edge of the page on desktop.
-@include bp.from-tablet {
-  .dashboard-page > .stats-column {
-    margin-right: -1.5rem;
   }
 }

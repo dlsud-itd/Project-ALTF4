@@ -13,7 +13,7 @@ import {
   ViewToggleComponent,
   DataViewMode,
 } from '@shared/ui';
-import { getErrorMessage } from '@core/utils';
+import { getErrorMessage, toDateParam } from '@core/utils';
 
 type ActionCategory = 'ALL' | 'USER' | 'APPOINTMENT' | 'QUEUE';
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
@@ -58,6 +58,8 @@ export class AdminAuditLogsComponent implements OnInit {
 
   // Filters & layout
   readonly searchQuery = signal<string>('');
+  readonly dateFrom = signal<string>('');
+  readonly dateTo = signal<string>('');
   readonly categoryFilter = signal<ActionCategory>('ALL');
   readonly viewMode = signal<DataViewMode>('table');
   readonly expandedLogId = signal<number | null>(null);
@@ -77,6 +79,15 @@ export class AdminAuditLogsComponent implements OnInit {
       list = list.filter((l) => l.action.includes('APPOINTMENT'));
     } else if (category === 'QUEUE') {
       list = list.filter((l) => l.action.includes('QUEUE'));
+    }
+
+    const from = this.dateFrom();
+    const to = this.dateTo();
+    if (from || to) {
+      list = list.filter((l) => {
+        const day = toDateParam(new Date(l.occurredAt));
+        return (!from || day >= from) && (!to || day <= to);
+      });
     }
 
     if (query) {
@@ -131,6 +142,17 @@ export class AdminAuditLogsComponent implements OnInit {
   onSearchChange(query: string): void {
     this.searchQuery.set(query);
     this.first.set(0);
+  }
+
+  setDateRange(from: string, to: string): void {
+    this.dateFrom.set(from);
+    this.dateTo.set(to);
+    this.first.set(0);
+  }
+
+  // Opens the browser calendar when any part of the date pill is clicked.
+  openCalendar(input: HTMLInputElement): void {
+    input.showPicker?.();
   }
 
   toggleExpand(id: number): void {

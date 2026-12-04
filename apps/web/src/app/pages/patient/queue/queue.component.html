@@ -12,6 +12,7 @@
     <p-button
       class="refresh-button"
       label="Refresh"
+      ariaLabel="Refresh queue"
       icon="pi pi-refresh"
       [loading]="isRefreshing()"
       (onClick)="onRefresh()"
@@ -284,7 +285,7 @@
                 <i class="pi pi-clock"></i>
                 <div>
                   <strong>Operating Hours</strong>
-                  <p>Monday &ndash; Friday: 8:00 AM &ndash; 5:00 PM</p>
+                  <p>Monday &ndash; Friday: {{ operatingHours() }}</p>
                 </div>
               </li>
               <li>

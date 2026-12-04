@@ -43,12 +43,14 @@
         />
       } @else {
         <p-message
-          severity="info"
+          [severity]="form.controls.isBlocked.value ? 'warn' : 'info'"
           [text]="
-            upcomingSlotCount() +
-            ' upcoming slot(s) affected. ' +
-            bookedCount() +
-            ' booked seat(s) will receive a reschedule notification.'
+            form.controls.isBlocked.value
+              ? upcomingSlotCount() +
+                ' upcoming slot(s) affected. ' +
+                bookedCount() +
+                ' active appointment(s) will be cancelled and notified to schedule on another time or day.'
+              : upcomingSlotCount() + ' upcoming slot(s) will be reopened for booking.'
           "
         />
       }
@@ -77,6 +79,7 @@
       />
       <p-button
         [label]="form.controls.isBlocked.value ? 'Block day' : 'Reopen day'"
+        [severity]="form.controls.isBlocked.value ? 'danger' : 'primary'"
         type="submit"
         [loading]="isSaving()"
       />

@@ -8,29 +8,32 @@ import {
   LoginComponent,
   RegisterComponent,
   ForgotPasswordComponent,
+  VerifyEmailComponent,
+  MaintenanceComponent,
+  SettingsComponent,
   PatientDashboardComponent,
   BookingsComponent,
   PatientBookingsHistoryComponent,
-  PatientProfileComponent,
   PatientQueueComponent,
   PatientNotificationsComponent,
+  SelfWalkInComponent,
   StaffDashboardComponent,
   StaffWalkInComponent,
   StaffScheduleComponent,
   StaffPastAppointmentsComponent,
-  StaffProfileComponent,
+  StaffNotificationsComponent,
   AdminDashboardComponent,
   AdminUsersComponent,
   AdminAppointmentsComponent,
   AdminAuditLogsComponent,
+  AdminReportsComponent,
+  AdminNotificationsComponent,
 } from '@pages';
 import { authGuard, guestGuard, roleGuard } from '@core/guards';
 
 export const routes: Routes = [
-  // Default landing page
   { path: '', redirectTo: 'login', pathMatch: 'full' },
 
-  // Sign In & Register pages (only accessible for unauthenticated guests)
   {
     path: '',
     component: AuthLayoutComponent,
@@ -50,6 +53,20 @@ export const routes: Routes = [
         component: ForgotPasswordComponent,
         canActivate: [guestGuard],
       },
+      {
+        path: 'verify-email',
+        component: VerifyEmailComponent,
+        canActivate: [guestGuard],
+      },
+      // Opened by scanning the clinic's daily QR code. No account needed.
+      {
+        path: 'walk-in/:code',
+        component: SelfWalkInComponent,
+      },
+      {
+        path: 'maintenance',
+        component: MaintenanceComponent,
+      },
     ],
   },
 
@@ -67,7 +84,8 @@ export const routes: Routes = [
       { path: 'history', redirectTo: 'bookings', pathMatch: 'full' },
       { path: 'queue', component: PatientQueueComponent },
       { path: 'notifications', component: PatientNotificationsComponent },
-      { path: 'profile', component: PatientProfileComponent },
+      { path: 'settings', component: SettingsComponent },
+      { path: 'profile', redirectTo: 'settings', pathMatch: 'full' },
     ],
   },
 
@@ -83,7 +101,9 @@ export const routes: Routes = [
       { path: 'walk-in', component: StaffWalkInComponent },
       { path: 'schedule', component: StaffScheduleComponent },
       { path: 'past-appointments', component: StaffPastAppointmentsComponent },
-      { path: 'profile', component: StaffProfileComponent },
+      { path: 'notifications', component: StaffNotificationsComponent },
+      { path: 'settings', component: SettingsComponent },
+      { path: 'profile', redirectTo: 'settings', pathMatch: 'full' },
     ],
   },
 
@@ -98,7 +118,10 @@ export const routes: Routes = [
       { path: 'dashboard', component: AdminDashboardComponent },
       { path: 'users', component: AdminUsersComponent },
       { path: 'appointments', component: AdminAppointmentsComponent },
+      { path: 'reports', component: AdminReportsComponent },
       { path: 'audit-logs', component: AdminAuditLogsComponent },
+      { path: 'notifications', component: AdminNotificationsComponent },
+      { path: 'settings', component: SettingsComponent },
     ],
   },
 

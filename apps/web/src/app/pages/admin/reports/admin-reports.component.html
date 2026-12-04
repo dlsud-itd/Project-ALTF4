@@ -1,0 +1,282 @@
+<div class="admin-reports-page">
+  @if (isLoading()) {
+    <app-loading-skeleton [lines]="6" />
+  } @else if (error()) {
+    <app-error-state
+      title="Could not load report data"
+      [message]="error()!"
+      (retry)="loadReportData()"
+    />
+  } @else {
+    <!-- Toolbar & Report Generation Controls (positioned below the top bar) -->
+    <section class="toolbar-card" aria-label="Report configuration and exports">
+      <div class="filter-group">
+        <div class="filter-tabs" role="tablist" aria-label="Report dataset">
+          <button
+            type="button"
+            role="tab"
+            class="filter-tab"
+            [class.active]="dataset() === 'summary'"
+            [attr.aria-selected]="dataset() === 'summary'"
+            (click)="selectDataset('summary')"
+          >
+            Executive Summary
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-tab"
+            [class.active]="dataset() === 'appointments'"
+            [attr.aria-selected]="dataset() === 'appointments'"
+            (click)="selectDataset('appointments')"
+          >
+            Appointments &amp; Queue
+            <span class="badge">{{ filteredAppointments().length }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="filter-tab"
+            [class.active]="dataset() === 'audit'"
+            [attr.aria-selected]="dataset() === 'audit'"
+            (click)="selectDataset('audit')"
+          >
+            Audit Logs
+            <span class="badge">{{ filteredAuditLogs().length }}</span>
+          </button>
+        </div>
+
+        @if (dataset() !== 'summary') {
+          <div class="date-filters">
+            <label class="date-field">
+              <span>From</span>
+              <input
+                type="date"
+                [ngModel]="dateFrom()"
+                (ngModelChange)="dateFrom.set($event)"
+              />
+            </label>
+            <label class="date-field">
+              <span>To</span>
+              <input
+                type="date"
+                [ngModel]="dateTo()"
+                (ngModelChange)="dateTo.set($event)"
+              />
+            </label>
+          </div>
+
+          @if (dataset() === 'appointments') {
+            <select
+              class="status-select"
+              aria-label="Filter by appointment status"
+              [ngModel]="statusFilter()"
+              (ngModelChange)="statusFilter.set($event)"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="BOOKED">Booked</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="CANCELLED">Cancelled</option>
+              <option value="NO_SHOW">No Show</option>
+            </select>
+          } @else {
+            <div class="search-box">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <input
+                type="search"
+                placeholder="Search action or actor..."
+                [ngModel]="auditSearch()"
+                (ngModelChange)="auditSearch.set($event)"
+              />
+            </div>
+          }
+
+          @if (dateFrom() || dateTo() || statusFilter() !== 'ALL' || auditSearch()) {
+            <button
+              type="button"
+              class="clear-filters-btn"
+              (click)="clearFilters()"
+            >
+              Reset
+            </button>
+          }
+        }
+      </div>
+
+      <div class="export-actions">
+        <p-button
+          label="Print / PDF"
+          icon="pi pi-print"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="activeRowCount() === 0"
+          (onClick)="onPrintReport()"
+        />
+        <p-button
+          label="Export CSV"
+          icon="pi pi-download"
+          severity="primary"
+          [disabled]="activeRowCount() === 0"
+          (onClick)="onExportCsv()"
+        />
+      </div>
+    </section>
+
+    <!-- Print-only header -->
+    <div class="print-header">
+      <h1>DLSU-D ClinicQueue &mdash; Administrative Report</h1>
+      <p>
+        Dataset:
+        {{
+          dataset() === 'summary'
+            ? 'Executive Summary'
+            : dataset() === 'appointments'
+              ? 'Appointments & Queue Activity'
+              : 'Audit Trail Logs'
+        }}
+        &bull; Generated {{ generatedAt() | date: 'medium' }}
+      </p>
+    </div>
+
+    <!-- EXECUTIVE SUMMARY PREVIEW -->
+    @if (dataset() === 'summary' && stats(); as s) {
+      <app-report-summary
+        [stats]="s"
+        [months]="monthPoints()"
+        [week]="weekPoints()"
+        [appointments]="appointments()"
+        [monthRanges]="monthRanges"
+        [(monthRange)]="monthRange"
+        (showAppointments)="selectDataset('appointments')"
+        (showAudit)="selectDataset('audit')"
+      />
+    }
+
+    <!-- APPOINTMENTS & QUEUE PREVIEW -->
+    @if (dataset() === 'appointments') {
+      <section class="report-card" aria-label="Appointments and queue preview">
+        <header class="card-head">
+          <h3>Appointments &amp; Queue Activity ({{ filteredAppointments().length }})</h3>
+        </header>
+        @if (filteredAppointments().length === 0) {
+          <div class="empty-wrap">
+            <app-empty-state
+              icon="pi-calendar"
+              title="No matching appointments"
+              message="Adjust the date range or status filter to include records in this report."
+            />
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="record-table">
+              <thead>
+                <tr>
+                  <th scope="col">Patient</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Booking ID</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (appt of filteredAppointments(); track appt.id) {
+                  <tr [class.off-page]="isOffPage($index, appointmentFirst(), appointmentRows())">
+                    <td>
+                      <div class="person">
+                        <span class="avatar" aria-hidden="true">{{ initial(appt.patient.fullName) }}</span>
+                        <div>
+                          <div class="cell-primary">{{ appt.patient.fullName }}</div>
+                          <div class="cell-muted">{{ appt.patient.email }}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="nowrap">
+                      <div class="cell-primary">{{ appt.slot.clinicDate.slice(0, 10) | date: 'MMM d, y' }}</div>
+                      <div class="cell-muted">{{ appt.slot.clinicDate.slice(0, 10) | date: 'EEEE' }}</div>
+                    </td>
+                    <td class="nowrap">{{ formatTime(appt.slot.startTime) }} &ndash; {{ formatTime(appt.slot.endTime) }}</td>
+                    <td><span class="id-chip">{{ appt.bookingId || appt.ticketNumber || '—' }}</span></td>
+                    <td>
+                      <p-tag
+                        [value]="readable(appt.status)"
+                        [severity]="statusSeverity(appt.status)"
+                      />
+                    </td>
+                    <td>{{ appt.reasonForVisit || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-paginator
+            [totalRecords]="filteredAppointments().length"
+            [(first)]="appointmentFirst"
+            [(rows)]="appointmentRows"
+            [rowsPerPageOptions]="[10, 25, 50]"
+          />
+        }
+      </section>
+    }
+
+    <!-- AUDIT LOGS PREVIEW -->
+    @if (dataset() === 'audit') {
+      <section class="report-card" aria-label="Audit logs preview">
+        <header class="card-head">
+          <h3>Audit Trail Records ({{ filteredAuditLogs().length }})</h3>
+        </header>
+        @if (filteredAuditLogs().length === 0) {
+          <div class="empty-wrap">
+            <app-empty-state
+              icon="pi-shield"
+              title="No matching audit records"
+              message="Try clearing your date range or search keywords."
+            />
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="record-table">
+              <thead>
+                <tr>
+                  <th scope="col">Actor</th>
+                  <th scope="col">Occurred At</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Target</th>
+                  <th scope="col">Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (log of filteredAuditLogs(); track log.id) {
+                  <tr [class.off-page]="isOffPage($index, auditFirst(), auditRows())">
+                    <td>
+                      <div class="person">
+                        <span class="avatar" aria-hidden="true">{{ initial(log.actor?.fullName || 'System') }}</span>
+                        <div>
+                          <div class="cell-primary">{{ log.actor?.fullName || 'System' }}</div>
+                          <div class="cell-muted">{{ readable(log.actor?.role || 'SYSTEM') }}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="nowrap">
+                      <div class="cell-primary">{{ log.occurredAt | date: 'MMM d, y' }}</div>
+                      <div class="cell-muted">{{ log.occurredAt | date: 'h:mm a' }}</div>
+                    </td>
+                    <td><span class="action-chip {{ actionTone(log.action) }}" [title]="log.action">{{ readable(log.action) }}</span></td>
+                    <td class="nowrap">{{ readable(log.entityTable) }}{{ log.entityId ? ' #' + log.entityId : '' }}</td>
+                    <td>{{ log.description || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-paginator
+            [totalRecords]="filteredAuditLogs().length"
+            [(first)]="auditFirst"
+            [(rows)]="auditRows"
+            [rowsPerPageOptions]="[10, 25, 50]"
+          />
+        }
+      </section>
+    }
+  }
+</div>

@@ -3,19 +3,22 @@ import {
   IsEmail,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ClinicAffiliation } from '@prisma/client';
+import { OtpDeliveryChannel } from '../otp-delivery.util';
 import { normalizeString } from './normalize-string';
 import {
   normalizePhMobile,
   PH_MOBILE_E164_REGEX,
 } from '../../common/phone-number.util';
 import {
+  ALLOWED_REGISTRATION_EMAIL_REGEX,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_NON_WHITESPACE_REGEX,
@@ -33,14 +36,17 @@ export class RegisterDto {
   fullName!: string;
 
   @ApiProperty({
-    example: 'johnalbert@gmail.com',
-    description: "User's email address",
+    example: 'johnalbert@dlsud.edu.ph',
+    description: "User's email address (@dlsud.edu.ph or @gmail.com)",
   })
   @Transform(({ value }) =>
     normalizeString(value, (input) => input.trim().toLowerCase()),
   )
   @IsEmail()
   @MaxLength(254)
+  @Matches(ALLOWED_REGISTRATION_EMAIL_REGEX, {
+    message: 'email must be a @dlsud.edu.ph or @gmail.com address',
+  })
   email!: string;
 
   @ApiProperty({
@@ -81,4 +87,16 @@ export class RegisterDto {
   )
   @IsEnum(ClinicAffiliation)
   affiliation!: ClinicAffiliation;
+
+  @ApiPropertyOptional({
+    enum: OtpDeliveryChannel,
+    default: OtpDeliveryChannel.EMAIL,
+    description: 'Preferred channel for receiving the 6-digit verification code',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    normalizeString(value, (input) => input.trim().toUpperCase()),
+  )
+  @IsEnum(OtpDeliveryChannel)
+  verificationChannel?: OtpDeliveryChannel;
 }

@@ -1,0 +1,61 @@
+.otp-input {
+  letter-spacing: 0.35em;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.verify-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  font-size: 0.85rem;
+}
+
+.resend-countdown {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: #043536;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.resend-method-box {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--surface-300);
+  border-radius: 12px;
+  background: var(--surface-50);
+}
+
+.resend-method-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.resend-cancel {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+:host ::ng-deep .resend-submit {
+  width: 100%;
+  border-radius: 999px;
+}

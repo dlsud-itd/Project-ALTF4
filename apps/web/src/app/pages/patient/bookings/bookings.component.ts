@@ -3,6 +3,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  linkedSignal,
   OnInit,
   signal,
 } from '@angular/core';
@@ -159,7 +160,28 @@ export class BookingsComponent implements OnInit {
 
   // Selection state
   readonly selectedDateId = signal<string>('');
-  readonly selectedSession = signal<'ALL' | 'Morning' | 'Afternoon'>('ALL');
+  // Starts on Morning, and moves to the other shift when the chosen date has no
+  // slots left in the current one.
+  readonly selectedSession = linkedSignal<
+    string,
+    'ALL' | 'Morning' | 'Afternoon'
+  >({
+    source: (): string => {
+      const dateId = this.activeDate().id;
+      const sessions = this.availableSlots()
+        .filter((slot) => slot.clinicDate === dateId)
+        .map((slot) => (slot.startTime < '12:00' ? 'Morning' : 'Afternoon'));
+      return `${dateId}|${[...new Set(sessions)].sort().reverse().join(',')}`;
+    },
+    computation: (source, previous) => {
+      const preferred = previous?.value ?? 'Morning';
+      const sessions = source.split('|')[1].split(',').filter(Boolean);
+      if (preferred === 'ALL' || sessions.length === 0) return preferred;
+      return sessions.includes(preferred)
+        ? preferred
+        : (sessions[0] as 'Morning' | 'Afternoon');
+    },
+  });
   readonly selectedSlotId = signal<number | null>(null);
   readonly bookingForm = this.formBuilder.nonNullable.group({
     reasonForVisit: ['', [requiredTextValidator]],
@@ -232,8 +254,21 @@ export class BookingsComponent implements OnInit {
       .appointments()
       .filter((appt) => appt.status === 'BOOKED');
 
+    // Clinic wall-clock time as "YYYY-MM-DD HH:mm", whatever the device zone.
+    const clinicNow = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Asia/Manila',
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date());
+    const [today, currentTime] = clinicNow.split(' ');
+
     return this.rawSlots().filter((slot: ClinicSlot): boolean => {
       if (!slot.isBookable || slot.remainingCapacity <= 0 || slot.isExpired) {
+        return false;
+      }
+
+      // Today's slots drop off once they have started.
+      if (slot.clinicDate === today && slot.startTime <= currentTime) {
         return false;
       }
 
@@ -394,6 +429,7 @@ export class BookingsComponent implements OnInit {
   }
 
   executeConfirmedBooking(): void {
+    if (this.isBooking()) return;
     const slot = this.selectedSlot();
     if (!slot) return;
     if (
@@ -439,6 +475,7 @@ export class BookingsComponent implements OnInit {
         error: (err: HttpErrorResponse): void => {
           this.isBooking.set(false);
           if (err.status === 409) {
+            this.selectedSlotId.set(null);
             this.bookingConflictError.set(
               getErrorMessage(
                 err,
@@ -494,6 +531,7 @@ export class BookingsComponent implements OnInit {
         error: (err: HttpErrorResponse): void => {
           this.isBooking.set(false);
           if (err.status === 409) {
+            this.selectedSlotId.set(null);
             this.bookingConflictError.set(
               getErrorMessage(
                 err,

@@ -25,11 +25,15 @@ describe('SmsChannelService', () => {
   }
 
   it('disables itself safely when SMS_API_KEY is missing', async () => {
-    const service = new SmsChannelService(makeConfig({}));
+    const missingKey = new SmsChannelService(makeConfig({}));
+    const enabledWithoutKey = new SmsChannelService(
+      makeConfig({ SMS_ENABLED: 'true' }),
+    );
 
-    expect(service.isEnabled()).toBe(false);
+    expect(missingKey.isEnabled()).toBe(false);
+    expect(enabledWithoutKey.isEnabled()).toBe(false);
     await expect(
-      service.send({
+      enabledWithoutKey.send({
         to: '+639171234567',
         type: NotificationType.QUEUE_CALL,
         title: 'Your turn is here',
@@ -39,21 +43,94 @@ describe('SmsChannelService', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('normalizes PH mobile number, clamps to 160 chars, and sends with x-api-key', async () => {
+  it('auto-resolves and caches the default sender name from SMS Philippines when SMS_SENDER_NAME is omitted', async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: jest.fn().mockResolvedValue({
+          data: [
+            { sender_name: 'Zenglobal', status: 'approved', is_default: false },
+            { sender_name: 'SMSPH', status: 'approved', is_default: true },
+          ],
+        }),
+      })
+      .mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: jest.fn().mockResolvedValue(
+          JSON.stringify({
+            success: true,
+            data: { batch_id: 'batch-default', credits_deducted: 1, queued_count: 1 },
+            error: null,
+          }),
+        ),
+      });
+
+    const service = new SmsChannelService(
+      makeConfig({
+        SMS_ENABLED: 'true',
+        SMS_API_KEY: 'zg_live_test_key',
+      }),
+    );
+
+    expect(service.isEnabled()).toBe(true);
+    await expect(
+      service.send({
+        to: '09171234567',
+        type: NotificationType.QUEUE_CALL,
+        title: 'Your turn is here',
+        message: 'Ticket A-001 called.',
+      }),
+    ).resolves.toBe(true);
+    await expect(
+      service.send({
+        to: '09171234567',
+        type: NotificationType.QUEUE_CALL,
+        title: 'Your turn is here',
+        message: 'Ticket A-002 called.',
+      }),
+    ).resolves.toBe(true);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://api.gateway.smsphilippines.com/sender-name/sender-names?status=approved',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Authorization: 'Bearer zg_live_test_key' },
+      }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const sendBody = JSON.parse(
+      (fetchMock.mock.calls[1] as unknown[])[1]
+        ? ((fetchMock.mock.calls[1] as [string, { body: string }])[1].body)
+        : '{}',
+    ) as { sender_name: string };
+    expect(sendBody.sender_name).toBe('SMSPH');
+  });
+
+  it('normalizes PH mobile number, strips braces, clamps to 160 chars, and sends Bearer + sender_name', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       status: 200,
-      text: jest.fn().mockResolvedValue('{}'),
+      text: jest.fn().mockResolvedValue(
+        JSON.stringify({
+          success: true,
+          data: { batch_id: 'batch-1', credits_deducted: 1, queued_count: 1 },
+          error: null,
+        }),
+      ),
     });
 
     const service = new SmsChannelService(
       makeConfig({
         SMS_ENABLED: 'true',
-        SMS_API_KEY: 'sk-test-key',
+        SMS_API_KEY: 'zg_live_test_key',
+        SMS_SENDER_NAME: 'CLINICQ',
       }),
     );
 
-    const longMessage = 'A'.repeat(220);
+    const longMessage = `{alert} ${'A'.repeat(220)}`;
     const ok = await service.send({
       to: '0917 123 4567',
       type: NotificationType.QUEUE_CALL,
@@ -63,11 +140,11 @@ describe('SmsChannelService', () => {
 
     expect(ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://smsapiph.onrender.com/api/v1/send/sms',
+      'https://api.gateway.smsphilippines.com/sms-broadcast/',
       expect.objectContaining({
         method: 'POST',
         headers: {
-          'x-api-key': 'sk-test-key',
+          Authorization: 'Bearer zg_live_test_key',
           'Content-Type': 'application/json',
         },
       }),
@@ -76,10 +153,14 @@ describe('SmsChannelService', () => {
     const firstCall = fetchMock.mock.calls[0] as unknown[];
     const requestInit = firstCall[1] as { body: string };
     const parsedBody = JSON.parse(requestInit.body) as {
-      recipient: string;
+      mobiles: string;
       message: string;
+      sender_name: string;
     };
-    expect(parsedBody.recipient).toBe('+639171234567');
+    expect(parsedBody.mobiles).toBe('+639171234567');
+    expect(parsedBody.sender_name).toBe('CLINICQ');
+    expect(parsedBody.message).not.toContain('{');
+    expect(parsedBody.message).not.toContain('}');
     expect(parsedBody.message.length).toBeLessThanOrEqual(160);
     expect(parsedBody.message.endsWith('...')).toBe(true);
   });
@@ -88,7 +169,8 @@ describe('SmsChannelService', () => {
     const service = new SmsChannelService(
       makeConfig({
         SMS_ENABLED: 'true',
-        SMS_API_KEY: 'sk-test-key',
+        SMS_API_KEY: 'zg_live_test_key',
+        SMS_SENDER_NAME: 'CLINICQ',
       }),
     );
 
@@ -111,8 +193,8 @@ describe('SmsChannelService', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('returns false gracefully when SMS API PH returns an HTTP error or rejects', async () => {
-    fetchMock.mockResolvedValue({
+  it('returns false gracefully when SMS Philippines returns HTTP error, success:false, or rejects', async () => {
+    fetchMock.mockResolvedValueOnce({
       ok: false,
       status: 429,
       text: jest.fn().mockResolvedValue('Rate limit exceeded'),
@@ -121,7 +203,8 @@ describe('SmsChannelService', () => {
     const service = new SmsChannelService(
       makeConfig({
         SMS_ENABLED: 'true',
-        SMS_API_KEY: 'sk-test-key',
+        SMS_API_KEY: 'zg_live_test_key',
+        SMS_SENDER_NAME: 'CLINICQ',
       }),
     );
 
@@ -134,7 +217,28 @@ describe('SmsChannelService', () => {
       }),
     ).resolves.toBe(false);
 
-    fetchMock.mockRejectedValue(new Error('Network timeout'));
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: jest.fn().mockResolvedValue(
+        JSON.stringify({
+          success: false,
+          data: null,
+          error: { code: 'SENDER_NAME_NOT_APPROVED', message: 'Sender not approved' },
+        }),
+      ),
+    });
+
+    await expect(
+      service.send({
+        to: '+639171234567',
+        type: NotificationType.QUEUE_CALL,
+        title: 'Your turn is here',
+        message: 'Ticket A-001 called.',
+      }),
+    ).resolves.toBe(false);
+
+    fetchMock.mockRejectedValueOnce(new Error('Network timeout'));
     await expect(
       service.send({
         to: '+639171234567',

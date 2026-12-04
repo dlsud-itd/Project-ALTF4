@@ -16,9 +16,17 @@ import { Button } from 'primeng/button';
 import { Tag } from 'primeng/tag';
 import { Message } from 'primeng/message';
 import { ConfirmDialog } from 'primeng/confirmdialog';
-import { AppointmentsService, PatientAppointmentsStore } from '@core/services';
-import { PatientAppointment, AppointmentStatus } from '@core/models';
-import { getErrorMessage } from '@core/utils';
+import {
+  AppointmentsService,
+  MaintenanceService,
+  PatientAppointmentsStore,
+} from '@core/services';
+import {
+  AppointmentDisplayStatus,
+  AppointmentStatus,
+  PatientAppointment,
+} from '@core/models';
+import { bySlotTime, getErrorMessage } from '@core/utils';
 import {
   EmptyStateComponent,
   ErrorStateComponent,
@@ -27,23 +35,38 @@ import {
 import { isQueueNotStarted } from '@core/utils';
 import { PATIENT_APPOINTMENTS_REFRESH_INTERVAL_MS } from '@core/config/clinic.constants';
 
-export type HistoryFilterTab = 'ALL' | 'UPCOMING' | 'PAST';
+export type HistoryFilterTab =
+  | 'ALL'
+  | 'UPCOMING'
+  | 'PAST'
+  | AppointmentDisplayStatus;
+
+const STATUS_TABS: readonly { value: HistoryFilterTab; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  { value: 'BOOKED', label: 'Booked' },
+  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'NO_SHOW', label: 'No-show' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+  { value: 'EXPIRED', label: 'Expired' },
+];
 
 type TagSeverity =
   'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
-const STATUS_LABELS: Record<AppointmentStatus, string> = {
+const STATUS_LABELS: Record<AppointmentDisplayStatus, string> = {
   BOOKED: 'Confirmed',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
   NO_SHOW: 'No Show',
+  EXPIRED: 'Expired',
 };
 
-const STATUS_SEVERITIES: Record<AppointmentStatus, TagSeverity> = {
+const STATUS_SEVERITIES: Record<AppointmentDisplayStatus, TagSeverity> = {
   BOOKED: 'success',
   CANCELLED: 'danger',
   COMPLETED: 'info',
   NO_SHOW: 'secondary',
+  EXPIRED: 'warn',
 };
 
 function formatTime12h(timeStr: string): string {
@@ -82,6 +105,7 @@ function formatTimeRange(start: string, end: string): string {
   styleUrl: './patient-bookings-history.component.scss',
 })
 export class PatientBookingsHistoryComponent implements OnInit {
+  private readonly maintenanceService = inject(MaintenanceService);
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly appointmentsStore = inject(PatientAppointmentsStore);
   private readonly destroyRef = inject(DestroyRef);
@@ -91,10 +115,14 @@ export class PatientBookingsHistoryComponent implements OnInit {
   readonly isLoading = this.appointmentsStore.isLoading;
   readonly error = this.appointmentsStore.error;
   readonly activeFilter = signal<HistoryFilterTab>('ALL');
+  readonly statusTabs = STATUS_TABS;
+  readonly searchTerm = signal<string>('');
+  readonly dateFilter = signal<string>('');
   readonly cancellingId = signal<number | null>(null);
   readonly archivingId = signal<number | null>(null);
   readonly actionSuccess = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
+  readonly expandedId = signal<number | null>(null);
 
   readonly todayStr = computed(() => {
     const now = new Date();
@@ -102,9 +130,9 @@ export class PatientBookingsHistoryComponent implements OnInit {
   });
 
   readonly upcomingAppointments = computed(() => {
-    return this.appointments().filter((appointment) =>
-      this.isUpcoming(appointment),
-    );
+    return this.appointments()
+      .filter((appointment) => this.isUpcoming(appointment))
+      .sort(bySlotTime);
   });
 
   readonly pastAppointments = computed(() => {
@@ -113,16 +141,73 @@ export class PatientBookingsHistoryComponent implements OnInit {
     );
   });
 
+  // Tab, then the picked date, then the search text.
   readonly filteredAppointments = computed(() => {
-    const filter = this.activeFilter();
-    if (filter === 'UPCOMING') {
-      return this.upcomingAppointments();
-    }
-    if (filter === 'PAST') {
-      return this.pastAppointments();
-    }
-    return this.appointments();
+    const date = this.dateFilter();
+    const term = this.searchTerm().trim().toLowerCase();
+
+    return this.appointmentsForTab(this.activeFilter()).filter(
+      (appointment) =>
+        (!date || appointment.slot.clinicDate === date) &&
+        (!term || this.searchableText(appointment).includes(term)),
+    );
   });
+
+  private appointmentsForTab(filter: HistoryFilterTab): PatientAppointment[] {
+    if (filter === 'ALL') return this.appointments();
+    if (filter === 'UPCOMING') return this.upcomingAppointments();
+    if (filter === 'PAST') return this.pastAppointments();
+    return this.appointments().filter(
+      (appointment) => this.displayStatus(appointment) === filter,
+    );
+  }
+
+  ticketFor(appointment: PatientAppointment): string | null {
+    return (
+      appointment.reservedQueueEntry?.ticketNumber ??
+      appointment.ticketNumber ??
+      null
+    );
+  }
+
+  // The saved booking ID. If none is saved, it is built from the ticket and
+  // appointment date (MMDDYY), or the record number when there is no ticket.
+  bookingId(appointment: PatientAppointment): string {
+    if (appointment.bookingId) return appointment.bookingId;
+
+    const [year, month, day] = appointment.slot.clinicDate.split('-');
+    const code =
+      this.ticketFor(appointment)?.replace('-', '') ??
+      `REF${String(appointment.id).padStart(3, '0')}`;
+    return `${code}-${month}${day}${year.slice(-2)}`;
+  }
+
+  toggleDetails(id: number): void {
+    this.expandedId.update((current) => (current === id ? null : id));
+  }
+
+  formatBookedOn(createdAt: string): string {
+    return new Date(createdAt).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
+
+  private searchableText(appointment: PatientAppointment): string {
+    const { slot, status } = appointment;
+    return [
+      this.bookingId(appointment),
+      this.ticketFor(appointment) ?? '',
+      this.formatClinicDate(slot.clinicDate),
+      this.formatTimeRange(slot.startTime, slot.endTime),
+      this.statusLabel(status),
+    ]
+      .join(' ')
+      .toLowerCase();
+  }
 
   ngOnInit(): void {
     this.loadAppointments();
@@ -142,6 +227,18 @@ export class PatientBookingsHistoryComponent implements OnInit {
     this.activeFilter.set(filter);
   }
 
+  setSearch(term: string): void {
+    this.searchTerm.set(term);
+  }
+
+  setDateFilter(date: string): void {
+    this.dateFilter.set(date);
+  }
+
+  displayStatus(appt: PatientAppointment): AppointmentDisplayStatus {
+    return appt.displayStatus ?? (this.isUnresolvedPast(appt) ? 'EXPIRED' : appt.status);
+  }
+
   isUpcoming(appt: PatientAppointment): boolean {
     return appt.status === 'BOOKED' && !appt.slot.isExpired;
   }
@@ -152,7 +249,12 @@ export class PatientBookingsHistoryComponent implements OnInit {
   }
 
   isAwaitingQueue(appt: PatientAppointment): boolean {
-    return isQueueNotStarted(appt.slot.clinicDate, appt.slot.startTime);
+    return isQueueNotStarted(
+      appt.slot.clinicDate,
+      appt.slot.startTime,
+      new Date(),
+      this.maintenanceService.clinicHours().openingTime,
+    );
   }
 
   // For example "Sat, Nov 28, 08:00 AM".
@@ -209,11 +311,11 @@ export class PatientBookingsHistoryComponent implements OnInit {
     return formatTimeRange(startTime, endTime);
   }
 
-  statusLabel(status: AppointmentStatus): string {
+  statusLabel(status: AppointmentDisplayStatus): string {
     return STATUS_LABELS[status] ?? status;
   }
 
-  statusSeverity(status: AppointmentStatus): TagSeverity {
+  statusSeverity(status: AppointmentDisplayStatus): TagSeverity {
     return STATUS_SEVERITIES[status] ?? 'secondary';
   }
 

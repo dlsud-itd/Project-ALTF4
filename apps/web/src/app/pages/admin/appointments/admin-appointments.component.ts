@@ -73,6 +73,7 @@ export class AdminAppointmentsComponent implements OnInit {
         (a) =>
           a.patient.fullName.toLowerCase().includes(query) ||
           a.patient.email.toLowerCase().includes(query) ||
+          (a.bookingId && a.bookingId.toLowerCase().includes(query)) ||
           (a.ticketNumber && a.ticketNumber.toLowerCase().includes(query)),
       );
     }
@@ -148,9 +149,9 @@ export class AdminAppointmentsComponent implements OnInit {
         return 'success';
       case 'BOOKED':
         return 'info';
-      case 'NO_SHOW':
-        return 'danger';
       case 'CANCELLED':
+        return 'danger';
+      case 'NO_SHOW':
       default:
         return 'secondary';
     }

@@ -1,0 +1,121 @@
+<div class="auth-page">
+  <aside class="auth-aside">
+    <app-auth-brand />
+  </aside>
+
+  <app-auth-card title="Verify Account">
+    @if (sentChannel() === Channel.SMS) {
+      <p class="auth-subtitle">Enter the 6-digit verification code sent via SMS to your registered mobile number.</p>
+    } @else {
+      <p class="auth-subtitle">Enter the 6-digit verification code sent to your email address.</p>
+    }
+
+    @if (infoMessage(); as info) {
+      <p-message severity="info" [text]="info" />
+    }
+    @if (errorMessage(); as message) {
+      <p-message severity="error" [text]="message" />
+    }
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="field">
+        <label for="email">Email</label>
+        <input
+          id="email"
+          type="email"
+          pInputText
+          formControlName="email"
+          placeholder="you@dlsud.edu.ph"
+          maxlength="254"
+          autocomplete="email"
+        />
+        @if (showError('email')) {
+          @if (form.controls.email.hasError('required')) {
+            <small class="field-error">Email is required.</small>
+          } @else if (form.controls.email.hasError('email')) {
+            <small class="field-error">Enter a valid email address.</small>
+          }
+        }
+      </div>
+
+      <div class="field">
+        <label for="otp">6-digit verification code</label>
+        <input
+          id="otp"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          pInputText
+          class="otp-input"
+          formControlName="otp"
+          placeholder="000000"
+          [attr.maxlength]="otpLength"
+          (input)="onOtpInput($event)"
+        />
+        @if (showError('otp')) {
+          @if (form.controls.otp.hasError('required')) {
+            <small class="field-error">Verification code is required.</small>
+          } @else if (form.controls.otp.hasError('pattern')) {
+            <small class="field-error">Enter the 6-digit numeric code.</small>
+          }
+        }
+      </div>
+
+      <div class="verify-actions">
+        @if (resendCooldown() > 0) {
+          <span class="resend-countdown">Resend code in {{ resendCooldown() }}s</span>
+        } @else if (!showResendOptions()) {
+          <button
+            type="button"
+            class="link-button"
+            [disabled]="resending() || loading()"
+            (click)="openResendOptions()"
+          >
+            Resend verification code
+          </button>
+        }
+      </div>
+
+      @if (showResendOptions() && resendCooldown() === 0) {
+        <div class="resend-method-box">
+          <div class="resend-method-header">
+            <span class="field-label">Resend verification code via</span>
+            <button
+              type="button"
+              class="link-button resend-cancel"
+              [disabled]="resending()"
+              (click)="closeResendOptions()"
+            >
+              Cancel
+            </button>
+          </div>
+          <app-verification-channel-selector [control]="form.controls.channel" />
+          <p-button
+            type="button"
+            label="Send verification code"
+            icon="pi pi-send"
+            iconPos="right"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="resend-submit"
+            [loading]="resending()"
+            [disabled]="resending() || loading()"
+            (onClick)="onResend()"
+          />
+        </div>
+      }
+
+      <p-button
+        type="submit"
+        label="Verify account"
+        icon="pi pi-check"
+        iconPos="right"
+        styleClass="auth-submit"
+        [loading]="loading()"
+        [disabled]="loading()"
+      />
+    </form>
+
+    <p class="auth-footer">Already verified? <a routerLink="/login">Back to sign in</a></p>
+  </app-auth-card>
+</div>

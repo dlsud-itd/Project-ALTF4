@@ -9,23 +9,38 @@ import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Password } from 'primeng/password';
-import { ClinicAffiliation, RegisterResponse } from '@core/models';
-import { AuthService } from '@core/services';
-import { getErrorMessage, normalizePhMobile, phMobileValidator } from '@core/utils';
 import {
+  missingPasswordMessage,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_STRENGTH_PATTERN,
+} from '@core/config/clinic.constants';
+import {
+  ClinicAffiliation,
+  RegisterResponse,
+  VerificationChannel,
+} from '@core/models';
+import { AuthService } from '@core/services';
+import {
+  getErrorMessage,
+  normalizePhMobile,
+  phMobileValidator,
+  toPhLocalDigits,
+} from '@core/utils';
+import {
+  AffiliationOption,
   AffiliationSelectorComponent,
   AuthBrandComponent,
   AuthCardComponent,
+  VerificationChannelSelectorComponent,
 } from '@shared/ui';
 
 // Password and name validation constraints
-const MIN_PASSWORD_LENGTH = 6;
-const MAX_PASSWORD_LENGTH = 100;
 const MAX_NAME_LENGTH = 50;
 const MAX_EMAIL_LENGTH = 100;
 const NAME_PATTERN = /^[a-zA-ZÀ-ÿ\s'-]+$/;
 const OPTIONAL_NAME_PATTERN = /^[a-zA-ZÀ-ÿ\s'-]*$/;
-const DLSUD_EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@dlsud\.edu\.ph$/i;
+const ALLOWED_EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@dlsud\.edu\.ph$/i;
 
 const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
   const password: unknown = group.get('password')?.value;
@@ -39,6 +54,7 @@ const passwordsMatch: ValidatorFn = (group: AbstractControl): ValidationErrors |
   imports: [
     ReactiveFormsModule, RouterLink, Button, InputText, Message, Password,
     AuthBrandComponent, AuthCardComponent, AffiliationSelectorComponent,
+    VerificationChannelSelectorComponent,
   ],
   templateUrl: './register.component.html',
   styleUrls: ['../auth-form.scss', './register.component.scss'],
@@ -48,8 +64,14 @@ export class RegisterComponent {
   private readonly authService: AuthService = inject(AuthService);
   private readonly router: Router = inject(Router);
 
+  readonly missingPasswordMessage = missingPasswordMessage;
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+
+  readonly affiliationOptions: AffiliationOption[] = [
+    { label: 'Student', value: ClinicAffiliation.STUDENT },
+    { label: 'Faculty', value: ClinicAffiliation.FACULTY },
+  ];
 
   readonly form = this.fb.nonNullable.group(
     {
@@ -87,7 +109,7 @@ export class RegisterComponent {
         {
           validators: [
             Validators.required,
-            Validators.pattern(DLSUD_EMAIL_PATTERN),
+            Validators.pattern(ALLOWED_EMAIL_PATTERN),
             Validators.maxLength(MAX_EMAIL_LENGTH),
           ],
         },
@@ -107,8 +129,9 @@ export class RegisterComponent {
         {
           validators: [
             Validators.required,
-            Validators.minLength(MIN_PASSWORD_LENGTH),
-            Validators.maxLength(MAX_PASSWORD_LENGTH),
+            Validators.minLength(PASSWORD_MIN_LENGTH),
+            Validators.maxLength(PASSWORD_MAX_LENGTH),
+            Validators.pattern(PASSWORD_STRENGTH_PATTERN),
           ],
         },
       ],
@@ -117,11 +140,14 @@ export class RegisterComponent {
         {
           validators: [
             Validators.required,
-            Validators.maxLength(MAX_PASSWORD_LENGTH),
+            Validators.maxLength(PASSWORD_MAX_LENGTH),
           ],
         },
       ],
       affiliation: this.fb.nonNullable.control<ClinicAffiliation>(ClinicAffiliation.STUDENT),
+      verificationChannel: this.fb.nonNullable.control<VerificationChannel>(
+        VerificationChannel.EMAIL,
+      ),
     },
     { validators: [passwordsMatch] },
   );
@@ -138,6 +164,17 @@ export class RegisterComponent {
   ): boolean {
     const control = this.form.controls[controlName];
     return control.invalid && (control.touched || control.dirty);
+  }
+
+  // The field shows a fixed +63, so it takes only the 10 digits that follow.
+  onPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digits = toPhLocalDigits(input.value);
+    input.value = digits;
+
+    const control = this.form.controls.phoneNumber;
+    control.setValue(digits ? `+63${digits}` : '');
+    control.markAsDirty();
   }
 
   showMismatch(): boolean {
@@ -158,6 +195,7 @@ export class RegisterComponent {
       phoneNumber,
       password,
       affiliation,
+      verificationChannel,
     } = this.form.getRawValue();
     const fullName = [firstName.trim(), middleName.trim(), lastName.trim()]
       .filter(Boolean)
@@ -173,11 +211,18 @@ export class RegisterComponent {
         phoneNumber: normalizePhMobile(phoneNumber),
         password,
         affiliation,
+        verificationChannel,
       })
       .subscribe({
       next: (_response: RegisterResponse): void => {
         this.loading.set(false);
-        void this.router.navigate(['/login'], { queryParams: { registered: '1' } });
+        void this.router.navigate(['/verify-email'], {
+          queryParams: {
+            email: email.trim().toLowerCase(),
+            channel: verificationChannel,
+            sent: '1',
+          },
+        });
       },
       error: (error: HttpErrorResponse): void => {
         this.loading.set(false);

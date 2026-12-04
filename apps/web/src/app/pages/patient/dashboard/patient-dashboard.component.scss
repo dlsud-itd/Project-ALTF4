@@ -560,39 +560,39 @@
   }
 }
 
-// Your Appointments: dark green container, white text, larger heading icon,
-// and a little closer to the cards above it.
+// Your Appointments: white container so it stands apart from the green queue
+// card, with a larger heading icon, a little closer to the cards above it.
 .cards-grid {
   margin-bottom: 1rem;
 }
 
 .appointments-section.appointments-section {
-  --text-main: #ffffff;
-  --text-muted: rgb(255 255 255 / 0.8);
+  --text-main: #075a5b;
+  --text-muted: #4a7576;
 
-  background: var(--primary-color);
-  border-color: var(--primary-color);
+  background: var(--surface-0);
+  border-color: var(--surface-200);
 
   .section-header h3 {
     font-size: 1.25rem;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--text-main);
     gap: 0.75rem;
 
     i {
       font-size: 1.75rem;
-      color: #ffffff;
+      color: var(--primary-color);
     }
   }
 
   .section-header .section-desc {
-    color: rgb(255 255 255 / 0.8);
+    color: var(--text-muted);
   }
 
-  // Cards inside stay light, so they keep the dark text colors.
+  // Cards inside get a faint tint so they stand out on the white container.
   .appointment-card {
-    --text-main: #075a5b;
-    --text-muted: #4a7576;
+    background: #f1f7f7;
+    border: 1px solid #d5e7e7;
   }
 }
 
@@ -727,5 +727,126 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 0.6rem;
+  }
+}
+
+// Book Appointment is a round icon-only button (calendar with a plus).
+:host ::ng-deep .page-top .button-row .p-button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+
+  .book-icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+// Mobile: smaller greeting, and Book Appointment floats at the lower right,
+// just above the bottom navigation.
+@include bp.below-tablet {
+  .page-top .welcome-banner h2 {
+    font-size: 1.25rem;
+  }
+
+  .page-top .button-row {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(64px + env(safe-area-inset-bottom) + 1rem);
+    z-index: 80;
+  }
+
+  :host ::ng-deep .page-top .button-row .p-button {
+    width: 68px;
+    height: 68px;
+    box-shadow: 0 6px 16px rgb(15 23 42 / 0.28);
+
+    .book-icon {
+      width: 32px;
+      height: 32px;
+    }
+  }
+
+  // Room to scroll the last card clear of the floating button.
+  .dashboard-page {
+    padding-bottom: 6.5rem;
+  }
+}
+
+// Appointment card: date block with the queue number under it, details beside.
+.appointment-card {
+  .date-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 76px;
+    flex-shrink: 0;
+  }
+
+  .date-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 88px;
+    padding: 0.55rem 0.5rem;
+    background: var(--surface-0);
+    border-radius: 14px;
+    color: #075a5b;
+
+    .day-name {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .day-number {
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .month-name {
+      font-size: 0.8rem;
+      font-weight: 500;
+      line-height: 1.2;
+    }
+  }
+
+  .ticket-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.3rem 0.25rem;
+    background: var(--surface-0);
+    border: 1px dashed rgb(7 90 91 / 0.25);
+    border-radius: var(--pill-radius);
+    font-size: 0.78rem;
+    color: #075a5b;
+    white-space: nowrap;
+  }
+}
+
+@include bp.below-tablet {
+  .appointment-card.appointment-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.875rem;
+    padding: 1rem;
+
+    .management-actions {
+      grid-column: 1 / -1;
+    }
+
+    .appointment-row-time,
+    .appointment-row-location {
+      font-size: 0.8rem;
+    }
   }
 }

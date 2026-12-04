@@ -1,0 +1,49 @@
+@import '../auth-form.scss';
+
+.maintenance-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1.25rem;
+  padding: 0.75rem 0 0.25rem;
+}
+
+.maintenance-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--primary-light, #e6f4f4);
+  color: var(--primary-color, #075a5b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+}
+
+.maintenance-copy {
+  margin: 0;
+  color: var(--text-muted, #475569);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.maintenance-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.admin-link {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--primary-color, #075a5b);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

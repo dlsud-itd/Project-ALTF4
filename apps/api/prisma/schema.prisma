@@ -58,6 +58,9 @@ enum NotificationType {
   APPROACHING_TURN
   QUEUE_CALL
   APPOINTMENT_REMINDER
+  ADMIN_ACCOUNT_EVENT
+  ADMIN_CLINIC_DISRUPTION
+  ADMIN_SYSTEM_ALERT
   GENERAL
 }
 
@@ -69,18 +72,39 @@ model User {
   passwordHash String            @map("password_hash") @db.VarChar(255)
   affiliation       ClinicAffiliation @map("affiliation")
   role              AccessRole        @default(PATIENT) @map("role")
-  isActive          Boolean           @default(true) @map("is_active")
-  passwordChangedAt DateTime?         @map("password_changed_at")
-  createdAt         DateTime          @default(now()) @map("created_at")
-  updatedAt         DateTime          @updatedAt @map("updated_at")
+  isActive                     Boolean           @default(true) @map("is_active")
+  emailVerified                Boolean           @default(true) @map("email_verified")
+  inAppNotificationsEnabled    Boolean           @default(true) @map("in_app_notifications_enabled")
+  externalNotificationsEnabled Boolean           @default(true) @map("external_notifications_enabled")
+  passwordChangedAt            DateTime?         @map("password_changed_at")
+  createdAt                    DateTime          @default(now()) @map("created_at")
+  updatedAt                    DateTime          @updatedAt @map("updated_at")
 
-  appointments      Appointment[]
-  queueEntries      QueueEntry[]
-  notifications     Notification[]
-  auditLogs         AuditLog[]
-  passwordResetOtps PasswordResetOtp[]
+  appointments          Appointment[]
+  queueEntries          QueueEntry[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  passwordResetOtps     PasswordResetOtp[]
+  emailVerificationOtps EmailVerificationOtp[]
+  phoneChangeOtps       PhoneChangeOtp[]
 
   @@map("app_user")
+}
+
+model EmailVerificationOtp {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  otpHash   String    @map("otp_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at")
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("email_verification_otp")
 }
 
 model PasswordResetOtp {
@@ -99,6 +123,37 @@ model PasswordResetOtp {
   @@index([userId, createdAt])
   @@index([expiresAt])
   @@map("password_reset_otp")
+}
+
+model PhoneChangeOtp {
+  id                Int       @id @default(autoincrement())
+  userId            Int       @map("user_id")
+  targetPhoneNumber String    @map("target_phone_number") @db.VarChar(30)
+  otpHash           String    @map("otp_hash") @db.VarChar(128)
+  expiresAt         DateTime  @map("expires_at")
+  attempts          Int       @default(0)
+  usedAt            DateTime? @map("used_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("phone_change_otp")
+}
+
+model SystemSetting {
+  id              Int      @id @default(1)
+  maintenanceMode Boolean  @default(false) @map("maintenance_mode")
+  slotDurationMinutes Int  @default(30) @map("slot_duration_minutes")
+  openingTime     String   @default("08:00") @map("opening_time") @db.VarChar(5)
+  closingTime     String   @default("17:00") @map("closing_time") @db.VarChar(5)
+  lunchStart      String?  @default("12:00") @map("lunch_start") @db.VarChar(5)
+  lunchEnd        String?  @default("13:00") @map("lunch_end") @db.VarChar(5)
+  updatedById     Int?     @map("updated_by_id")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("system_setting")
 }
 
 model RevokedToken {
@@ -145,6 +200,7 @@ model Appointment {
   slotId    Int               @map("slot_id")
   status    AppointmentStatus @default(BOOKED)
   archived  Boolean           @default(false)
+  bookingId String?           @unique @map("booking_id") @db.VarChar(40)
   createdAt DateTime          @default(now()) @map("created_at")
   updatedAt DateTime          @updatedAt @map("updated_at")
 
@@ -170,6 +226,7 @@ model QueueEntry {
   firstName             String?       @map("first_name") @db.VarChar(100)
   lastName              String?       @map("last_name") @db.VarChar(100)
   phoneNumber           String?       @map("phone_number") @db.VarChar(30)
+  email                 String?       @db.VarChar(255)
   reasonForVisit        String?       @map("reason_for_visit") @db.Text
   roomNumber            String?       @map("room_number") @db.VarChar(60)
   provider              String?       @db.VarChar(60)
@@ -213,6 +270,7 @@ model QueueStatusHistory {
 model Notification {
   id            Int              @id @default(autoincrement())
   userId        Int              @map("user_id")
+  recipientRole AccessRole       @default(PATIENT) @map("recipient_role")
   type          NotificationType
   title         String           @db.VarChar(150)
   message       String           @db.Text
@@ -227,6 +285,7 @@ model Notification {
   queueEntry  QueueEntry?  @relation(fields: [queueEntryId], references: [id], onDelete: SetNull)
 
   @@index([userId, isRead, createdAt])
+  @@index([userId, recipientRole, isRead, createdAt])
   @@map("notification")
 }
 

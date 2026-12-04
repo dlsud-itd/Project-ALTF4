@@ -99,7 +99,6 @@ describe('StaffDashboardComponent call and recall actions', () => {
     expect(element.textContent).toContain(
       'Patient Arrived / Start Consultation',
     );
-    expect(element.textContent).toContain('Counter 1 · Dr. Ana Santos');
   });
 
   it('shows friendly call-next messages for an empty queue and a lost race', () => {
@@ -110,8 +109,7 @@ describe('StaffDashboardComponent call and recall actions', () => {
       ),
     );
     component.dashboard.onCallNext();
-    component.dashboard.onConfirmCallNext();
-    expect(component.dashboard.callNextError()).toBe(
+    expect(component.dashboard.notice()?.message).toBe(
       'No patients are waiting.',
     );
 
@@ -122,8 +120,7 @@ describe('StaffDashboardComponent call and recall actions', () => {
     );
     component.dashboard.currentTicket.set(null);
     component.dashboard.onCallNext();
-    component.dashboard.onConfirmCallNext();
-    expect(component.dashboard.callNextError()).toBe(
+    expect(component.dashboard.notice()?.message).toBe(
       'Another staff member already called the next patient.',
     );
   });

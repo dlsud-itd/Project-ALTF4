@@ -11,9 +11,13 @@ import {
   RegisterResponse,
   RequestPasswordResetRequest,
   RequestPasswordResetResponse,
+  ResendVerificationRequest,
+  ResendVerificationResponse,
   ResetPasswordRequest,
   ResetPasswordResponse,
   UserProfileResponse,
+  VerifyEmailRequest,
+  VerifyEmailResponse,
   VerifyPasswordResetOtpRequest,
   VerifyPasswordResetOtpResponse,
 } from '../models/auth.models';
@@ -43,16 +47,7 @@ export class AuthService {
         switchMap((res: LoginResponse): Observable<LoginResponse> =>
           this.getProfile(res.accessToken).pipe(
             tap((profile: UserProfileResponse): void => {
-              const user: AuthUser = {
-                id: profile.id,
-                fullName: profile.fullName,
-                email: profile.email,
-                phoneNumber: profile.phoneNumber,
-                role: profile.role,
-                affiliation: profile.affiliation,
-                isActive: profile.isActive,
-              };
-              this.setUser(user);
+              this.setUser(this.mapProfileToAuthUser(profile));
             }),
             map((): LoginResponse => res),
           ),
@@ -64,6 +59,24 @@ export class AuthService {
   register(data: RegisterRequest): Observable<RegisterResponse> {
     return this.http.post<RegisterResponse>(
       `${this.apiConfig.apiUrl}/auth/register`,
+      data,
+    );
+  }
+
+  // Verifies a user's email address with the 6-digit OTP sent on registration.
+  verifyEmail(data: VerifyEmailRequest): Observable<VerifyEmailResponse> {
+    return this.http.post<VerifyEmailResponse>(
+      `${this.apiConfig.apiUrl}/auth/verify-email`,
+      data,
+    );
+  }
+
+  // Resends the 6-digit email verification OTP.
+  resendVerification(
+    data: ResendVerificationRequest,
+  ): Observable<ResendVerificationResponse> {
+    return this.http.post<ResendVerificationResponse>(
+      `${this.apiConfig.apiUrl}/auth/resend-verification`,
       data,
     );
   }
@@ -120,15 +133,7 @@ export class AuthService {
           this.clearSession();
           return null;
         }
-        const user: AuthUser = {
-          id: profile.id,
-          fullName: profile.fullName,
-          email: profile.email,
-          phoneNumber: profile.phoneNumber,
-          role: profile.role,
-          affiliation: profile.affiliation,
-          isActive: profile.isActive,
-        };
+        const user = this.mapProfileToAuthUser(profile);
         this.setUser(user);
         return user;
       }),
@@ -195,6 +200,31 @@ export class AuthService {
   getAuthHeaders(): HttpHeaders {
     const token: string | null = this.getToken();
     return new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});
+  }
+
+  // Updates the cached user profile state after settings changes.
+  updateProfileState(profile: UserProfileResponse): void {
+    this.setUser(this.mapProfileToAuthUser(profile));
+  }
+
+  // Updates the stored JWT access token (e.g. after in-session password change).
+  updateToken(token: string): void {
+    this.setToken(token);
+  }
+
+  private mapProfileToAuthUser(profile: UserProfileResponse): AuthUser {
+    return {
+      id: profile.id,
+      fullName: profile.fullName,
+      email: profile.email,
+      phoneNumber: profile.phoneNumber,
+      role: profile.role,
+      affiliation: profile.affiliation,
+      isActive: profile.isActive,
+      inAppNotificationsEnabled: profile.inAppNotificationsEnabled ?? true,
+      externalNotificationsEnabled:
+        profile.externalNotificationsEnabled ?? true,
+    };
   }
 
   // Persists the JWT access token string to browser local storage.

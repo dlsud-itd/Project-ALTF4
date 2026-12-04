@@ -8,21 +8,21 @@ const objectContaining = (sample: Record<string, unknown>): unknown =>
 describe('QueueLifecycleService', () => {
   const tx = {
     queueEntry: {
-      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findFirst: jest.fn<Promise<unknown>, unknown[]>(),
+      updateMany: jest.fn<Promise<unknown>, unknown[]>(),
+      findUnique: jest.fn<Promise<unknown>, unknown[]>(),
+      findMany: jest.fn<Promise<unknown>, unknown[]>(),
     },
     appointment: {
-      findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findUnique: jest.fn<Promise<unknown>, unknown[]>(),
+      updateMany: jest.fn<Promise<unknown>, unknown[]>(),
     },
     queueStatusHistory: {
-      create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      create: jest.fn<Promise<unknown>, unknown[]>(),
     },
   };
   const prisma = {
-    $transaction: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    $transaction: jest.fn<Promise<unknown>, unknown[]>(),
   };
   const transactionClient = tx as unknown as Prisma.TransactionClient;
   let service: QueueLifecycleService;
@@ -158,6 +158,36 @@ describe('QueueLifecycleService', () => {
         code: 'INVALID_TRANSITION',
         currentStatus: QueueStatus.WAITING,
       },
+      status: 409,
+    });
+    expect(tx.queueEntry.updateMany).not.toHaveBeenCalled();
+    expect(tx.appointment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects completing an expired linked booking before writing', async () => {
+    tx.queueEntry.findFirst.mockResolvedValue({
+      id: 12,
+      status: QueueStatus.IN_CONSULTATION,
+      notes: null,
+      appointmentId: 31,
+    });
+    tx.appointment.findUnique.mockResolvedValue({
+      status: AppointmentStatus.BOOKED,
+      slot: {
+        clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+        endTime: '09:30',
+      },
+    });
+
+    await expect(
+      service.transitionEntry(transactionClient, {
+        queueId: 4,
+        entryId: 12,
+        requestedStatus: QueueStatus.COMPLETED,
+        now: new Date('2026-12-02T09:00:00.000Z'),
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'BOOKING_EXPIRED' },
       status: 409,
     });
     expect(tx.queueEntry.updateMany).not.toHaveBeenCalled();
