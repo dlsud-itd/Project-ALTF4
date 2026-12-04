@@ -118,6 +118,19 @@ describe('StaffDashboardComponent presentation', () => {
     expect(rows[0].querySelector('p-tag')).toBeTruthy();
     expect(element.textContent).not.toContain('Patient Three');
     expect(element.textContent).not.toContain('Past Cancelled Patient');
+
+    const historyTab = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.panel-tab-btn'),
+    ).find((btn) => btn.textContent?.includes('Bookings history'));
+    historyTab?.click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('.past-list')?.textContent).toContain(
+      'Patient Three',
+    );
+    expect(element.querySelector('.past-list')?.textContent).toContain(
+      'Past Cancelled Patient',
+    );
   });
 
   it('shows a loading skeleton for the appointments panel', () => {

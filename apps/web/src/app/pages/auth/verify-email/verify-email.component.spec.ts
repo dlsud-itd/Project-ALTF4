@@ -43,8 +43,17 @@ describe('VerifyEmailComponent', () => {
     fixture.detectChanges();
   };
 
-  it('preselects SMS channel from query params and renders Email/SMS options', async () => {
+  it('hides the verification method selector until the user requests to resend', async () => {
     await setup({ email: 'juan@dlsud.edu.ph', channel: 'SMS', sent: '1' });
+
+    expect(
+      fixture.nativeElement.querySelector('app-verification-channel-selector'),
+    ).toBeNull();
+    expect(component.form.controls.channel.value).toBe(VerificationChannel.SMS);
+    expect(component.infoMessage()).toContain('SMS');
+
+    component.openResendOptions();
+    fixture.detectChanges();
 
     const channelLabels = Array.from(
       fixture.nativeElement.querySelectorAll(
@@ -53,16 +62,15 @@ describe('VerifyEmailComponent', () => {
     ).map((el) => (el as HTMLElement).textContent?.trim());
 
     expect(channelLabels).toEqual(['Email', 'SMS']);
-    expect(component.form.controls.channel.value).toBe(VerificationChannel.SMS);
-    expect(component.infoMessage()).toContain('SMS');
   });
 
-  it('passes selected verification channel when resending code', async () => {
+  it('passes selected verification channel when resending and closes resend options', async () => {
     await setup({ email: 'juan@dlsud.edu.ph' });
     const resendSpy = spyOn(authService, 'resendVerification').and.returnValue(
       of({ message: 'Code sent.', cooldownSeconds: 60 }),
     );
 
+    component.openResendOptions();
     component.form.controls.channel.setValue(VerificationChannel.SMS);
     component.onResend();
 
@@ -70,5 +78,6 @@ describe('VerifyEmailComponent', () => {
       email: 'juan@dlsud.edu.ph',
       channel: VerificationChannel.SMS,
     });
+    expect(component.showResendOptions()).toBeFalse();
   });
 });

@@ -56,6 +56,8 @@ export class VerifyEmailComponent {
   readonly otpLength = PASSWORD_RESET_OTP_LENGTH;
   readonly loading = signal<boolean>(false);
   readonly resending = signal<boolean>(false);
+  readonly showResendOptions = signal<boolean>(false);
+  readonly sentChannel = signal<VerificationChannel>(this.initialChannel);
   readonly errorMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(
     this.route.snapshot.queryParamMap.get('sent') === '1'
@@ -136,6 +138,18 @@ export class VerifyEmailComponent {
       });
   }
 
+  openResendOptions(): void {
+    if (this.resendCooldown() > 0 || this.resending() || this.loading()) {
+      return;
+    }
+    this.errorMessage.set(null);
+    this.showResendOptions.set(true);
+  }
+
+  closeResendOptions(): void {
+    this.showResendOptions.set(false);
+  }
+
   onResend(): void {
     const emailControl = this.form.controls.email;
     if (emailControl.invalid) {
@@ -155,6 +169,8 @@ export class VerifyEmailComponent {
     this.authService.resendVerification({ email, channel }).subscribe({
       next: (res: ResendVerificationResponse): void => {
         this.resending.set(false);
+        this.sentChannel.set(channel);
+        this.showResendOptions.set(false);
         this.infoMessage.set(res.message);
         this.startCountdown(
           res.cooldownSeconds || PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,

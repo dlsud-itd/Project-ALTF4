@@ -87,7 +87,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (item of visibleNotifications(); track item.id) {
+          @for (item of pagedNotifications(); track item.id) {
             <tr class="notification-item" [class.unread]="!item.isRead">
               <td class="col-check">
                 <label class="check-target">
@@ -99,7 +99,7 @@
                   />
                 </label>
               </td>
-              <td class="col-number">{{ $index + 1 }}</td>
+              <td class="col-number">{{ effectiveFirst() + $index + 1 }}</td>
               <td class="col-from">
                 <div class="from-cell">
                   <p-tag
@@ -155,6 +155,13 @@
       </table>
       @if (visibleNotifications().length === 0) {
         <p class="filter-empty" role="status">No unread notifications.</p>
+      } @else {
+        <app-paginator
+          [totalRecords]="visibleNotifications().length"
+          [(first)]="first"
+          [(rows)]="rows"
+          [rowsPerPageOptions]="rowsPerPageOptions"
+        />
       }
     </section>
   }
