@@ -64,6 +64,7 @@
     [currentTicket]="dashboard.currentTicket()"
     [isCalled]="dashboard.isCalled()"
     [isInService]="dashboard.isInService()"
+    [isCurrentTicketExpired]="dashboard.isCurrentTicketExpired()"
     [isUpdatingStatus]="dashboard.isUpdatingStatus()"
     [graceCountdownText]="dashboard.graceCountdownText()"
     [isGracePeriodAmber]="dashboard.isGracePeriodAmber()"
@@ -78,7 +79,6 @@
     [hasStatsError]="dashboard.hasStatsError()"
     (callNext)="dashboard.onCallNext()"
     (patientArrived)="dashboard.onPatientArrived()"
-    (markNoShow)="dashboard.onMarkNoShow()"
     (cancelEntry)="dashboard.onCancelEntry()"
     (complete)="dashboard.onComplete()"
     (retryStats)="dashboard.onRetryStats()"
@@ -143,7 +143,7 @@
         </div>
 
         <div class="stat-card">
-          <span class="stat-icon danger" aria-hidden="true"
+          <span class="stat-icon neutral" aria-hidden="true"
             ><svg
               class="ico"
               viewBox="0 0 24 24"
@@ -160,7 +160,7 @@
           ></span>
           <div class="stat-body">
             <span class="stat-label">No-shows</span>
-            <span class="stat-number danger">{{
+            <span class="stat-number neutral">{{
               dashboard.noShowCount()
             }}</span>
           </div>
@@ -171,6 +171,7 @@
 
   <app-staff-appointments-panel
     [appointments]="dashboard.appointments()"
+    [pastAppointments]="dashboard.pastAppointments()"
     [isAppointmentsLoading]="dashboard.isAppointmentsLoading()"
     [hasAppointmentsError]="dashboard.hasAppointmentsError()"
     [hasAppointments]="dashboard.hasAppointments()"

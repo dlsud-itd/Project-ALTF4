@@ -159,6 +159,7 @@ describe('AppointmentsService – findPatientAppointments & findAppointments & f
       createdAt: new Date('2026-10-31T00:00:00.000Z'),
       patient: { id: 101, fullName: 'Patient One', affiliation: 'STUDENT' },
       slot: { id: 10, clinicDate: new Date('2026-11-12T00:00:00.000Z'), startTime: '10:00', endTime: '10:30', capacity: 2, isBookable: true },
+      queueEntries: [],
     };
 
     it('returns details for the owning patient', async () => {

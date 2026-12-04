@@ -9,6 +9,7 @@ import {
 } from '@angular/router';
 import { AuthUser } from '../models/auth.models';
 import { AuthService } from '../services/auth.service';
+import { MaintenanceService } from '../services/maintenance.service';
 import { authGuard } from './auth.guard';
 
 const TOKEN_KEY = 'clinicqueue_token';
@@ -74,5 +75,15 @@ describe('authGuard', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/login'], {
       queryParams: { error: 'inactive' },
     });
+  });
+
+  it('should redirect non-admin users to /maintenance when maintenance mode is active', () => {
+    localStorage.setItem(TOKEN_KEY, 'abc');
+    authService.currentUser.set(createUser(true));
+    TestBed.inject(MaintenanceService).setLocalStatus(true);
+
+    expect(runGuard()).toBeFalse();
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(navigateSpy).toHaveBeenCalledWith(['/maintenance']);
   });
 });

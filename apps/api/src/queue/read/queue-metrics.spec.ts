@@ -1,5 +1,6 @@
 import { QueueSource, QueueStatus } from '@prisma/client';
 import {
+  completedVisits,
   createQueueTestContext,
   makeEntry,
   now,
@@ -23,6 +24,9 @@ describe('QueueService – Queue metrics and status retrieval (CQ-S4-4.3.01)', (
       const query = args[0] as { where: { status: QueueStatus } };
       if (query.where.status === QueueStatus.WAITING) {
         return Promise.resolve([e1, e2, e3]);
+      }
+      if (query.where.status === QueueStatus.COMPLETED) {
+        return Promise.resolve(completedVisits(15));
       }
       return Promise.resolve([]);
     });
@@ -91,7 +95,7 @@ describe('QueueService – Queue metrics and status retrieval (CQ-S4-4.3.01)', (
     });
   });
 
-  it('returns zero wait time and null current serving for an empty queue', async () => {
+  it('returns no wait time and null current serving for an empty queue', async () => {
     prisma.queueEntry.findMany.mockResolvedValue([]);
     prisma.queueEntry.findFirst.mockResolvedValue(null);
     prisma.queueEntry.count.mockResolvedValue(0);
@@ -100,7 +104,7 @@ describe('QueueService – Queue metrics and status retrieval (CQ-S4-4.3.01)', (
 
     expect(status.total_waiting).toBe(0);
     expect(status.currently_serving).toBeNull();
-    expect(status.avg_wait_time_minutes).toBe(0);
+    expect(status.avg_wait_time_minutes).toBeNull();
   });
 
   it('reports the called ticket and its persisted grace deadline as current', async () => {

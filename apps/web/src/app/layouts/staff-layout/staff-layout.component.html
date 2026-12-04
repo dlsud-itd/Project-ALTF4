@@ -7,7 +7,7 @@
     </div>
     <div class="mobile-actions">
       <a
-        routerLink="/staff/notifications"
+        [routerLink]="notificationsRoute()"
         class="mobile-bell"
         [attr.aria-label]="
           unreadCount() > 0
@@ -93,6 +93,18 @@
           <span class="nav-label">All Appointments</span>
         </a>
 
+        <a routerLink="/admin/reports" routerLinkActive="active" class="nav-link"
+          [attr.title]="isCollapsed() ? 'Reports' : null" (click)="closeMobileMenu()">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="16" y2="17"></line>
+            <polyline points="8 9 10 9"></polyline>
+          </svg>
+          <span class="nav-label">Reports</span>
+        </a>
+
         <a routerLink="/admin/audit-logs" routerLinkActive="active" class="nav-link"
           [attr.title]="isCollapsed() ? 'Audit Logs' : null" (click)="closeMobileMenu()">
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -149,25 +161,23 @@
         <span class="nav-label">Bookings history</span>
       </a>
 
-      <!-- Profile and Sign Out live in the desktop top bar; the drawer keeps
-           them on mobile only. -->
       <div class="nav-section-title mobile-only">Account</div>
 
-      <a routerLink="/staff/profile" routerLinkActive="active" class="nav-link mobile-only"
-        [attr.title]="isCollapsed() ? 'Profile' : null" (click)="closeMobileMenu()">
+      <a [routerLink]="settingsRoute()" routerLinkActive="active" class="nav-link mobile-only"
+        [attr.title]="isCollapsed() ? 'Settings' : null" (click)="closeMobileMenu()">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
           stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
-        <span class="nav-label">Profile</span>
+        <span class="nav-label">Settings</span>
       </a>
     </nav>
 
     <!-- Sidebar Footer / Sign Out -->
     <div class="sidebar-footer mobile-only">
       <p-button [label]="isCollapsed() ? undefined : 'Sign Out'" ariaLabel="Sign Out" severity="danger" size="small"
-        [fluid]="true" (onClick)="onLogout()">
+        [fluid]="true" (onClick)="logoutDialog.showModal()">
         <ng-template #icon><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -219,12 +229,9 @@
               <header class="panel-header">
                 <h2 class="panel-title">
                   Notifications
-                  @if (unreadCount() > 0) {
-                    <span class="panel-count">{{ unreadCount() }}</span>
-                  }
                 </h2>
                 <a
-                  routerLink="/staff/notifications"
+                  [routerLink]="notificationsRoute()"
                   class="panel-link"
                   (click)="closeNotifications()"
                 >
@@ -286,7 +293,15 @@
                               {{ linkLabel(item.type) }}
                             </a>
                           }
-                          @if (!item.isRead) {
+                          @if (item.isRead) {
+                            <button
+                              type="button"
+                              class="panel-action"
+                              (click)="markNotificationUnread(item.id)"
+                            >
+                              Mark as unread
+                            </button>
+                          } @else {
                             <button
                               type="button"
                               class="panel-action"
@@ -340,11 +355,11 @@
                 <span class="profile-role">{{ roleLabel() }}</span>
               </div>
             </div>
-            <a routerLink="/staff/profile" class="menu-item" role="menuitem" (click)="closeProfileMenu()">
-              <i class="pi pi-user" aria-hidden="true"></i>
-              My Profile
+            <a [routerLink]="settingsRoute()" class="menu-item" role="menuitem" (click)="closeProfileMenu()">
+              <i class="pi pi-cog" aria-hidden="true"></i>
+              Settings
             </a>
-            <button type="button" class="menu-item sign-out-item" role="menuitem" (click)="onLogout()">
+            <button type="button" class="menu-item sign-out-item" role="menuitem" (click)="closeProfileMenu(); logoutDialog.showModal()">
               <i class="pi pi-sign-out" aria-hidden="true"></i>
               Sign Out
             </button>
@@ -355,4 +370,22 @@
     </header>
     <router-outlet></router-outlet>
   </main>
+
+  <!-- Sign out confirmation. A native dialog traps focus and closes on Escape. -->
+  <dialog #logoutDialog class="logout-dialog" aria-labelledby="logout-dialog-title">
+    <h2 id="logout-dialog-title" class="logout-title">Sign out?</h2>
+    <p class="logout-message">Are you sure you want to sign out?</p>
+    <div class="logout-actions">
+      <button type="button" class="logout-button" autofocus (click)="logoutDialog.close()">
+        Cancel
+      </button>
+      <button
+        type="button"
+        class="logout-button danger"
+        (click)="logoutDialog.close(); onLogout()"
+      >
+        Sign Out
+      </button>
+    </div>
+  </dialog>
 </div>

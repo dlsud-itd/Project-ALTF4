@@ -15,6 +15,12 @@ export enum ClinicAffiliation {
   STAFF = 'STAFF',
 }
 
+// Supported delivery channels for registration verification and password reset OTPs.
+export enum VerificationChannel {
+  EMAIL = 'EMAIL',
+  SMS = 'SMS',
+}
+
 // Authenticated user model stored in client session state.
 export type AuthUser = {
   id: number;
@@ -24,6 +30,8 @@ export type AuthUser = {
   role: string;
   affiliation?: string;
   isActive: boolean;
+  inAppNotificationsEnabled?: boolean;
+  externalNotificationsEnabled?: boolean;
 };
 
 // API payload contract returned by the /users/me profile endpoint.
@@ -36,6 +44,87 @@ export type UserProfileResponse = {
   affiliation: string;
   role: string;
   isActive: boolean;
+  inAppNotificationsEnabled?: boolean;
+  externalNotificationsEnabled?: boolean;
+};
+
+export type UpdateProfileRequest = {
+  fullName: string;
+};
+
+export type UpdateNotificationPreferencesRequest = {
+  inAppNotificationsEnabled?: boolean;
+  externalNotificationsEnabled?: boolean;
+};
+
+export type VerifyCurrentPasswordOtpRequest = {
+  otp: string;
+};
+
+export type ConfirmPasswordChangeRequest = {
+  resetToken: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
+export type ConfirmPasswordChangeResponse = {
+  message: string;
+  accessToken: string;
+};
+
+export type RequestPhoneChangeOtpRequest = {
+  newPhoneNumber: string;
+};
+
+export type RequestPhoneChangeOtpResponse = {
+  message: string;
+  cooldownSeconds: number;
+  maskedPhoneNumber: string;
+};
+
+export type VerifyPhoneChangeOtpRequest = {
+  newPhoneNumber: string;
+  otp: string;
+};
+
+export type ClinicHours = {
+  slotDurationMinutes: number;
+  openingTime: string;
+  closingTime: string;
+  lunchStart: string | null;
+  lunchEnd: string | null;
+};
+
+export type ClinicHoursPreview = {
+  regenerateFrom: string;
+  affectedSlots: number;
+  affectedAppointments: number;
+  dates: string[];
+  bookings: { date: string; startTime: string; endTime: string }[];
+};
+
+export type UpdateClinicHoursRequest = ClinicHours & {
+  regenerateFrom: string;
+  bookingAction: 'KEEP' | 'CANCEL';
+};
+
+export type UpdateClinicHoursResponse = {
+  message: string;
+  clinicHours: ClinicHours;
+  slotsGenerated: number;
+  cancelledAppointments: number;
+  keptAppointments: number;
+};
+
+export type SystemStatusResponse = {
+  maintenanceMode: boolean;
+  clinicHours?: ClinicHours;
+};
+
+export type SetMaintenanceResponse = {
+  message: string;
+  maintenanceMode: boolean;
+  updatedAt?: string;
 };
 
 // Request body required for user login authentication.
@@ -59,6 +148,7 @@ export type RegisterRequest = {
   phoneNumber: string;
   password: string;
   affiliation: ClinicAffiliation;
+  verificationChannel?: VerificationChannel;
 };
 
 // Response payload returned upon successful account registration.
@@ -66,10 +156,11 @@ export type RegisterResponse = {
   message: string;
   userId: number;
   email?: string;
+  verificationChannel?: VerificationChannel;
   requiresEmailVerification?: boolean;
 };
 
-// Request payload to verify a newly registered email with OTP.
+// Request payload to verify a newly registered account with OTP.
 export type VerifyEmailRequest = {
   email: string;
   otp: string;
@@ -80,20 +171,22 @@ export type VerifyEmailResponse = {
   message: string;
 };
 
-// Request payload to resend email verification OTP.
+// Request payload to resend account verification OTP.
 export type ResendVerificationRequest = {
   email: string;
+  channel?: VerificationChannel;
 };
 
-// Response payload returned after resending email verification OTP.
+// Response payload returned after resending verification OTP.
 export type ResendVerificationResponse = {
   message: string;
   cooldownSeconds: number;
 };
 
-// Request payload to initiate email OTP password reset.
+// Request payload to initiate email or SMS OTP password reset.
 export type RequestPasswordResetRequest = {
   email: string;
+  channel?: VerificationChannel;
 };
 
 // Response payload returned after requesting a password reset OTP.

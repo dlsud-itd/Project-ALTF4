@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import {
   AdminAppointmentsResponse,
@@ -11,6 +11,8 @@ import {
   AdminUser,
   AdminUsersResponse,
 } from '../models/admin.models';
+import { SetMaintenanceResponse } from '../models/auth.models';
+import { MaintenanceService } from './maintenance.service';
 
 @Injectable({
   providedIn: 'root',
@@ -18,6 +20,7 @@ import {
 export class AdminService {
   private readonly http = inject(HttpClient);
   private readonly apiConfig = inject(ApiConfigService);
+  private readonly maintenanceService = inject(MaintenanceService);
 
   private get baseUrl(): string {
     return `${this.apiConfig.apiUrl}/admin`;
@@ -29,8 +32,8 @@ export class AdminService {
 
   createUser(
     dto: AdminCreateUserRequest,
-  ): Observable<{ message: string; user: AdminUser }> {
-    return this.http.post<{ message: string; user: AdminUser }>(
+  ): Observable<{ message: string; user: AdminUser; emailSent?: boolean }> {
+    return this.http.post<{ message: string; user: AdminUser; emailSent?: boolean }>(
       `${this.baseUrl}/users`,
       dto,
     );
@@ -39,8 +42,8 @@ export class AdminService {
   updateUser(
     id: number,
     dto: AdminUpdateUserRequest,
-  ): Observable<{ message: string; user: AdminUser }> {
-    return this.http.patch<{ message: string; user: AdminUser }>(
+  ): Observable<{ message: string; user: AdminUser; emailSent?: boolean }> {
+    return this.http.patch<{ message: string; user: AdminUser; emailSent?: boolean }>(
       `${this.baseUrl}/users/${id}`,
       dto,
     );
@@ -64,5 +67,19 @@ export class AdminService {
     return this.http.get<AdminAppointmentsResponse>(
       `${this.baseUrl}/appointments`,
     );
+  }
+
+  setMaintenanceMode(
+    maintenanceMode: boolean,
+  ): Observable<SetMaintenanceResponse> {
+    return this.http
+      .patch<SetMaintenanceResponse>(`${this.baseUrl}/settings/maintenance`, {
+        maintenanceMode,
+      })
+      .pipe(
+        tap((res) =>
+          this.maintenanceService.setLocalStatus(Boolean(res.maintenanceMode)),
+        ),
+      );
   }
 }

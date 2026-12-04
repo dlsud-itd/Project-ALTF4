@@ -19,17 +19,7 @@ $series-two: #72b9b2;
 }
 
 /* PAGE ACTIONS */
-.admin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.range-control,
-.export-button {
+.range-control {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -38,9 +28,6 @@ $series-two: #72b9b2;
   border-radius: var(--pill-radius);
   font-size: 0.875rem;
   font-weight: 600;
-}
-
-.range-control {
   background: var(--surface-0);
   border: 1px solid var(--surface-200);
   color: var(--text-main);
@@ -55,35 +42,6 @@ $series-two: #72b9b2;
 
   &:focus-within {
     border-color: var(--primary-color);
-  }
-}
-
-.export-button {
-  background: var(--primary-color);
-  border: 1px solid var(--primary-color);
-  color: #ffffff;
-  font-weight: 700;
-
-  &:hover:not(:disabled) {
-    background: var(--primary-hover);
-    border-color: var(--primary-hover);
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-}
-
-// Same top bar placement as the staff schedule's Add slot button.
-@include bp.from-tablet {
-  .admin-actions {
-    position: absolute;
-    top: 0;
-    right: calc(2rem + 44px + 0.75rem);
-    height: 88px;
-    margin: 0;
-    flex-wrap: nowrap;
   }
 }
 
@@ -621,5 +579,27 @@ $series-two: #72b9b2;
     padding: 0.35rem 0.5rem;
     border-bottom: 1px solid var(--surface-200);
     text-align: left;
+  }
+}
+
+// Date range sits beside the Graph/Table switch of the chart it changes.
+.chart-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// Same height and text size as the Graph/Table switch.
+.chart-tools .range-control {
+  box-sizing: border-box;
+  height: calc(28px + 0.4rem);
+  min-height: 0;
+  gap: 0.35rem;
+  padding: 0 0.65rem;
+  font-size: 0.75rem;
+
+  i {
+    font-size: 0.75rem;
   }
 }

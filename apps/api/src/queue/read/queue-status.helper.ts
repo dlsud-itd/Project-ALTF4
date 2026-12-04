@@ -1,11 +1,16 @@
 import { QueueSource, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { getManilaCalendarDate } from '../../common/is-slot-past.util';
 import {
   estimateQueueWaitMinutes,
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
 import { presentServingTicket, presentWaitingTicket } from '../queue-presenter';
-import { NO_FALLBACK, toLocalDateStr } from './queue-position.helper';
+import {
+  NO_FALLBACK,
+  QueueAppointmentReference,
+  isQueueBookingExpired,
+} from './queue-position.helper';
 
 export const GRACE_PERIOD_MS = 3 * 60 * 1000;
 
@@ -65,20 +70,30 @@ export async function getQueueStatusFlow(
       firstName: true,
       lastName: true,
       reasonForVisit: true,
-      appointment: { select: { slot: { select: { clinicDate: true } } } },
+      appointment: {
+        select: {
+          status: true,
+          slot: { select: { clinicDate: true, endTime: true } },
+        },
+      },
     },
   });
 
-  const todayStr = toLocalDateStr(new Date());
-  const servingApptDate = (
+  const now = new Date();
+  const todayStr = getManilaCalendarDate(now);
+  const servingAppointment = (
     currentServing as {
-      appointment?: { slot?: { clinicDate?: Date } } | null;
+      appointment?: QueueAppointmentReference;
     } | null
-  )?.appointment?.slot?.clinicDate
+  )?.appointment;
+  const servingApptDate = servingAppointment?.slot?.clinicDate
     ?.toISOString()
     .split('T')[0];
   const validCurrentServing =
-    servingApptDate && servingApptDate !== todayStr ? null : currentServing;
+    (servingApptDate && servingApptDate !== todayStr) ||
+    isQueueBookingExpired(servingAppointment, now)
+      ? null
+      : currentServing;
 
   let totalCompletedToday = 0;
   let totalNoShowsToday = 0;

@@ -138,7 +138,7 @@ describe('PatientAppointmentsStore session isolation', () => {
     });
     authService = TestBed.inject(AuthService);
     httpMock = TestBed.inject(HttpTestingController);
-    appointmentsUrl = `${TestBed.inject(ApiConfigService).apiUrl}/appointments`;
+    appointmentsUrl = `${TestBed.inject(ApiConfigService).apiUrl}/appointments/my`;
     store = TestBed.inject(PatientAppointmentsStore);
   });
 

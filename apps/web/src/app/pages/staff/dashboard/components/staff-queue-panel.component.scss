@@ -457,4 +457,15 @@ $transition-speed: 180ms;
   .current-status {
     margin-bottom: 0.1rem;
   }
+
+  .expired-notice {
+    margin: 0.35rem 0 0;
+    padding: 0.45rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid #fdba74;
+    background: #fff7ed;
+    color: #9a3412;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
 }

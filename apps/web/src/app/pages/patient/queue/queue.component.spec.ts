@@ -134,7 +134,7 @@ describe('PatientQueueComponent', () => {
                 queueNumber: 14,
                 status: entry.status,
                 positionInQueue: entry.positionInQueue,
-                estimatedWaitMinutes: entry.estimatedWaitMinutes,
+                estimatedWaitMinutes: entry.estimatedWaitMinutes ?? 0,
               },
             },
           ]

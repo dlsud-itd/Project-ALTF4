@@ -14,11 +14,17 @@ describe('QueueService – walk-in & online join', () => {
   let prisma: ReturnType<typeof createQueueTestContext>['prisma'];
 
   beforeEach(() => {
+    // Walk-ins are refused before opening, so the clock is held at 10 AM Manila.
+    jest.useFakeTimers({ now: new Date('2026-11-06T02:00:00.000Z') });
     ({ service, tx, prisma } = createQueueTestContext());
   });
 
-  it('creates sequential A tickets with a secure tracking token using only name', async () => {
-    const created = makeEntry({ trackingToken: 'hashed', createdAt: now });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('creates sequential W tickets for walk-ins and A tickets for online appointments', async () => {
+    const created = makeEntry({ ticketNumber: 'W-001', trackingToken: 'hashed', createdAt: now });
     tx.dailyQueue.update.mockResolvedValue({ ...queue, nextNumber: 2 });
     tx.queueEntry.create.mockResolvedValue(created);
     prisma.queueEntry.findMany.mockResolvedValue([created]);
@@ -34,19 +40,42 @@ describe('QueueService – walk-in & online join', () => {
     };
     expect(createArgs.data).toEqual(
       expect.objectContaining({
-        ticketNumber: 'A-001',
+        ticketNumber: 'W-001',
         queueNumber: 1,
         firstName: 'Jane Doe',
         status: QueueStatus.WAITING,
       }),
     );
+    expect(result.ticket_number).toBe('W-001');
     expect(result.tracking_token).toMatch(/^trk_[a-f0-9]{16}$/);
     expect(result).not.toHaveProperty('priority');
     expect(result).not.toHaveProperty('phoneNumber');
   });
 
+  it('creates sequential W tickets for staff-generated walk-in requests', async () => {
+    const created = makeEntry({ queueNumber: 2, ticketNumber: 'W-002', createdAt: now });
+    tx.dailyQueue.update.mockResolvedValue({ ...queue, nextNumber: 3 });
+    tx.queueEntry.findFirst.mockResolvedValue({ queueNumber: 1 });
+    tx.queueEntry.create.mockResolvedValue(created);
+    prisma.queueEntry.findMany.mockResolvedValue([created]);
+
+    const result = await service.joinStaffGenerated(1, {
+      name: 'Walk In Patient',
+      phoneNumber: '+639171234567',
+      reasonForVisit: 'Fever',
+    });
+
+    const createArgs = tx.queueEntry.create.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+    };
+    expect(createArgs.data).toEqual(
+      expect.objectContaining({ ticketNumber: 'W-002', queueNumber: 2 }),
+    );
+    expect(result.ticket_number).toBe('W-002');
+  });
+
   it('continues ticket numbering after the highest existing queue number', async () => {
-    const created = makeEntry({ queueNumber: 59, ticketNumber: 'A-059', createdAt: now });
+    const created = makeEntry({ queueNumber: 59, ticketNumber: 'W-059', createdAt: now });
     tx.dailyQueue.update.mockResolvedValue({ ...queue, nextNumber: 2 });
     tx.queueEntry.findFirst.mockResolvedValue({ queueNumber: 58 });
     tx.queueEntry.create.mockResolvedValue(created);
@@ -62,13 +91,13 @@ describe('QueueService – walk-in & online join', () => {
       data: Record<string, unknown>;
     };
     expect(createArgs.data).toEqual(
-      expect.objectContaining({ ticketNumber: 'A-059', queueNumber: 59 }),
+      expect.objectContaining({ ticketNumber: 'W-059', queueNumber: 59 }),
     );
     expect(tx.dailyQueue.update).toHaveBeenNthCalledWith(2, {
       where: { id: 1 },
       data: { nextNumber: 60 },
     });
-    expect(result.ticket_number).toBe('A-059');
+    expect(result.ticket_number).toBe('W-059');
   });
 
   describe('Queue validity and duplicate entry rules (CQ-S4-4.2.03 & CQ-S4-4.3.02)', () => {
@@ -137,7 +166,8 @@ describe('QueueService – walk-in & online join', () => {
       });
       tx.dailyQueue.update.mockResolvedValue({ ...queue, nextNumber: 3 });
       tx.queueEntry.create.mockResolvedValue(created);
-      prisma.queueEntry.findMany.mockResolvedValue([created]);
+      // Nobody is ahead of the new ticket.
+      prisma.queueEntry.findMany.mockResolvedValue([]);
 
       const result = await service.joinOnline(1, {
         name: 'Jane Doe',

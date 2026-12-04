@@ -33,3 +33,29 @@
     cursor: not-allowed;
   }
 }
+
+.resend-method-box {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--surface-300);
+  border-radius: 12px;
+  background: var(--surface-50);
+}
+
+.resend-method-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.resend-cancel {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+:host ::ng-deep .resend-submit {
+  width: 100%;
+  border-radius: 999px;
+}

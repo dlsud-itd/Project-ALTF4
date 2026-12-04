@@ -63,6 +63,28 @@ describe('notification event rules', () => {
       type: NotificationType.QUEUE_CALL,
       context: queueCallContext,
     },
+    {
+      type: NotificationType.ADMIN_ACCOUNT_EVENT,
+      context: {
+        title: 'Account deactivated',
+        summary: 'Admin deactivated account #12.',
+      },
+    },
+    {
+      type: NotificationType.ADMIN_CLINIC_DISRUPTION,
+      context: {
+        title: 'Slot blocked',
+        summary: 'Slot blocked with 2 booked patients.',
+        appointmentId: 31,
+      },
+    },
+    {
+      type: NotificationType.ADMIN_SYSTEM_ALERT,
+      context: {
+        title: 'Delivery failure',
+        summary: 'Repeated SMTP delivery failures detected.',
+      },
+    },
   ];
 
   it('defines a recipient rule, title, and message builder for every event', () => {
@@ -77,12 +99,15 @@ describe('notification event rules', () => {
         rule.recipients.every(
           (role) =>
             role === NotificationRecipientRole.PATIENT ||
-            role === NotificationRecipientRole.STAFF,
+            role === NotificationRecipientRole.STAFF ||
+            role === NotificationRecipientRole.ADMIN,
         ),
       ).toBe(true);
       expect(rule.title).toBeTruthy();
       expect(typeof rule.message).toBe('function');
-      expect(rule.referenceFields.length).toBeGreaterThan(0);
+      if (!rule.recipients.includes(NotificationRecipientRole.ADMIN)) {
+        expect(rule.referenceFields.length).toBeGreaterThan(0);
+      }
     }
   });
 
@@ -123,5 +148,18 @@ describe('notification event rules', () => {
       type: NotificationType.QUEUE_STATUS_UPDATE,
       queueEntryId: 41,
     });
+  });
+
+  it('builds a cancellation message prompting patients to schedule on another time or day when a slot is blocked', () => {
+    const patientPayload = buildNotificationPayload({
+      type: NotificationType.BOOKING_CANCELLATION,
+      context: {
+        ...appointmentContext,
+        cancelledByClinic: true,
+      },
+    });
+
+    expect(patientPayload.message).toContain('cancelled');
+    expect(patientPayload.message).toContain('schedule an appointment on another time or day');
   });
 });

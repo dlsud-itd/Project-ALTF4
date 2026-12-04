@@ -15,6 +15,8 @@ import {
   UpdateEntryStatusResponse,
   TrackingStatusResponse,
   PatientQueueEntryResponse,
+  WalkInQrResponse,
+  SelfWalkInInfoResponse,
 } from '../models/queue.models';
 
 @Injectable({
@@ -72,6 +74,25 @@ export class QueueService {
       `${this.apiConfig.apiUrl}/queues/${queueId}/staff-generated`,
       req,
       { headers: this.authService.getAuthHeaders() },
+    );
+  }
+
+  getWalkInQr(): Observable<WalkInQrResponse> {
+    return this.http.get<WalkInQrResponse>(`${this.apiConfig.apiUrl}/queues/walk-in-qr`, {
+      headers: this.authService.getAuthHeaders(),
+    });
+  }
+
+  getSelfWalkInInfo(code: string): Observable<SelfWalkInInfoResponse> {
+    return this.http.get<SelfWalkInInfoResponse>(
+      `${this.apiConfig.apiUrl}/queues/self-walk-in/${encodeURIComponent(code)}`,
+    );
+  }
+
+  joinSelfWalkIn(code: string, req: WalkInRequest): Observable<WalkInResponse> {
+    return this.http.post<WalkInResponse>(
+      `${this.apiConfig.apiUrl}/queues/self-walk-in/${encodeURIComponent(code)}`,
+      req,
     );
   }
 

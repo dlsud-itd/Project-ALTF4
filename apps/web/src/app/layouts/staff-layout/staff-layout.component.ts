@@ -29,6 +29,13 @@ import {
   staffNotificationTypeSeverity,
   StaffNotificationsStore,
 } from '../../pages/staff/notifications/staff-notifications.store';
+import {
+  AdminNotificationTagSeverity,
+  adminNotificationLinkLabel,
+  adminNotificationRoute,
+  adminNotificationTypeSeverity,
+  AdminNotificationsStore,
+} from '../../pages/admin/notifications/admin-notifications.store';
 
 const WALK_IN_ROUTE = '/staff/walk-in';
 const WALK_IN_TITLE = 'Walk-in';
@@ -40,10 +47,10 @@ const PAST_APPOINTMENTS_ROUTE = '/staff/past-appointments';
 const PAST_APPOINTMENTS_TITLE = 'Bookings history';
 const PAST_APPOINTMENTS_SUBTITLE =
   'Archive of all past patient consultations and appointment outcomes';
-const PROFILE_ROUTE = '/staff/profile';
-const PROFILE_TITLE = 'Staff Profile';
-const PROFILE_SUBTITLE =
-  'Manage clinic staff credentials, duty assignments, and station preferences';
+const SETTINGS_ROUTE = '/staff/settings';
+const SETTINGS_TITLE = 'Settings';
+const SETTINGS_SUBTITLE =
+  'Manage your display name, notifications, and account security';
 const NOTIFICATIONS_ROUTE = '/staff/notifications';
 const NOTIFICATIONS_TITLE = 'Notifications';
 const NOTIFICATIONS_SUBTITLE =
@@ -70,6 +77,18 @@ const ADMIN_AUDIT_ROUTE = '/admin/audit-logs';
 const ADMIN_AUDIT_TITLE = 'Audit Trail';
 const ADMIN_AUDIT_SUBTITLE =
   'Immutable activity history and security operations';
+const ADMIN_REPORTS_ROUTE = '/admin/reports';
+const ADMIN_REPORTS_TITLE = 'Reports';
+const ADMIN_REPORTS_SUBTITLE =
+  'Generate, preview, and export clinic summaries, activity, and audit logs';
+const ADMIN_NOTIFICATIONS_ROUTE = '/admin/notifications';
+const ADMIN_NOTIFICATIONS_TITLE = 'Admin Notifications';
+const ADMIN_NOTIFICATIONS_SUBTITLE =
+  'Account lifecycle, clinic disruption, and system delivery alerts';
+const ADMIN_SETTINGS_ROUTE = '/admin/settings';
+const ADMIN_SETTINGS_TITLE = 'Settings';
+const ADMIN_SETTINGS_SUBTITLE =
+  'Manage your account details, notifications, security, and system maintenance';
 
 // Title and subtitle shown on the left of the desktop top bar.
 interface PageHeader {
@@ -88,9 +107,20 @@ interface PageHeader {
 export class StaffLayoutComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly notificationsStore = inject(StaffNotificationsStore);
+  private readonly staffNotificationsStore = inject(StaffNotificationsStore);
+  private readonly adminNotificationsStore = inject(AdminNotificationsStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  private readonly activeNotificationsStore = computed(() =>
+    this.isAdmin() ? this.adminNotificationsStore : this.staffNotificationsStore,
+  );
+  readonly notificationsRoute = computed((): string =>
+    this.isAdmin() ? ADMIN_NOTIFICATIONS_ROUTE : NOTIFICATIONS_ROUTE,
+  );
+  readonly settingsRoute = computed((): string =>
+    this.isAdmin() ? ADMIN_SETTINGS_ROUTE : SETTINGS_ROUTE,
+  );
 
   readonly staffName = computed(
     (): string => this.authService.currentUser()?.fullName ?? 'Staff Nurse',
@@ -141,6 +171,21 @@ export class StaffLayoutComponent implements OnInit {
     if (url.startsWith(ADMIN_AUDIT_ROUTE)) {
       return { title: ADMIN_AUDIT_TITLE, subtitle: ADMIN_AUDIT_SUBTITLE };
     }
+    if (url.startsWith(ADMIN_REPORTS_ROUTE)) {
+      return { title: ADMIN_REPORTS_TITLE, subtitle: ADMIN_REPORTS_SUBTITLE };
+    }
+    if (url.startsWith(ADMIN_NOTIFICATIONS_ROUTE)) {
+      return {
+        title: ADMIN_NOTIFICATIONS_TITLE,
+        subtitle: ADMIN_NOTIFICATIONS_SUBTITLE,
+      };
+    }
+    if (url.startsWith(ADMIN_SETTINGS_ROUTE)) {
+      return {
+        title: ADMIN_SETTINGS_TITLE,
+        subtitle: ADMIN_SETTINGS_SUBTITLE,
+      };
+    }
     if (url.startsWith(DASHBOARD_ROUTE)) {
       return { title: DASHBOARD_TITLE, subtitle: DASHBOARD_SUBTITLE };
     }
@@ -156,8 +201,8 @@ export class StaffLayoutComponent implements OnInit {
         subtitle: PAST_APPOINTMENTS_SUBTITLE,
       };
     }
-    if (url.startsWith(PROFILE_ROUTE)) {
-      return { title: PROFILE_TITLE, subtitle: PROFILE_SUBTITLE };
+    if (url.startsWith(SETTINGS_ROUTE)) {
+      return { title: SETTINGS_TITLE, subtitle: SETTINGS_SUBTITLE };
     }
     if (url.startsWith(NOTIFICATIONS_ROUTE)) {
       return { title: NOTIFICATIONS_TITLE, subtitle: NOTIFICATIONS_SUBTITLE };
@@ -181,11 +226,21 @@ export class StaffLayoutComponent implements OnInit {
   readonly isSidePanelOpen = signal<boolean>(false);
   private wasCollapsedBeforePanel = false;
 
-  readonly notifications = this.notificationsStore.notifications;
-  readonly unreadCount = this.notificationsStore.unreadCount;
-  readonly notificationsLoading = this.notificationsStore.isLoading;
-  readonly notificationsError = this.notificationsStore.loadError;
-  readonly notificationActionError = this.notificationsStore.actionError;
+  readonly notifications = computed(() =>
+    this.activeNotificationsStore().notifications(),
+  );
+  readonly unreadCount = computed(() =>
+    this.activeNotificationsStore().unreadCount(),
+  );
+  readonly notificationsLoading = computed(() =>
+    this.activeNotificationsStore().isLoading(),
+  );
+  readonly notificationsError = computed(() =>
+    this.activeNotificationsStore().loadError(),
+  );
+  readonly notificationActionError = computed(() =>
+    this.activeNotificationsStore().actionError(),
+  );
   readonly isNotificationsOpen = signal<boolean>(false);
   readonly unreadLabel = computed((): string =>
     this.unreadCount() > MAX_BADGE_COUNT
@@ -194,11 +249,13 @@ export class StaffLayoutComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    this.notificationsStore.load();
-    this.notificationsStore.connectLiveUpdates();
-    this.destroyRef.onDestroy(() =>
-      this.notificationsStore.disconnectLiveUpdates(),
-    );
+    const store = this.activeNotificationsStore();
+    store.load();
+    store.connectLiveUpdates();
+    this.destroyRef.onDestroy(() => {
+      this.staffNotificationsStore.disconnectLiveUpdates();
+      this.adminNotificationsStore.disconnectLiveUpdates();
+    });
   }
 
   toggleMobileMenu(): void {
@@ -247,27 +304,39 @@ export class StaffLayoutComponent implements OnInit {
   }
 
   markNotificationRead(id: number): void {
-    this.notificationsStore.markAsRead(id);
+    this.activeNotificationsStore().markAsRead(id);
+  }
+
+  markNotificationUnread(id: number): void {
+    this.activeNotificationsStore().markAsUnread(id);
   }
 
   markAllNotificationsRead(): void {
-    this.notificationsStore.markAllAsRead();
+    this.activeNotificationsStore().markAllAsRead();
   }
 
   retryNotifications(): void {
-    this.notificationsStore.load(true);
+    this.activeNotificationsStore().load(true);
   }
 
-  typeSeverity(type: NotificationType): StaffNotificationTagSeverity {
-    return staffNotificationTypeSeverity(type);
+  typeSeverity(
+    type: NotificationType,
+  ): StaffNotificationTagSeverity | AdminNotificationTagSeverity {
+    return this.isAdmin()
+      ? adminNotificationTypeSeverity(type)
+      : staffNotificationTypeSeverity(type);
   }
 
   routeFor(type: NotificationType): string | null {
-    return staffNotificationRoute(type);
+    return this.isAdmin()
+      ? adminNotificationRoute(type)
+      : staffNotificationRoute(type);
   }
 
   linkLabel(type: NotificationType): string {
-    return staffNotificationLinkLabel(type);
+    return this.isAdmin()
+      ? adminNotificationLinkLabel(type)
+      : staffNotificationLinkLabel(type);
   }
 
   // Closes the profile/notifications dropdown on an outside click or Escape.

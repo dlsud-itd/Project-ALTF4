@@ -446,14 +446,54 @@ $touch-target: 44px;
 
 // Touch friendly buttons on phones.
 @include bp.below-tablet {
-  // Stack the header controls under the title.
+  // Live pill and refresh sit on the same row as the title.
   .page-top {
-    flex-direction: column;
-    align-items: flex-start;
+    gap: 0.5rem;
   }
 
   .page-top .welcome-banner h2 {
+    font-size: 1.2rem;
     white-space: nowrap;
+  }
+
+  .header-actions {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .live-pill {
+    padding: 0.3rem 0.6rem;
+  }
+
+  // Refresh shows only its icon on phones.
+  :host ::ng-deep .page-top .p-button {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+
+    .p-button-label {
+      display: none;
+    }
+
+    .p-button-icon,
+    .p-button-loading-icon {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+  }
+
+  // Green symbol with no filled background.
+  :host ::ng-deep .page-top .p-button:not(.p-button-outlined):not(.p-button-secondary) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--primary-color);
+
+    &:hover {
+      background: var(--primary-light);
+      border-color: transparent;
+    }
   }
 
   :host ::ng-deep .page-top .p-button,
@@ -708,4 +748,9 @@ $topbar-gap: 0.75rem;
     margin: 0.75rem 1rem 0;
     padding: 0 0 2rem;
   }
+}
+
+// Breathing room between the reservation note (or stats) and the tracker.
+.terminal-note + .tracker {
+  margin-top: 1.25rem;
 }

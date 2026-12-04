@@ -95,22 +95,6 @@
     <div class="bookings-layout">
       <!-- Left Column: Doctor Info, Date Strip, Filters & Slots -->
       <div class="booking-main-column">
-        <!-- Dedicated Clinic Doctor Card -->
-        <section
-          class="doctor-banner-card"
-          aria-label="Attending clinic physician"
-        >
-          <div class="doctor-avatar">
-            <i class="pi pi-user"></i>
-          </div>
-          <div class="doctor-info">
-            <div class="doctor-title-row">
-              <h3>{{ clinicDoctor }}</h3>
-              <span class="physician-tag">Attending Physician</span>
-            </div>
-          </div>
-        </section>
-
         <!-- Date Selection Strip -->
         <section
           class="date-selector-section"
@@ -158,16 +142,6 @@
         <!-- Filter Controls: Morning vs Afternoon vs All -->
         <section class="filter-bar" aria-label="Slot session filter">
           <div class="filter-chips">
-            <button
-              type="button"
-              class="chip-button"
-              [class.active]="selectedSession() === 'ALL'"
-              (click)="onFilterSession('ALL')"
-            >
-              <i class="pi pi-clock"></i>
-              <span>All Shifts</span>
-            </button>
-
             <button
               type="button"
               class="chip-button"
@@ -342,7 +316,7 @@
               @if (!isRescheduling()) {
                 <div class="reason-preview" [formGroup]="bookingForm">
                   <label for="consultation-reason">
-                    Reason for Consultation <span>(required)</span>:
+                    Reason for Consultation<span class="required-asterisk" aria-hidden="true">*</span>:
                   </label>
                   <textarea
                     id="consultation-reason"
@@ -350,6 +324,7 @@
                     rows="2"
                     placeholder="e.g. Routine checkup, fever & cold symptoms"
                     formControlName="reasonForVisit"
+                    required
                   ></textarea>
                   @if (
                     bookingForm.controls.reasonForVisit.touched &&

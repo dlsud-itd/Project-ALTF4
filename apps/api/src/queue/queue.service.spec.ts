@@ -42,8 +42,9 @@ describe('QueueService – Notification triggers', () => {
       notificationsMock as unknown as NotificationsService,
     );
 
-    prisma.queueEntry.findMany.mockResolvedValueOnce([]);
-    prisma.queueEntry.findFirst.mockResolvedValueOnce({ id: 20 });
+    prisma.queueEntry.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 20 }]);
     tx.queueEntry.updateMany.mockResolvedValueOnce({ count: 1 });
     tx.queueEntry.findFirst.mockResolvedValueOnce(null);
     tx.queueEntry.findUnique.mockResolvedValueOnce(

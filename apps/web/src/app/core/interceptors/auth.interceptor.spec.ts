@@ -10,6 +10,7 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { AuthService, MaintenanceService } from '../services';
 import { authInterceptor } from './auth.interceptor';
 
 const TOKEN_KEY = 'clinicqueue_token';
@@ -115,5 +116,26 @@ describe('authInterceptor', () => {
 
     expect(errors[0].status).toBe(500);
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('should clear non-admin session and redirect to /maintenance on 503 MAINTENANCE_MODE', () => {
+    localStorage.setItem(TOKEN_KEY, 'patient-token');
+    TestBed.inject(AuthService).currentUser.set({
+      id: 1,
+      fullName: 'Student',
+      email: 'student@dlsud.edu.ph',
+      role: 'patient',
+      isActive: true,
+    });
+
+    http.get(`${API_URL}/appointments/my`).subscribe({ error: ignoreError });
+    httpMock.expectOne(`${API_URL}/appointments/my`).flush(
+      { code: 'MAINTENANCE_MODE', message: 'Under maintenance' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(TestBed.inject(MaintenanceService).isMaintenanceMode()).toBeTrue();
+    expect(navigateSpy).toHaveBeenCalledWith(['/maintenance']);
   });
 });

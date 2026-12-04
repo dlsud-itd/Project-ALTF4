@@ -108,10 +108,12 @@ export class StaffDashboardFacade {
   ]);
   readonly appointments = signal<StaffAppointmentRow[]>([]);
   readonly pastAppointments = signal<StaffAppointmentRow[]>([]);
+  readonly expiredTicketNumbers = signal<Set<string>>(new Set());
   readonly isAppointmentsLoading = signal<boolean>(false);
   readonly hasAppointmentsError = signal<boolean>(false);
   readonly hasAppointments = computed(
-    (): boolean => this.appointments().length > 0 || this.pastAppointments().length > 0,
+    (): boolean =>
+      this.appointments().length > 0 || this.pastAppointments().length > 0,
   );
   readonly isQueueActive = signal<boolean>(true);
   readonly callNextClosedReason = signal<string | null>(null);
@@ -173,13 +175,25 @@ export class StaffDashboardFacade {
     this.appointmentsService.getAppointments().subscribe({
       next: (response): void => {
         const today = formatClinicDate(new Date());
+        const seenSingleCapacitySlots = new Set<number>();
         this.appointments.set(
           response.appointments
-            .filter(
-              (appointment) =>
-                appointment.status === UPCOMING_APPOINTMENT_STATUS &&
-                appointment.slot.clinicDate >= today,
-            )
+            .filter((appointment) => {
+              if (
+                appointment.status !== UPCOMING_APPOINTMENT_STATUS ||
+                appointment.slot.clinicDate < today ||
+                Boolean(appointment.slot.isExpired)
+              ) {
+                return false;
+              }
+              if (appointment.slot.capacity <= 1) {
+                if (seenSingleCapacitySlots.has(appointment.slot.id)) {
+                  return false;
+                }
+                seenSingleCapacitySlots.add(appointment.slot.id);
+              }
+              return true;
+            })
             .map((appointment): StaffAppointmentRow => ({
               id: appointment.id,
               patientName: appointment.patient.fullName,
@@ -196,12 +210,32 @@ export class StaffDashboardFacade {
                 first.startTime.localeCompare(second.startTime),
             ),
         );
+        this.expiredTicketNumbers.set(
+          new Set(
+            response.appointments
+              .filter(
+                (appointment) =>
+                  (appointment.displayStatus ?? appointment.status) ===
+                    'EXPIRED' ||
+                  (appointment.status === 'BOOKED' &&
+                    Boolean(appointment.slot.isExpired)),
+              )
+              .map(
+                (appointment) =>
+                  appointment.reservedQueueEntry?.ticketNumber ??
+                  appointment.ticketNumber ??
+                  null,
+              )
+              .filter((ticket): ticket is string => Boolean(ticket)),
+          ),
+        );
         this.pastAppointments.set(
           response.appointments
             .filter(
               (appointment) =>
                 appointment.status !== UPCOMING_APPOINTMENT_STATUS ||
-                appointment.slot.clinicDate < today,
+                appointment.slot.clinicDate < today ||
+                Boolean(appointment.slot.isExpired),
             )
             .map((appointment): StaffAppointmentRow => ({
               id: appointment.id,
@@ -209,7 +243,7 @@ export class StaffDashboardFacade {
               clinicDate: appointment.slot.clinicDate,
               startTime: appointment.slot.startTime,
               endTime: appointment.slot.endTime,
-              status: appointment.status,
+              status: appointment.displayStatus ?? appointment.status,
             }))
             .sort(
               (first, second) =>
@@ -293,12 +327,16 @@ export class StaffDashboardFacade {
 
   readonly graceRemainingSeconds = computed((): number => {
     const ticket = this.currentTicket();
-    if (ticket?.status !== QueueStatus.CALLED || !ticket.called_at) {
+    if (
+      ticket?.status !== QueueStatus.CALLED ||
+      (!ticket.grace_expires_at && !ticket.called_at)
+    ) {
       return 0;
     }
 
-    const deadline =
-      new Date(ticket.called_at).getTime() + this.gracePeriodMs();
+    const deadline = ticket.grace_expires_at
+      ? new Date(ticket.grace_expires_at).getTime()
+      : new Date(ticket.called_at!).getTime() + this.gracePeriodMs();
     return Math.max(
       0,
       Math.ceil((deadline - this.currentTimeMs()) / MILLISECONDS_PER_SECOND),
@@ -324,6 +362,10 @@ export class StaffDashboardFacade {
   readonly isInService = computed(
     (): boolean => this.currentTicket()?.status === QueueStatus.IN_CONSULTATION,
   );
+  readonly isCurrentTicketExpired = computed((): boolean => {
+    const ticket = this.currentTicket();
+    return ticket ? this.expiredTicketNumbers().has(ticket.ticket_number) : false;
+  });
 
   refreshGracePeriod(): void {
     this.actions.refreshGracePeriod();
@@ -367,10 +409,6 @@ export class StaffDashboardFacade {
 
   onConfirmComplete(): void {
     this.actions.onConfirmComplete();
-  }
-
-  onMarkNoShow(): void {
-    this.actions.onMarkNoShow();
   }
 
   onCancelEntry(): void {

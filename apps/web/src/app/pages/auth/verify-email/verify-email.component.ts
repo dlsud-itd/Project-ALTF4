@@ -11,10 +11,14 @@ import {
   PASSWORD_RESET_OTP_LENGTH,
   PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,
 } from '@core/config/clinic.constants';
-import { ResendVerificationResponse } from '@core/models';
+import { ResendVerificationResponse, VerificationChannel } from '@core/models';
 import { AuthService } from '@core/services';
 import { getErrorMessage } from '@core/utils';
-import { AuthBrandComponent, AuthCardComponent } from '@shared/ui';
+import {
+  AuthBrandComponent,
+  AuthCardComponent,
+  VerificationChannelSelectorComponent,
+} from '@shared/ui';
 
 const OTP_PATTERN = /^\d{6}$/;
 
@@ -29,6 +33,7 @@ const OTP_PATTERN = /^\d{6}$/;
     Message,
     AuthBrandComponent,
     AuthCardComponent,
+    VerificationChannelSelectorComponent,
   ],
   templateUrl: './verify-email.component.html',
   styleUrls: ['../auth-form.scss', './verify-email.component.scss'],
@@ -42,13 +47,23 @@ export class VerifyEmailComponent {
 
   private countdownSub: Subscription | null = null;
 
+  private readonly initialChannel =
+    this.route.snapshot.queryParamMap.get('channel') === VerificationChannel.SMS
+      ? VerificationChannel.SMS
+      : VerificationChannel.EMAIL;
+
+  readonly Channel = VerificationChannel;
   readonly otpLength = PASSWORD_RESET_OTP_LENGTH;
   readonly loading = signal<boolean>(false);
   readonly resending = signal<boolean>(false);
+  readonly showResendOptions = signal<boolean>(false);
+  readonly sentChannel = signal<VerificationChannel>(this.initialChannel);
   readonly errorMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(
     this.route.snapshot.queryParamMap.get('sent') === '1'
-      ? 'We sent a 6-digit verification code to your email.'
+      ? this.initialChannel === VerificationChannel.SMS
+        ? 'We sent a 6-digit verification code via SMS to your registered mobile number.'
+        : 'We sent a 6-digit verification code to your email.'
       : null,
   );
   readonly resendCooldown = signal<number>(0);
@@ -64,6 +79,9 @@ export class VerifyEmailComponent {
         ],
       },
     ],
+    channel: this.fb.nonNullable.control<VerificationChannel>(
+      this.initialChannel,
+    ),
     otp: [
       '',
       {
@@ -120,6 +138,18 @@ export class VerifyEmailComponent {
       });
   }
 
+  openResendOptions(): void {
+    if (this.resendCooldown() > 0 || this.resending() || this.loading()) {
+      return;
+    }
+    this.errorMessage.set(null);
+    this.showResendOptions.set(true);
+  }
+
+  closeResendOptions(): void {
+    this.showResendOptions.set(false);
+  }
+
   onResend(): void {
     const emailControl = this.form.controls.email;
     if (emailControl.invalid) {
@@ -131,13 +161,16 @@ export class VerifyEmailComponent {
     }
 
     const email = emailControl.getRawValue().trim().toLowerCase();
+    const channel = this.form.controls.channel.getRawValue();
     this.resending.set(true);
     this.errorMessage.set(null);
     this.infoMessage.set(null);
 
-    this.authService.resendVerification({ email }).subscribe({
+    this.authService.resendVerification({ email, channel }).subscribe({
       next: (res: ResendVerificationResponse): void => {
         this.resending.set(false);
+        this.sentChannel.set(channel);
+        this.showResendOptions.set(false);
         this.infoMessage.set(res.message);
         this.startCountdown(
           res.cooldownSeconds || PASSWORD_RESET_RESEND_COOLDOWN_SECONDS,
@@ -148,7 +181,7 @@ export class VerifyEmailComponent {
         this.errorMessage.set(
           getErrorMessage(
             error,
-            'Unable to resend verification email right now.',
+            'Unable to resend verification code right now.',
           ),
         );
       },

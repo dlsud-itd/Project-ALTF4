@@ -3,8 +3,12 @@
     <app-auth-brand />
   </aside>
 
-  <app-auth-card title="Verify Email">
-    <p class="auth-subtitle">Enter the 6-digit verification code sent to your email address.</p>
+  <app-auth-card title="Verify Account">
+    @if (sentChannel() === Channel.SMS) {
+      <p class="auth-subtitle">Enter the 6-digit verification code sent via SMS to your registered mobile number.</p>
+    } @else {
+      <p class="auth-subtitle">Enter the 6-digit verification code sent to your email address.</p>
+    }
 
     @if (infoMessage(); as info) {
       <p-message severity="info" [text]="info" />
@@ -59,22 +63,51 @@
 
       <div class="verify-actions">
         @if (resendCooldown() > 0) {
-          <span class="resend-countdown">Resend email in {{ resendCooldown() }}s</span>
-        } @else {
+          <span class="resend-countdown">Resend code in {{ resendCooldown() }}s</span>
+        } @else if (!showResendOptions()) {
           <button
             type="button"
             class="link-button"
             [disabled]="resending() || loading()"
-            (click)="onResend()"
+            (click)="openResendOptions()"
           >
-            {{ resending() ? 'Sending...' : 'Resend verification email' }}
+            Resend verification code
           </button>
         }
       </div>
 
+      @if (showResendOptions() && resendCooldown() === 0) {
+        <div class="resend-method-box">
+          <div class="resend-method-header">
+            <span class="field-label">Resend verification code via</span>
+            <button
+              type="button"
+              class="link-button resend-cancel"
+              [disabled]="resending()"
+              (click)="closeResendOptions()"
+            >
+              Cancel
+            </button>
+          </div>
+          <app-verification-channel-selector [control]="form.controls.channel" />
+          <p-button
+            type="button"
+            label="Send verification code"
+            icon="pi pi-send"
+            iconPos="right"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="resend-submit"
+            [loading]="resending()"
+            [disabled]="resending() || loading()"
+            (onClick)="onResend()"
+          />
+        </div>
+      }
+
       <p-button
         type="submit"
-        label="Verify email"
+        label="Verify account"
         icon="pi pi-check"
         iconPos="right"
         styleClass="auth-submit"

@@ -48,6 +48,7 @@ export type QueueTicketSummary = {
 export type WalkInRequest = {
   name: string;
   phoneNumber: string;
+  email?: string;
   patientId?: number;
   reasonForVisit: string;
 };
@@ -105,6 +106,16 @@ export type UpdateEntryStatusResponse = {
   completed_at?: string | null;
   no_show_at?: string | null;
   cancelled_at?: string | null;
+};
+
+export type WalkInQrResponse = {
+  code: string;
+  clinic_date: string;
+};
+
+export type SelfWalkInInfoResponse = {
+  clinic_date: string;
+  closed_reason: string | null;
 };
 
 export type TrackingStatusResponse = {

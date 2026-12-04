@@ -14,9 +14,20 @@ $touch-target-min: 44px;
   max-width: 1280px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.walk-in-secondary {
+  min-width: 0;
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.qr-section {
+  min-width: 0;
 }
 
 // ---- Deep petrol header band, same as the dashboard ----
@@ -62,9 +73,22 @@ $touch-target-min: 44px;
   border-radius: $card-radius;
   box-shadow: 0 4px 14px rgb(7 90 91 / 0.08);
 
-  h3 { margin: 0 0 0.75rem; color: var(--text-main); font-size: 1.1rem; }
-  form { display: grid; gap: 0.5rem; }
-  label { margin-top: 0.35rem; color: var(--text-main); font-size: 0.88rem; font-weight: 600; }
+  h3 { margin: 0 0 0.85rem; color: var(--text-main); font-size: 1.1rem; }
+  form { display: grid; gap: 0.9rem; }
+  .form-field { display: grid; gap: 0.35rem; }
+  .form-actions { margin-top: 0.25rem; }
+  .field-hint { color: var(--text-muted); font-size: 0.8rem; }
+  .opening-notice {
+    margin: 0 0 0.85rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    color: #9a3412;
+    font-size: 0.88rem;
+    font-weight: 500;
+  }
+  label { margin-top: 0; color: var(--text-main); font-size: 0.88rem; font-weight: 600; }
   label span { color: var(--text-muted); font-weight: 400; }
   input,
   textarea {
@@ -79,6 +103,25 @@ $touch-target-min: 44px;
 
   textarea { resize: vertical; }
   input:focus, textarea:focus { outline: 2px solid var(--primary-color); }
+}
+
+// Fixed country code inside the mobile number field.
+.queue-panel .phone-input {
+  position: relative;
+
+  .phone-prefix {
+    position: absolute;
+    top: 50%;
+    left: 0.8rem;
+    transform: translateY(-50%);
+    color: var(--text-main);
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  input {
+    padding-left: 3.25rem;
+  }
 }
 
 .field-error,
@@ -243,29 +286,24 @@ $touch-target-min: 44px;
   }
 }
 
-// Same spacing as the staff dashboard: a little left and close to the header.
-@include bp.from-tablet {
-  .walk-in-page {
-    width: calc(100% - 3rem);
-    max-width: none;
-    margin: 0.75rem auto 0 1rem;
-    padding: 0 0 2rem;
-  }
-}
-
-// Walk-in: both cards are the same size, and the space on the right matches
-// the space on the left.
+// Walk-in form sits in the primary column while the issued ticket and self
+// check-in QR card stack cleanly in the secondary column.
 @include bp.from-tablet {
   .walk-in-page {
     width: calc(100% - 2rem);
+    max-width: none;
     margin: 0.75rem 1rem 0;
     padding: 0 0 2rem;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   }
 
-  .walk-in-page > .queue-panel,
-  .walk-in-page > .ticket-card {
+  .walk-in-page > .queue-panel {
     max-width: none;
-    min-height: 21rem;
+    min-height: 0;
+  }
+
+  .walk-in-secondary > .ticket-card {
+    max-width: none;
+    min-height: 15.5rem;
   }
 }

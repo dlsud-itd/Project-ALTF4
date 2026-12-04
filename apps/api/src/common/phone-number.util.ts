@@ -39,6 +39,22 @@ export function isValidPhMobile(value: string | null | undefined): boolean {
   );
 }
 
+export function getPhPhoneLookupVariants(value: string): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  const normalized = normalizePhMobile(trimmed);
+  if (typeof normalized === 'string' && PH_MOBILE_E164_REGEX.test(normalized)) {
+    const local09 = `0${normalized.slice(3)}`;
+    const withoutPlus = normalized.slice(1);
+    return Array.from(new Set([normalized, local09, withoutPlus, trimmed]));
+  }
+
+  return [trimmed];
+}
+
 export function maskPhoneNumber(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length <= 7) {

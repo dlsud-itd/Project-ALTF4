@@ -12,7 +12,8 @@ import { ConfirmationService } from 'primeng/api';
 import Aura from '@primeng/themes/aura';
 import { routes } from './app.routes';
 import { authInterceptor } from '@core/interceptors';
-import { AuthService } from '@core/services';
+import { AuthService, MaintenanceService } from '@core/services';
+import { forkJoin } from 'rxjs';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -21,7 +22,11 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
     provideAppInitializer(() => {
       const authService: AuthService = inject(AuthService);
-      return authService.hydrateSession();
+      const maintenanceService: MaintenanceService = inject(MaintenanceService);
+      return forkJoin([
+        maintenanceService.checkStatus(),
+        authService.hydrateSession(),
+      ]);
     }),
     ConfirmationService,
     provideAnimationsAsync(),

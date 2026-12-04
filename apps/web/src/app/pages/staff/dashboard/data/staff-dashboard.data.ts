@@ -1,7 +1,7 @@
-import { AppointmentStatus } from '@core/models';
+import { AppointmentDisplayStatus } from '@core/models';
 
 export type AppointmentTagSeverity =
-  'info' | 'success' | 'secondary' | 'danger';
+  'info' | 'success' | 'secondary' | 'danger' | 'warn';
 
 export type StaffAppointmentRow = {
   id: number;
@@ -11,7 +11,7 @@ export type StaffAppointmentRow = {
   clinicDate: string;
   startTime: string;
   endTime: string;
-  status: AppointmentStatus;
+  status: AppointmentDisplayStatus;
 };
 
 const TIME_SEPARATOR = ':';
@@ -21,21 +21,23 @@ const NOON_HOUR = 12;
 
 export const dateDisplayFormat = 'EEE, MMM d';
 
-const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+const APPOINTMENT_STATUS_LABELS: Record<AppointmentDisplayStatus, string> = {
   BOOKED: 'Booked',
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
   NO_SHOW: 'No-show',
+  EXPIRED: 'Expired',
 };
 
 const APPOINTMENT_STATUS_SEVERITIES: Record<
-  AppointmentStatus,
+  AppointmentDisplayStatus,
   AppointmentTagSeverity
 > = {
   BOOKED: 'info',
-  CANCELLED: 'secondary',
+  CANCELLED: 'danger',
   COMPLETED: 'success',
-  NO_SHOW: 'danger',
+  NO_SHOW: 'secondary',
+  EXPIRED: 'warn',
 };
 
 function formatTime12h(time: string): string {
@@ -46,12 +48,12 @@ function formatTime12h(time: string): string {
   return `${displayHour}${TIME_SEPARATOR}${minuteText} ${suffix}`;
 }
 
-export function appointmentStatusLabel(status: AppointmentStatus): string {
+export function appointmentStatusLabel(status: AppointmentDisplayStatus): string {
   return APPOINTMENT_STATUS_LABELS[status];
 }
 
 export function appointmentStatusSeverity(
-  status: AppointmentStatus,
+  status: AppointmentDisplayStatus,
 ): AppointmentTagSeverity {
   return APPOINTMENT_STATUS_SEVERITIES[status];
 }

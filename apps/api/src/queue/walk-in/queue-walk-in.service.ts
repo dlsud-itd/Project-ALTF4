@@ -9,6 +9,8 @@ import { NotificationType, Prisma, QueueSource, QueueStatus } from '@prisma/clie
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
+import { findWalkInClosedReason } from '../../common/clinic-hours';
+import { formatTicketNumber } from '../../common/ticket-number.util';
 import { WalkInDto } from '../dto/walk-in.dto';
 import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 import { GRACE_PERIOD_MS, QueueReadService } from '../queue-read.service';
@@ -35,13 +37,21 @@ export class QueueWalkInService {
     dto: WalkInDto,
     source: QueueSource,
     notifications?: NotificationsService,
+    { onePerPhone = false } = {},
   ) {
+    if (source !== QueueSource.ONLINE) {
+      const closure = await findWalkInClosedReason(this.prisma);
+      if (closure) {
+        throw new ConflictException(closure);
+      }
+    }
     await this.ensureQueueOpen(queueId);
     await this.ensureNoDuplicateActiveEntry(queueId, dto.patientId);
 
     try {
       const result = await this.prisma.$transaction(
-        (tx) => this.createEntryInTransaction(tx, queueId, dto, source),
+        (tx) =>
+          this.createEntryInTransaction(tx, queueId, dto, source, onePerPhone),
         { maxWait: 5000, timeout: 15000 },
       );
 
@@ -60,6 +70,19 @@ export class QueueWalkInService {
           status: result.createdEntry.status,
         },
       });
+
+      if (dto.email && !dto.patientId && notifications) {
+        void notifications
+          .notifyWalkInEmail(dto.email, dto.name, {
+            type: NotificationType.QUEUE_STATUS_UPDATE,
+            context: {
+              queueEntryId: result.createdEntry.id,
+              ticketNumber: result.ticketNumber,
+              status: result.createdEntry.status,
+            },
+          })
+          .catch(() => undefined);
+      }
 
       return {
         queue_entry_id: result.createdEntry.id,
@@ -119,6 +142,7 @@ export class QueueWalkInService {
     queueId: number,
     dto: WalkInDto,
     source: QueueSource,
+    onePerPhone: boolean,
   ): Promise<CreateEntryResult> {
     const queueSession = await tx.dailyQueue.findUnique({ where: { id: queueId } });
     if (!queueSession) {
@@ -142,6 +166,20 @@ export class QueueWalkInService {
       where: { id: queueId },
       data: { nextNumber: { increment: 1 } },
     });
+    // Checked after the update above, which locks the queue row, so two quick
+    // submissions of the same form cannot both pass.
+    if (onePerPhone) {
+      const existing = await tx.queueEntry.findFirst({
+        where: { dailyQueueId: queueId, phoneNumber: dto.phoneNumber, status: { in: ACTIVE_STATUSES } },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException({
+          code: 'DUPLICATE_ACTIVE_ENTRY',
+          message: 'This mobile number is already in the queue. Please ask the clinic staff for your ticket.',
+        });
+      }
+    }
     const latestEntry = await tx.queueEntry.findFirst({
       where: { dailyQueueId: queueId },
       orderBy: { queueNumber: 'desc' },
@@ -155,7 +193,7 @@ export class QueueWalkInService {
       await tx.dailyQueue.update({ where: { id: queueId }, data: { nextNumber: nextNumber + 1 } });
     }
 
-    const ticketNumber = `A-${String(nextNumber).padStart(3, '0')}`;
+    const ticketNumber = formatTicketNumber(nextNumber, source);
     const rawTrackingToken = `trk_${randomBytes(8).toString('hex')}`;
     const trackingTokenHash = this.queueRead.hashTrackingToken(rawTrackingToken);
 
@@ -170,6 +208,7 @@ export class QueueWalkInService {
         trackingToken: trackingTokenHash,
         firstName: dto.name,
         phoneNumber: dto.phoneNumber,
+        email: dto.email ?? null,
         reasonForVisit: dto.reasonForVisit,
       },
       select: { id: true, createdAt: true, status: true, ticketNumber: true },
@@ -205,6 +244,22 @@ export class QueueWalkInService {
     notifications?: NotificationsService,
   ) {
     return this.createQueueEntry(queueId, dto, QueueSource.WALK_IN, notifications);
+  }
+
+  // A walk-in filled in by the patient after scanning the clinic's QR code.
+  // Nobody is signed in, so an account ID is never accepted.
+  async joinSelfWalkIn(
+    queueId: number,
+    dto: WalkInDto,
+    notifications?: NotificationsService,
+  ) {
+    return this.createQueueEntry(
+      queueId,
+      { ...dto, patientId: undefined },
+      QueueSource.WALK_IN,
+      notifications,
+      { onePerPhone: true },
+    );
   }
 
   async joinStaffGenerated(

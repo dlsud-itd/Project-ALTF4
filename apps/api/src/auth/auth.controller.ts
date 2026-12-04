@@ -71,7 +71,7 @@ export class AuthController {
 
   @Post('forgot-password/request')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Request an email OTP for password reset' })
+  @ApiOperation({ summary: 'Request an email or SMS OTP for password reset' })
   @ApiResponse({
     status: 200,
     description:
@@ -91,7 +91,11 @@ export class AuthController {
         ?.trim() ||
       request.ip ||
       'unknown';
-    return this.passwordResetService.requestReset(dto.email, clientIp);
+    return this.passwordResetService.requestReset(
+      dto.email,
+      clientIp,
+      dto.channel,
+    );
   }
 
   @Post('forgot-password/verify')
@@ -140,7 +144,7 @@ export class AuthController {
 
   @Post('resend-verification')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Resend email verification OTP' })
+  @ApiOperation({ summary: 'Resend account verification OTP via email or SMS' })
   @ApiResponse({
     status: 200,
     description: 'Generic confirmation returned',
@@ -159,6 +163,7 @@ export class AuthController {
     return this.emailVerificationService.resendVerification(
       dto.email,
       clientIp,
+      dto.channel,
     );
   }
 }

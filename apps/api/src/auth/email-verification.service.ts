@@ -4,9 +4,9 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NotificationType } from '@prisma/client';
 import {
   EMAIL_VERIFICATION_MAX_ATTEMPTS,
   EMAIL_VERIFICATION_MAX_REQUESTS_PER_EMAIL,
@@ -19,8 +19,13 @@ import {
 } from '../common/clinic.constants';
 import { successResponse } from '../common/api-response';
 import { EmailChannelService } from '../notifications/channels/email-channel.service';
-import { buildEmailVerificationOtpEmail } from '../notifications/notification-events';
+import { SmsChannelService } from '../notifications/channels/sms-channel.service';
+import {
+  buildEmailVerificationOtpEmail,
+  buildEmailVerificationOtpSms,
+} from '../notifications/notification-events';
 import { PrismaService } from '../prisma/prisma.service';
+import { deliverOtpCode, OtpDeliveryChannel } from './otp-delivery.util';
 import {
   generateNumericOtp,
   hashOtpOrToken,
@@ -29,6 +34,8 @@ import {
 
 const GENERIC_RESEND_MESSAGE =
   'If this email is registered and unverified, a verification code has been sent.';
+const GENERIC_SMS_RESEND_MESSAGE =
+  'If this account is registered and unverified, an SMS verification code has been sent.';
 
 @Injectable()
 export class EmailVerificationService {
@@ -43,6 +50,7 @@ export class EmailVerificationService {
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     private readonly emailChannel: EmailChannelService,
+    @Optional() private readonly smsChannel?: SmsChannelService,
   ) {
     this.otpSecret =
       this.configService.get<string>('PASSWORD_RESET_OTP_SECRET')?.trim() ||
@@ -50,11 +58,15 @@ export class EmailVerificationService {
       'clinicqueue-dev-secret-key-change-in-production';
   }
 
-  async sendInitialVerification(user: {
-    id: number;
-    email: string;
-    fullName: string;
-  }): Promise<boolean> {
+  async sendInitialVerification(
+    user: {
+      id: number;
+      email: string;
+      fullName: string;
+      phoneNumber?: string | null;
+    },
+    channel: OtpDeliveryChannel = OtpDeliveryChannel.EMAIL,
+  ): Promise<boolean> {
     await this.cleanupExpiredRecords();
 
     const nowMs = Date.now();
@@ -68,10 +80,14 @@ export class EmailVerificationService {
         EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS * MILLISECONDS_PER_SECOND,
     );
 
-    return this.createAndSendOtp(user, nowMs);
+    return this.createAndSendOtp(user, nowMs, channel);
   }
 
-  async resendVerification(rawEmail: string, clientIp: string) {
+  async resendVerification(
+    rawEmail: string,
+    clientIp: string,
+    channel: OtpDeliveryChannel = OtpDeliveryChannel.EMAIL,
+  ) {
     await this.cleanupExpiredRecords();
 
     const normalizedEmail = rawEmail.trim().toLowerCase();
@@ -85,14 +101,14 @@ export class EmailVerificationService {
       ipKey,
       EMAIL_VERIFICATION_MAX_REQUESTS_PER_IP,
       nowMs,
-      'Too many verification email requests. Please try again later.',
+      'Too many verification requests. Please try again later.',
     );
     this.enforceSlidingWindowLimit(
       this.emailRequestTimestamps,
       emailKey,
       EMAIL_VERIFICATION_MAX_REQUESTS_PER_EMAIL,
       nowMs,
-      'Too many verification email requests for this email. Please try again later.',
+      'Too many verification requests for this email. Please try again later.',
     );
 
     this.recordRequestTimestamp(this.ipRequestTimestamps, ipKey, nowMs);
@@ -103,29 +119,35 @@ export class EmailVerificationService {
         EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS * MILLISECONDS_PER_SECOND,
     );
 
+    const genericMessage =
+      channel === OtpDeliveryChannel.SMS
+        ? GENERIC_SMS_RESEND_MESSAGE
+        : GENERIC_RESEND_MESSAGE;
+
     const user = await this.prisma.user.findUnique({
       where: { email: normalizedEmail },
       select: {
         id: true,
         email: true,
         fullName: true,
+        phoneNumber: true,
         isActive: true,
         emailVerified: true,
       },
     });
 
     if (!user || !user.isActive || user.emailVerified) {
-      return successResponse(GENERIC_RESEND_MESSAGE, {
+      return successResponse(genericMessage, {
         cooldownSeconds: EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS,
       });
     }
 
-    const sent = await this.createAndSendOtp(user, nowMs);
+    const sent = await this.createAndSendOtp(user, nowMs, channel);
     if (!sent) {
       this.emailCooldownUntil.delete(emailKey);
     }
 
-    return successResponse(GENERIC_RESEND_MESSAGE, {
+    return successResponse(genericMessage, {
       cooldownSeconds: EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS,
     });
   }
@@ -226,8 +248,14 @@ export class EmailVerificationService {
   }
 
   private async createAndSendOtp(
-    user: { id: number; email: string; fullName: string },
+    user: {
+      id: number;
+      email: string;
+      fullName: string;
+      phoneNumber?: string | null;
+    },
     nowMs: number,
+    channel: OtpDeliveryChannel = OtpDeliveryChannel.EMAIL,
   ): Promise<boolean> {
     const now = new Date(nowMs);
     const expiresAt = new Date(
@@ -251,29 +279,34 @@ export class EmailVerificationService {
       });
     });
 
-    const template = buildEmailVerificationOtpEmail(
+    const emailTemplate = buildEmailVerificationOtpEmail(
+      otpCode,
+      EMAIL_VERIFICATION_OTP_EXPIRY_MINUTES,
+    );
+    const smsTemplate = buildEmailVerificationOtpSms(
       otpCode,
       EMAIL_VERIFICATION_OTP_EXPIRY_MINUTES,
     );
 
     try {
-      const sent = await this.emailChannel.send({
-        to: user.email,
-        recipientName: user.fullName,
-        type: NotificationType.GENERAL,
-        title: template.title,
-        message: template.message,
+      const sent = await deliverOtpCode({
+        channel,
+        emailChannel: this.emailChannel,
+        smsChannel: this.smsChannel,
+        recipient: user,
+        emailTemplate,
+        smsTemplate,
       });
 
       if (!sent) {
         this.logger.warn(
-          `Verification email was not delivered for userId=${user.id}.`,
+          `Verification ${channel} code was not delivered for userId=${user.id}.`,
         );
       }
       return sent;
     } catch {
       this.logger.warn(
-        `Verification email threw an error for userId=${user.id}.`,
+        `Verification ${channel} delivery threw an error for userId=${user.id}.`,
       );
       return false;
     }

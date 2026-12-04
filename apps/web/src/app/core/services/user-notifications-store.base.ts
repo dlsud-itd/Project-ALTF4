@@ -210,6 +210,30 @@ export abstract class UserNotificationsStoreBase {
       });
   }
 
+  markAsUnread(id: number): void {
+    const notification = this.notifications().find((item) => item.id === id);
+    if (!notification?.isRead) {
+      return;
+    }
+
+    this.actionError.set(null);
+    this.notificationsApi
+      .markAsUnread(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updatedNotification): void => {
+          this.notifications.update((items) =>
+            items.map((item) =>
+              item.id === id ? updatedNotification : item,
+            ),
+          );
+        },
+        error: (error: unknown): void => {
+          this.actionError.set(this.getActionError(error));
+        },
+      });
+  }
+
   markAllAsRead(): void {
     if (this.unreadCount() === 0) {
       return;

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AppointmentStatus, Prisma, QueueStatus } from '@prisma/client';
 import { APPOINTMENT_STATUS_TRANSITIONS } from '../appointments/appointment-status';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,6 +7,16 @@ import {
   buildInvalidAppointmentTransition,
   buildInvalidQueueTransition,
 } from './lifecycle/queue-transition-errors';
+import {
+  isQueueBookingExpired,
+  QueueAppointmentReference,
+} from './read/queue-position.helper';
+
+const ACTIVE_SERVING_TARGET_STATUSES: readonly QueueStatus[] = [
+  QueueStatus.CALLED,
+  QueueStatus.IN_CONSULTATION,
+  QueueStatus.COMPLETED,
+];
 
 const APPOINTMENT_STATUS_BY_QUEUE_STATUS: Partial<Record<QueueStatus, AppointmentStatus>> = {
   [QueueStatus.COMPLETED]: AppointmentStatus.COMPLETED,
@@ -53,6 +63,20 @@ export class QueueLifecycleService {
       throw buildInvalidQueueTransition(entry.status, options.requestedStatus);
     }
 
+    const shouldValidateBookingBeforeWrite =
+      Boolean(entry.appointmentId) &&
+      ACTIVE_SERVING_TARGET_STATUSES.includes(options.requestedStatus);
+
+    const preloadedAppointment =
+      shouldValidateBookingBeforeWrite && entry.appointmentId
+        ? await this.loadAndValidateActiveBooking(
+            tx,
+            entry.appointmentId,
+            options.requestedStatus,
+            options.now,
+          )
+        : undefined;
+
     const updateData = this.buildUpdateData(options, entry.notes);
 
     const changed = await tx.queueEntry.updateMany({
@@ -73,13 +97,19 @@ export class QueueLifecycleService {
     }
 
     if (options.synchronizeAppointment !== false && entry.appointmentId) {
-      await this.syncAppointmentStatus(tx, entry.appointmentId, options.requestedStatus);
+      await this.syncAppointmentStatus(
+        tx,
+        entry.appointmentId,
+        options.requestedStatus,
+        preloadedAppointment,
+        options.now,
+      );
     }
 
     const updated = await tx.queueEntry.findUnique({
       where: { id: entry.id },
       select: {
-        id: true, patientId: true, phoneNumber: true, ticketNumber: true, status: true,
+        id: true, patientId: true, phoneNumber: true, email: true, firstName: true, ticketNumber: true, status: true,
         updatedAt: true, notes: true, calledAt: true, graceExpiresAt: true,
         consultationStartedAt: true, completedAt: true, noShowAt: true, cancelledAt: true,
       },
@@ -162,20 +192,81 @@ export class QueueLifecycleService {
     };
   }
 
+  private async loadAndValidateActiveBooking(
+    tx: Prisma.TransactionClient,
+    appointmentId: number,
+    requestedQueueStatus: QueueStatus,
+    now: Date,
+  ): Promise<{ status: AppointmentStatus }> {
+    const appointment = await tx.appointment.findUnique({
+      where: { id: appointmentId },
+      select: {
+        status: true,
+        slot: {
+          select: {
+            clinicDate: true,
+            endTime: true,
+          },
+        },
+      },
+    });
+
+    if (!appointment) {
+      throw new NotFoundException({
+        code: 'APPOINTMENT_NOT_FOUND',
+        message: 'The queue entry appointment was not found.',
+      });
+    }
+    if (appointment.status !== AppointmentStatus.BOOKED) {
+      const targetAppointmentStatus =
+        APPOINTMENT_STATUS_BY_QUEUE_STATUS[requestedQueueStatus] ??
+        AppointmentStatus.COMPLETED;
+      throw buildInvalidAppointmentTransition(
+        appointment.status,
+        targetAppointmentStatus,
+      );
+    }
+    if (isQueueBookingExpired(appointment as QueueAppointmentReference, now)) {
+      throw new ConflictException({
+        code: 'BOOKING_EXPIRED',
+        message: 'This booking has expired and can no longer be called or completed.',
+      });
+    }
+    return { status: appointment.status };
+  }
+
   private async syncAppointmentStatus(
     tx: Prisma.TransactionClient,
     appointmentId: number,
     requestedQueueStatus: QueueStatus,
+    preloadedAppointment?: { status: AppointmentStatus },
+    now: Date = new Date(),
   ): Promise<void> {
     const appointmentStatus = APPOINTMENT_STATUS_BY_QUEUE_STATUS[requestedQueueStatus];
     if (!appointmentStatus) return;
 
-    const appointment = await tx.appointment.findUnique({
-      where: { id: appointmentId },
-      select: { status: true },
-    });
+    const appointment =
+      preloadedAppointment ??
+      (await tx.appointment.findUnique({
+        where: { id: appointmentId },
+        select: {
+          status: true,
+          slot: { select: { clinicDate: true, endTime: true } },
+        },
+      }));
     if (!appointment) {
       throw new NotFoundException({ code: 'APPOINTMENT_NOT_FOUND', message: 'The queue entry appointment was not found.' });
+    }
+    if (
+      appointmentStatus === AppointmentStatus.COMPLETED &&
+      'slot' in appointment &&
+      appointment.slot &&
+      isQueueBookingExpired(appointment as QueueAppointmentReference, now)
+    ) {
+      throw new ConflictException({
+        code: 'BOOKING_EXPIRED',
+        message: 'This booking has expired and can no longer be called or completed.',
+      });
     }
     if (!APPOINTMENT_STATUS_TRANSITIONS[appointment.status].includes(appointmentStatus)) {
       throw buildInvalidAppointmentTransition(appointment.status, appointmentStatus);

@@ -1,3 +1,4 @@
+import { bySlotTime, isQueueNotStarted } from './slot.util';
 import { ClinicSlot } from '@core/models';
 import {
   formatTime12h,
@@ -73,5 +74,35 @@ describe('date helpers', () => {
     expect(formatTimeRange('08:00', '10:00')).toBe('08:00 AM - 10:00 AM');
     expect(formatTimeRange('13:00', '14:30')).toBe('01:00 PM - 02:30 PM');
     expect(formatTimeRange('', '10:00')).toBe('');
+  });
+});
+
+describe('bySlotTime', () => {
+  it('puts the soonest date and time first', () => {
+    const at = (clinicDate: string, startTime: string) => ({
+      slot: { clinicDate, startTime },
+    });
+    const sorted = [
+      at('2026-12-07', '11:30'),
+      at('2026-12-04', '13:00'),
+      at('2026-12-04', '08:00'),
+    ].sort(bySlotTime);
+
+    expect(sorted.map((a) => `${a.slot.clinicDate} ${a.slot.startTime}`)).toEqual([
+      '2026-12-04 08:00',
+      '2026-12-04 13:00',
+      '2026-12-07 11:30',
+    ]);
+  });
+});
+
+describe('isQueueNotStarted with a later opening time', () => {
+  const at = (time: string) => new Date(`2026-11-06T${time}:00`);
+  const started = (time: string, opening: string) =>
+    !isQueueNotStarted('2026-11-06', '14:00', at(time), opening);
+
+  it('waits for the saved opening time', () => {
+    expect(started('08:30', '09:00')).toBeFalse();
+    expect(started('09:00', '09:00')).toBeTrue();
   });
 });

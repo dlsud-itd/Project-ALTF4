@@ -7,6 +7,8 @@ import {
   estimateQueueWaitMinutes,
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
+import { formatBookingId, formatTicketNumber } from '../../common/ticket-number.util';
+import { entriesAheadFilter } from '../../common/queue-ahead.util';
 
 export async function createQueueEntryForAppointmentTx(
   tx: Prisma.TransactionClient,
@@ -43,7 +45,7 @@ export async function createQueueEntryForAppointmentTx(
     data: { nextNumber: { increment: 1 } },
   });
   const nextNumber = allocatedQueue.nextNumber - 1;
-  const ticketNumber = `A-${String(nextNumber).padStart(3, '0')}`;
+  const ticketNumber = formatTicketNumber(nextNumber, QueueSource.ONLINE);
   const createdQueueEntry = await tx.queueEntry.create({
     data: {
       dailyQueueId: dailyQueue.id,
@@ -58,17 +60,26 @@ export async function createQueueEntryForAppointmentTx(
       reasonForVisit: reasonForVisit ?? 'Scheduled Consultation',
     },
   });
+  await tx.appointment.update({
+    where: { id: appointmentId },
+    data: { bookingId: formatBookingId(ticketNumber, slotDateOnly) },
+  });
   await tx.queueStatusHistory.create({
     data: {
       queueEntryId: createdQueueEntry.id,
       status: QueueStatus.WAITING,
     },
   });
+  const booked = await tx.appointment.findUnique({
+    where: { id: appointmentId },
+    select: { slot: { select: { clinicDate: true, startTime: true } } },
+  });
   const ticketsAhead = await tx.queueEntry.count({
     where: {
       dailyQueueId: dailyQueue.id,
       status: { in: [...ACTIVE_QUEUE_STATUSES] },
       queueNumber: { lt: nextNumber },
+      ...entriesAheadFilter(booked?.slot),
     },
   });
   const completedTickets = await tx.queueEntry.findMany({

@@ -1,13 +1,15 @@
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
+  IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -15,6 +17,7 @@ import {
   PASSWORD_RESET_OTP_LENGTH,
   PASSWORD_RESET_OTP_REGEX,
 } from '../../common/clinic.constants';
+import { OtpDeliveryChannel } from '../otp-delivery.util';
 import { normalizeString } from './normalize-string';
 
 export class RequestPasswordResetDto {
@@ -28,6 +31,18 @@ export class RequestPasswordResetDto {
   @IsEmail()
   @MaxLength(254)
   email!: string;
+
+  @ApiPropertyOptional({
+    enum: OtpDeliveryChannel,
+    default: OtpDeliveryChannel.EMAIL,
+    description: 'Preferred delivery channel for the password reset code',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    normalizeString(value, (input) => input.trim().toUpperCase()),
+  )
+  @IsEnum(OtpDeliveryChannel)
+  channel?: OtpDeliveryChannel;
 }
 
 export class VerifyPasswordResetOtpDto extends RequestPasswordResetDto {
