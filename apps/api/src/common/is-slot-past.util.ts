@@ -31,3 +31,15 @@ export const isSlotPast = (
   const currentDateTime = getManilaDateTime(now);
   return `${date}T${endTime}:00` < currentDateTime;
 };
+
+export const hasSlotStarted = (
+  clinicDate: Date | string,
+  startTime: string,
+  now: Date = new Date(),
+): boolean => {
+  const date =
+    clinicDate instanceof Date
+      ? clinicDate.toISOString().slice(0, 10)
+      : clinicDate;
+  return `${date}T${startTime}:00` <= getManilaDateTime(now);
+};

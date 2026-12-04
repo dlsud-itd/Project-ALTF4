@@ -1,4 +1,4 @@
-import { NotificationType, QueueStatus } from '@prisma/client';
+import { AccessRole, NotificationType, QueueStatus } from '@prisma/client';
 import {
   buildNotificationPayload,
   NotificationEvent,
@@ -27,7 +27,10 @@ describe('NotificationsService – createForRecipients', () => {
           appointmentTime: '09:30',
         },
       },
-      recipientRoles: [NotificationRecipientRole.PATIENT],
+      recipientRoles: [
+        NotificationRecipientRole.PATIENT,
+        NotificationRecipientRole.STAFF,
+      ],
     },
     {
       event: {
@@ -66,14 +69,20 @@ describe('NotificationsService – createForRecipients', () => {
           status: QueueStatus.CALLED,
         },
       },
-      recipientRoles: [NotificationRecipientRole.PATIENT],
+      recipientRoles: [
+        NotificationRecipientRole.PATIENT,
+        NotificationRecipientRole.STAFF,
+      ],
     },
     {
       event: {
         type: NotificationType.APPROACHING_TURN,
         context: { queueEntryId: 41, ticketNumber: 'A-041' },
       },
-      recipientRoles: [NotificationRecipientRole.PATIENT],
+      recipientRoles: [
+        NotificationRecipientRole.PATIENT,
+        NotificationRecipientRole.STAFF,
+      ],
     },
     {
       event: {
@@ -98,8 +107,8 @@ describe('NotificationsService – createForRecipients', () => {
         NotificationRecipientRole.STAFF,
       );
       const allowedUsers = [
-        ...(isPatientAllowed ? [{ id: 7 }] : []),
-        ...(isStaffAllowed ? [{ id: 8 }] : []),
+        ...(isPatientAllowed ? [{ id: 7, role: AccessRole.PATIENT }] : []),
+        ...(isStaffAllowed ? [{ id: 8, role: AccessRole.STAFF }] : []),
       ];
       mockPrisma.user.findMany.mockResolvedValue(allowedUsers);
       mockPrisma.notification.createMany.mockResolvedValue({
@@ -128,11 +137,21 @@ describe('NotificationsService – createForRecipients', () => {
           fullName: true,
           phoneNumber: true,
           role: true,
+          inAppNotificationsEnabled: true,
+          externalNotificationsEnabled: true,
         },
       });
-      const payload = buildNotificationPayload(eventCase.event);
       expect(mockPrisma.notification.createMany).toHaveBeenCalledWith({
-        data: allowedUsers.map(({ id }) => ({ ...payload, userId: id })),
+        data: allowedUsers.map(({ id, role }) => ({
+          ...buildNotificationPayload(
+            eventCase.event,
+            role === AccessRole.STAFF
+              ? NotificationRecipientRole.STAFF
+              : NotificationRecipientRole.PATIENT,
+          ),
+          userId: id,
+          recipientRole: role,
+        })),
       });
     },
   );
@@ -140,11 +159,11 @@ describe('NotificationsService – createForRecipients', () => {
   it('does not query or create when there are no eligible recipient IDs', async () => {
     const count = await service.createForRecipients(
       {
-        type: NotificationType.BOOKING_CONFIRMATION,
+        type: NotificationType.QUEUE_CALL,
         context: {
-          appointmentId: 31,
-          appointmentDate: '2026-11-21',
-          appointmentTime: '09:30',
+          queueEntryId: 41,
+          ticketNumber: 'A-041',
+          roomNumber: 'Room 1',
         },
       },
       { [NotificationRecipientRole.STAFF]: [8] },

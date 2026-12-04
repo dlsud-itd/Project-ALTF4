@@ -47,16 +47,7 @@ export class AuthService {
         switchMap((res: LoginResponse): Observable<LoginResponse> =>
           this.getProfile(res.accessToken).pipe(
             tap((profile: UserProfileResponse): void => {
-              const user: AuthUser = {
-                id: profile.id,
-                fullName: profile.fullName,
-                email: profile.email,
-                phoneNumber: profile.phoneNumber,
-                role: profile.role,
-                affiliation: profile.affiliation,
-                isActive: profile.isActive,
-              };
-              this.setUser(user);
+              this.setUser(this.mapProfileToAuthUser(profile));
             }),
             map((): LoginResponse => res),
           ),
@@ -142,15 +133,7 @@ export class AuthService {
           this.clearSession();
           return null;
         }
-        const user: AuthUser = {
-          id: profile.id,
-          fullName: profile.fullName,
-          email: profile.email,
-          phoneNumber: profile.phoneNumber,
-          role: profile.role,
-          affiliation: profile.affiliation,
-          isActive: profile.isActive,
-        };
+        const user = this.mapProfileToAuthUser(profile);
         this.setUser(user);
         return user;
       }),
@@ -217,6 +200,31 @@ export class AuthService {
   getAuthHeaders(): HttpHeaders {
     const token: string | null = this.getToken();
     return new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});
+  }
+
+  // Updates the cached user profile state after settings changes.
+  updateProfileState(profile: UserProfileResponse): void {
+    this.setUser(this.mapProfileToAuthUser(profile));
+  }
+
+  // Updates the stored JWT access token (e.g. after in-session password change).
+  updateToken(token: string): void {
+    this.setToken(token);
+  }
+
+  private mapProfileToAuthUser(profile: UserProfileResponse): AuthUser {
+    return {
+      id: profile.id,
+      fullName: profile.fullName,
+      email: profile.email,
+      phoneNumber: profile.phoneNumber,
+      role: profile.role,
+      affiliation: profile.affiliation,
+      isActive: profile.isActive,
+      inAppNotificationsEnabled: profile.inAppNotificationsEnabled ?? true,
+      externalNotificationsEnabled:
+        profile.externalNotificationsEnabled ?? true,
+    };
   }
 
   // Persists the JWT access token string to browser local storage.

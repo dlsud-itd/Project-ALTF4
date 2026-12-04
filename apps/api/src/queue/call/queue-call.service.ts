@@ -8,12 +8,38 @@ import { NotificationType, QueueStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationRecipientRole } from '../../notifications/notification-events';
-import { findClinicClosedReason } from '../../common/clinic-hours';
+import { findClinicClosedReason, toTwelveHour } from '../../common/clinic-hours';
+import { hasSlotStarted } from '../../common/is-slot-past.util';
 import { CallNextDto } from '../dto/call-next.dto';
 import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 import { QueueEventsService } from '../queue-events.service';
 import { GRACE_PERIOD_MS, QueueReadService } from '../queue-read.service';
 import { QueueLifecycleService } from '../queue-lifecycle.service';
+import {
+  isQueueBookingExpired,
+  QueueAppointmentReference,
+} from '../read/queue-position.helper';
+
+const BOOKING_EXPIRED_MESSAGE =
+  'This booking has expired and can no longer be called or completed.';
+
+const APPOINTMENT_EXPIRY_SELECT = {
+  select: {
+    status: true,
+    slot: {
+      select: {
+        clinicDate: true,
+        startTime: true,
+        endTime: true,
+      },
+    },
+  },
+} as const;
+
+function isDue(appointment: QueueAppointmentReference | undefined, now: Date): boolean {
+  const slot = appointment?.slot;
+  return !slot?.clinicDate || !slot.startTime || hasSlotStarted(slot.clinicDate, slot.startTime, now);
+}
 
 @Injectable()
 export class QueueCallService {
@@ -52,11 +78,17 @@ export class QueueCallService {
 
     await this.queueRead.expireCalledEntries(queueId, calledAt);
 
-    const nextEntry = await this.prisma.queueEntry.findFirst({
+    const waitingCandidates = (await this.prisma.queueEntry.findMany({
       where: { dailyQueueId: queueId, status: QueueStatus.WAITING },
       orderBy: [{ createdAt: 'asc' }, { queueNumber: 'asc' }, { id: 'asc' }],
-      select: { id: true },
-    });
+      select: { id: true, appointment: APPOINTMENT_EXPIRY_SELECT },
+    })) as { id: number; appointment?: QueueAppointmentReference }[];
+
+    const current = waitingCandidates.filter(
+      (entry) => !isQueueBookingExpired(entry.appointment, calledAt),
+    );
+    // Walk-ins can be called any time; a booked patient waits for their slot.
+    const nextEntry = current.find((entry) => isDue(entry.appointment, calledAt));
 
     if (!nextEntry) {
       const activeCall = await this.prisma.queueEntry.findFirst({
@@ -65,6 +97,16 @@ export class QueueCallService {
       });
       if (activeCall) {
         throw new ConflictException({ code: 'STATION_BUSY', message: 'A patient is already called or in consultation.' });
+      }
+      const nextStart = current
+        .map((entry) => entry.appointment?.slot?.startTime)
+        .filter((time): time is string => Boolean(time))
+        .sort()[0];
+      if (nextStart) {
+        throw new ConflictException({
+          code: 'APPOINTMENT_NOT_DUE',
+          message: `No patient can be called yet. The next appointment starts at ${toTwelveHour(nextStart)}.`,
+        });
       }
       throw new ConflictException({ code: 'QUEUE_EMPTY', message: 'No patients are waiting.' });
     }
@@ -89,10 +131,32 @@ export class QueueCallService {
 
       const entry = await tx.queueEntry.findUnique({
         where: { id: nextEntry.id },
-        select: { id: true, patientId: true, phoneNumber: true, ticketNumber: true, status: true, firstName: true, lastName: true, reasonForVisit: true },
+        select: {
+          id: true,
+          patientId: true,
+          phoneNumber: true,
+          email: true,
+          ticketNumber: true,
+          status: true,
+          firstName: true,
+          lastName: true,
+          reasonForVisit: true,
+          appointment: APPOINTMENT_EXPIRY_SELECT,
+        },
       });
       if (!entry) {
         throw new NotFoundException({ code: 'ENTRY_NOT_FOUND', message: 'Queue entry not found.' });
+      }
+      if (
+        isQueueBookingExpired(
+          (entry as { appointment?: QueueAppointmentReference }).appointment,
+          calledAt,
+        )
+      ) {
+        throw new ConflictException({
+          code: 'BOOKING_EXPIRED',
+          message: BOOKING_EXPIRED_MESSAGE,
+        });
       }
       await this.queueRead.recordStatusHistory(tx, entry.id, QueueStatus.CALLED);
       return entry;
@@ -133,11 +197,31 @@ export class QueueCallService {
     const currentEntry = await this.prisma.queueEntry.findFirst({
       where: { dailyQueueId: queueId, status: QueueStatus.CALLED },
       orderBy: { calledAt: 'desc' },
-      select: { id: true, patientId: true, phoneNumber: true, ticketNumber: true, roomNumber: true, calledAt: true },
+      select: {
+        id: true,
+        patientId: true,
+        phoneNumber: true,
+        email: true,
+        firstName: true,
+        ticketNumber: true,
+        roomNumber: true,
+        calledAt: true,
+        appointment: APPOINTMENT_EXPIRY_SELECT,
+      },
     });
 
     if (!currentEntry) {
       throw new ConflictException({ code: 'NO_CALLED_PATIENT', message: 'There is no called patient to recall.' });
+    }
+    if (
+      isQueueBookingExpired(
+        (currentEntry as { appointment?: QueueAppointmentReference }).appointment,
+      )
+    ) {
+      throw new ConflictException({
+        code: 'BOOKING_EXPIRED',
+        message: BOOKING_EXPIRED_MESSAGE,
+      });
     }
 
     this.events.emit(queueId, 'queue:called', {
@@ -162,7 +246,12 @@ export class QueueCallService {
   }
 
   private async notifyEntry(
-    entry: { patientId?: number | null; phoneNumber?: string | null },
+    entry: {
+      patientId?: number | null;
+      phoneNumber?: string | null;
+      email?: string | null;
+      firstName?: string | null;
+    },
     event: { type: NotificationType; context: Record<string, unknown> },
     notifications: NotificationsService,
   ): Promise<void> {
@@ -172,11 +261,20 @@ export class QueueCallService {
         await notifications.createForRecipients(typedEvent, {
           [NotificationRecipientRole.PATIENT]: [entry.patientId],
         });
-      } else if (entry.phoneNumber) {
-        await notifications.notifyWalkInSms(
-          entry.phoneNumber,
-          event as unknown as Parameters<typeof notifications.notifyWalkInSms>[1],
-        );
+      } else {
+        if (entry.phoneNumber) {
+          await notifications.notifyWalkInSms(
+            entry.phoneNumber,
+            event as unknown as Parameters<typeof notifications.notifyWalkInSms>[1],
+          );
+        }
+        if (entry.email) {
+          await notifications.notifyWalkInEmail(
+            entry.email,
+            entry.firstName ?? null,
+            event as unknown as Parameters<typeof notifications.notifyWalkInEmail>[2],
+          );
+        }
       }
     } catch {
     }
@@ -188,11 +286,26 @@ export class QueueCallService {
       const approaching = await this.prisma.queueEntry.findMany({
         where: { dailyQueueId: queueId, status: QueueStatus.WAITING },
         orderBy: [{ createdAt: 'asc' }, { queueNumber: 'asc' }, { id: 'asc' }],
-        take: 2,
-        select: { id: true, ticketNumber: true, patientId: true, phoneNumber: true },
+        select: {
+          id: true,
+          ticketNumber: true,
+          patientId: true,
+          phoneNumber: true,
+          email: true,
+          firstName: true,
+          appointment: APPOINTMENT_EXPIRY_SELECT,
+        },
       });
       if (!Array.isArray(approaching)) return;
-      for (const entry of approaching) {
+      const eligibleApproaching = approaching
+        .filter(
+          (entry) =>
+            !isQueueBookingExpired(
+              (entry as { appointment?: QueueAppointmentReference }).appointment,
+            ),
+        )
+        .slice(0, 2);
+      for (const entry of eligibleApproaching) {
         await this.notifyEntry(entry, {
           type: NotificationType.APPROACHING_TURN,
           context: { queueEntryId: entry.id, ticketNumber: entry.ticketNumber },

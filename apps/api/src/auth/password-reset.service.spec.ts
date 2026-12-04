@@ -6,7 +6,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PasswordResetService } from './password-reset.service';
+import { OtpDeliveryChannel } from './otp-delivery.util';
 import { EmailChannelService } from '../notifications/channels/email-channel.service';
+import { SmsChannelService } from '../notifications/channels/sms-channel.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { hashOtpOrToken } from './otp.util';
 
@@ -31,6 +33,7 @@ describe('PasswordResetService', () => {
 
   let mockConfig: ConfigService;
   let mockEmailChannel: { send: jest.Mock };
+  let mockSmsChannel: { isEnabled: jest.Mock; send: jest.Mock };
   let service: PasswordResetService;
 
   beforeEach(() => {
@@ -73,10 +76,16 @@ describe('PasswordResetService', () => {
       send: jest.fn().mockResolvedValue(true),
     };
 
+    mockSmsChannel = {
+      isEnabled: jest.fn().mockReturnValue(true),
+      send: jest.fn().mockResolvedValue(true),
+    };
+
     service = new PasswordResetService(
       mockPrisma as unknown as PrismaService,
       mockConfig,
       mockEmailChannel as unknown as EmailChannelService,
+      mockSmsChannel as unknown as SmsChannelService,
     );
   });
 
@@ -272,5 +281,70 @@ describe('PasswordResetService', () => {
     await expect(
       service.resetPassword('a'.repeat(64), 'Password1!', 'Password2!'),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('sends password reset OTP via SMS when SMS channel is chosen', async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({
+      id: 42,
+      email: 'student@dlsud.edu.ph',
+      fullName: 'Juan Dela Cruz',
+      phoneNumber: '+639171234567',
+    });
+
+    const res = await service.requestReset(
+      'student@dlsud.edu.ph',
+      '127.0.0.1',
+      OtpDeliveryChannel.SMS,
+    );
+
+    expect(res.message).toContain('SMS verification code');
+    expect(mockEmailChannel.send).not.toHaveBeenCalled();
+    expect(mockSmsChannel.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: '+639171234567',
+        title: 'Password Reset Code',
+      }),
+    );
+  });
+
+  it('cleans up OTP and throws ServiceUnavailableException when SMS delivery fails', async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({
+      id: 42,
+      email: 'student@dlsud.edu.ph',
+      fullName: 'Juan Dela Cruz',
+      phoneNumber: '+639171234567',
+    });
+    mockSmsChannel.send.mockResolvedValue(false);
+
+    await expect(
+      service.requestReset(
+        'student@dlsud.edu.ph',
+        '127.0.0.1',
+        OtpDeliveryChannel.SMS,
+      ),
+    ).rejects.toThrow(ServiceUnavailableException);
+
+    expect(mockPrisma.passwordResetOtp.delete).toHaveBeenCalledWith({
+      where: { id: 10 },
+    });
+  });
+
+  it('returns generic confirmation without creating OTP when SMS is chosen for user without valid PH mobile', async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({
+      id: 42,
+      email: 'admin@dlsud.edu.ph',
+      fullName: 'Admin User',
+      phoneNumber: null,
+    });
+
+    const res = await service.requestReset(
+      'admin@dlsud.edu.ph',
+      '127.0.0.1',
+      OtpDeliveryChannel.SMS,
+    );
+
+    expect(res.message).toContain('SMS verification code');
+    expect(mockPrisma.passwordResetOtp.create).not.toHaveBeenCalled();
+    expect(mockSmsChannel.send).not.toHaveBeenCalled();
   });
 });

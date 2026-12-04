@@ -1,0 +1,581 @@
+<div class="settings-page">
+  @if (notice(); as n) {
+    <app-notice
+      [message]="n.message"
+      [variant]="n.variant"
+      (dismiss)="notice.set(null)"
+    />
+  }
+
+  @if (isLoading() && !user()) {
+    <app-loading-skeleton [lines]="6" />
+  } @else {
+    <div class="settings-layout">
+      <aside class="settings-side">
+        <div class="side-profile">
+          <div class="avatar-circle large" aria-hidden="true">{{ userInitial() }}</div>
+          <div class="side-identity">
+            <span class="side-name">{{ user()?.fullName }}</span>
+            <span class="side-email">{{ user()?.email }}</span>
+            <p-tag [value]="formattedRole()" severity="info" />
+          </div>
+        </div>
+
+        <nav class="side-nav" aria-label="Settings sections">
+          @for (section of sections(); track section.id) {
+            <button
+              type="button"
+              class="side-link"
+              [class.active]="activeSection() === section.id"
+              [attr.aria-current]="activeSection() === section.id ? 'page' : null"
+              (click)="activeSection.set(section.id)"
+            >
+              <i class="pi {{ section.icon }}" aria-hidden="true"></i>
+              <span>
+                <strong>{{ section.label }}</strong>
+                <small>{{ section.hint }}</small>
+              </span>
+            </button>
+          }
+        </nav>
+      </aside>
+
+      <!-- Sections stay in the page, so unfinished codes and edits survive switching -->
+      <div class="settings-content">
+      <div class="settings-panel" [hidden]="activeSection() !== 'profile'">
+      <!-- Profile Details Card -->
+      <section class="settings-card" aria-labelledby="profile-section-title">
+        <div class="card-header">
+          <div class="card-identity">
+            <span class="card-icon" aria-hidden="true"><i class="pi pi-id-card"></i></span>
+            <div>
+              <h2 id="profile-section-title">Profile Details</h2>
+              <p class="card-subtitle">
+                Update your display name and review your institutional details.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <form
+          class="settings-form"
+          [formGroup]="profileForm"
+          (ngSubmit)="onSaveProfile()"
+          novalidate
+        >
+          <div class="form-row">
+            <div class="field">
+              <label for="settings-display-name">Display Name</label>
+              <input
+                id="settings-display-name"
+                type="text"
+                pInputText
+                formControlName="fullName"
+                maxlength="150"
+                placeholder="Enter your display name"
+              />
+              @if (
+                profileForm.controls.fullName.invalid &&
+                (profileForm.controls.fullName.touched ||
+                  profileForm.controls.fullName.dirty)
+              ) {
+                <small class="field-error">Display name is required.</small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="settings-affiliation">Affiliation</label>
+              <input
+                id="settings-affiliation"
+                type="text"
+                pInputText
+                [value]="formattedAffiliation()"
+                readonly
+                tabindex="-1"
+                aria-readonly="true"
+                class="readonly-field"
+              />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="settings-email">Email Address</label>
+              <input
+                id="settings-email"
+                type="email"
+                pInputText
+                [value]="user()?.email ?? ''"
+                readonly
+                tabindex="-1"
+                aria-readonly="true"
+                class="readonly-field"
+              />
+            </div>
+
+            <div class="field">
+              <label for="settings-role">Account Role</label>
+              <input
+                id="settings-role"
+                type="text"
+                pInputText
+                [value]="formattedRole()"
+                readonly
+                tabindex="-1"
+                aria-readonly="true"
+                class="readonly-field"
+              />
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <p-button
+              type="submit"
+              label="Save"
+              icon="pi pi-check"
+              [loading]="isSavingProfile()"
+              [disabled]="!canSaveProfile()"
+            />
+          </div>
+        </form>
+      </section>
+
+      </div>
+
+      <div class="settings-panel" [hidden]="activeSection() !== 'security'">
+      <!-- Phone Number via SMS Confirmation -->
+      <section class="settings-card" aria-labelledby="phone-section-title">
+        <div class="card-header">
+          <div class="card-identity">
+            <span class="card-icon" aria-hidden="true"><i class="pi pi-mobile"></i></span>
+            <div>
+              <h2 id="phone-section-title">Mobile Number</h2>
+              <p class="card-subtitle">
+                Verify a new Philippine mobile number via 6-digit SMS confirmation.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- The number is edited where it is shown -->
+        @if (phoneStep() === 'REQUEST') {
+          <form
+            class="info-strip"
+            [formGroup]="phoneRequestForm"
+            (ngSubmit)="onRequestPhoneOtp(false)"
+            novalidate
+          >
+            <div class="strip-field">
+              <label class="meta-label" for="settings-new-phone">New Mobile Number</label>
+              <div class="phone-input">
+                <span class="phone-prefix" id="settings-phone-prefix">+63</span>
+                <input
+                  id="settings-new-phone"
+                  type="tel"
+                  inputmode="numeric"
+                  autocomplete="tel-national"
+                  pInputText
+                  formControlName="newPhoneNumber"
+                  placeholder="9171234567"
+                  aria-describedby="settings-phone-prefix"
+                  (focus)="selectText($event)"
+                  (input)="onPhoneInput($event)"
+                />
+              </div>
+              @if (
+                phoneRequestForm.controls.newPhoneNumber.invalid &&
+                (phoneRequestForm.controls.newPhoneNumber.touched ||
+                  phoneRequestForm.controls.newPhoneNumber.dirty)
+              ) {
+                <small class="field-error">
+                  Enter the 10 digits after +63, starting with 9.
+                </small>
+              }
+            </div>
+            <div class="phone-actions">
+              <p-button
+                type="submit"
+                [label]="
+                  phoneCooldown() > 0
+                    ? 'Send SMS Code (' + phoneCooldown() + 's)'
+                    : 'Send SMS Code'
+                "
+                icon="pi pi-send"
+                [loading]="phoneLoading()"
+                [disabled]="phoneLoading() || phoneCooldown() > 0"
+              />
+              <p-button
+                type="button"
+                label="Cancel"
+                severity="secondary"
+                [outlined]="true"
+                [disabled]="phoneLoading()"
+                (onClick)="cancelPhoneChange()"
+              />
+            </div>
+          </form>
+        } @else if (phoneStep() === 'VERIFY') {
+          <form
+            class="info-strip"
+            [formGroup]="phoneVerifyForm"
+            (ngSubmit)="onVerifyPhoneOtp()"
+            novalidate
+          >
+            <div class="strip-field">
+              <label class="meta-label" for="settings-phone-otp">
+                6-Digit SMS Code sent to {{ maskedTargetPhone() }}
+              </label>
+              <input
+                id="settings-phone-otp"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pInputText
+                formControlName="otp"
+                maxlength="6"
+                placeholder="000000"
+                class="otp-input"
+                (input)="onCodeInput($event, phoneVerifyForm.controls.otp)"
+              />
+              @if (
+                phoneVerifyForm.controls.otp.invalid &&
+                (phoneVerifyForm.controls.otp.touched ||
+                  phoneVerifyForm.controls.otp.dirty)
+              ) {
+                <small class="field-error">Enter the 6-digit numeric code.</small>
+              }
+            </div>
+            <div class="phone-actions">
+              <p-button
+                type="submit"
+                label="Verify & Save Number"
+                icon="pi pi-check"
+                [loading]="phoneLoading()"
+                [disabled]="phoneLoading()"
+              />
+              <p-button
+                type="button"
+                [label]="
+                  phoneCooldown() > 0
+                    ? 'Resend (' + phoneCooldown() + 's)'
+                    : 'Resend Code'
+                "
+                severity="secondary"
+                [outlined]="true"
+                [disabled]="phoneLoading() || phoneCooldown() > 0"
+                (onClick)="onRequestPhoneOtp(true)"
+              />
+              <p-button
+                type="button"
+                label="Cancel"
+                severity="secondary"
+                [text]="true"
+                [disabled]="phoneLoading()"
+                (onClick)="cancelPhoneChange()"
+              />
+            </div>
+          </form>
+        } @else {
+          <div class="info-strip">
+            <div>
+              <span class="meta-label">Current Mobile Number</span>
+              <p class="meta-value">
+                {{ user()?.phoneNumber || 'No mobile number added' }}
+              </p>
+            </div>
+            <div class="phone-actions">
+              <p-button
+                type="button"
+                [label]="user()?.phoneNumber ? 'Change' : 'Add'"
+                icon="pi pi-mobile"
+                [outlined]="true"
+                [disabled]="phoneRemoving()"
+                (onClick)="openPhoneChange()"
+              />
+              @if (user()?.phoneNumber) {
+                <p-button
+                  type="button"
+                  label="Remove"
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [outlined]="true"
+                  [loading]="phoneRemoving()"
+                  (onClick)="onRemovePhoneNumber()"
+                />
+              }
+            </div>
+          </div>
+        }
+
+        @if (phoneError(); as err) {
+          <div class="inline-alert">
+            <p-message severity="error" [text]="err" />
+          </div>
+        }
+      </section>
+
+      <!-- Change Password via Email Confirmation -->
+      <section class="settings-card" aria-labelledby="password-section-title">
+        <div class="card-header">
+          <div class="card-identity">
+            <span class="card-icon" aria-hidden="true"><i class="pi pi-lock"></i></span>
+            <div>
+              <h2 id="password-section-title">Password & Security</h2>
+              <p class="card-subtitle">
+                Change your password after confirming a 6-digit code sent to
+              <strong>{{ user()?.email }}</strong>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        @if (passwordError(); as err) {
+          <div class="inline-alert">
+            <p-message severity="error" [text]="err" />
+          </div>
+        }
+
+        @if (passwordStep() === 'IDLE') {
+          <div class="info-strip">
+            <div>
+              <span class="meta-label">Password</span>
+              <p class="meta-value" aria-label="Hidden">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</p>
+            </div>
+            <p-button
+              type="button"
+              [label]="
+                passwordCooldown() > 0
+                  ? 'Change Password via Email (' + passwordCooldown() + 's)'
+                  : 'Change Password via Email'
+              "
+              icon="pi pi-envelope"
+              [outlined]="true"
+              [loading]="passwordLoading()"
+              [disabled]="passwordLoading() || passwordCooldown() > 0"
+              (onClick)="onRequestPasswordOtp()"
+            />
+          </div>
+        } @else if (passwordStep() === 'VERIFY') {
+          <form
+            class="info-strip"
+            [formGroup]="passwordVerifyForm"
+            (ngSubmit)="onVerifyPasswordOtp()"
+            novalidate
+          >
+            <div class="strip-field">
+              <label class="meta-label" for="settings-password-otp">6-Digit Email Code</label>
+              <input
+                id="settings-password-otp"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pInputText
+                formControlName="otp"
+                maxlength="6"
+                placeholder="000000"
+                class="otp-input"
+                (input)="onCodeInput($event, passwordVerifyForm.controls.otp)"
+              />
+              @if (
+                passwordVerifyForm.controls.otp.invalid &&
+                (passwordVerifyForm.controls.otp.touched ||
+                  passwordVerifyForm.controls.otp.dirty)
+              ) {
+                <small class="field-error">Enter the 6-digit numeric code.</small>
+              }
+            </div>
+            <div class="phone-actions">
+              <p-button
+                type="submit"
+                label="Verify Code"
+                icon="pi pi-check"
+                [loading]="passwordLoading()"
+                [disabled]="passwordLoading()"
+              />
+              <p-button
+                type="button"
+                [label]="
+                  passwordCooldown() > 0
+                    ? 'Resend (' + passwordCooldown() + 's)'
+                    : 'Resend Code'
+                "
+                severity="secondary"
+                [outlined]="true"
+                [disabled]="passwordLoading() || passwordCooldown() > 0"
+                (onClick)="onRequestPasswordOtp()"
+              />
+              <p-button
+                type="button"
+                label="Cancel"
+                severity="secondary"
+                [text]="true"
+                [disabled]="passwordLoading()"
+                (onClick)="cancelPasswordChange()"
+              />
+            </div>
+          </form>
+        } @else {
+          <form
+            class="info-strip"
+            [formGroup]="passwordResetForm"
+            (ngSubmit)="onConfirmPasswordChange()"
+            novalidate
+          >
+              <div class="strip-field">
+                <label class="meta-label" for="settings-new-password">New Password</label>
+                <p-password
+                  inputId="settings-new-password"
+                  formControlName="newPassword"
+                  [feedback]="false"
+                  [toggleMask]="true"
+                />
+                @if (
+                  passwordResetForm.controls.newPassword.invalid &&
+                  (passwordResetForm.controls.newPassword.touched ||
+                    passwordResetForm.controls.newPassword.dirty)
+                ) {
+                  <small class="field-error">
+                    Password must be at least 6 characters.
+                  </small>
+                }
+              </div>
+
+              <div class="strip-field">
+                <label class="meta-label" for="settings-confirm-password">Confirm New Password</label>
+                <p-password
+                  inputId="settings-confirm-password"
+                  formControlName="confirmPassword"
+                  [feedback]="false"
+                  [toggleMask]="true"
+                />
+                @if (
+                  passwordResetForm.hasError('passwordMismatch') &&
+                  (passwordResetForm.controls.confirmPassword.touched ||
+                    passwordResetForm.controls.confirmPassword.dirty)
+                ) {
+                  <small class="field-error">Passwords do not match.</small>
+                }
+              </div>
+            <div class="phone-actions">
+              <p-button
+                type="submit"
+                label="Update Password"
+                icon="pi pi-lock"
+                [loading]="passwordLoading()"
+                [disabled]="passwordLoading()"
+              />
+              <p-button
+                type="button"
+                label="Cancel"
+                severity="secondary"
+                [text]="true"
+                [disabled]="passwordLoading()"
+                (onClick)="cancelPasswordChange()"
+              />
+            </div>
+          </form>
+        }
+      </section>
+
+      </div>
+
+      <div class="settings-panel" [hidden]="activeSection() !== 'notifications'">
+      <!-- Notification Preferences Card -->
+      <section class="settings-card" aria-labelledby="notifications-section-title">
+        <div class="card-header">
+          <div class="card-identity">
+            <span class="card-icon" aria-hidden="true"><i class="pi pi-bell"></i></span>
+            <div>
+              <h2 id="notifications-section-title">Notification Preferences</h2>
+              <p class="card-subtitle">
+                Choose which notification channels remain active for your account. Changes save automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <span class="toggle-icon" aria-hidden="true"><i class="pi pi-bell"></i></span>
+            <div class="toggle-copy">
+              <label for="toggle-in-app">In-App Notifications</label>
+              <p>Show live alerts and unread items in the notification bell and portal feed.</p>
+            </div>
+            <p-toggleswitch
+              inputId="toggle-in-app"
+              [formControl]="inAppControl"
+              [disabled]="isSavingInApp()"
+              (onChange)="onInAppToggle($event)"
+            />
+          </div>
+
+          <div class="toggle-row">
+            <span class="toggle-icon" aria-hidden="true"><i class="pi pi-envelope"></i></span>
+            <div class="toggle-copy">
+              <label for="toggle-external">{{ externalLabel() }}</label>
+              <p>
+                {{ externalDescription() }} Verification codes for password and mobile updates always remain active.
+              </p>
+            </div>
+            <p-toggleswitch
+              inputId="toggle-external"
+              [formControl]="externalControl"
+              [disabled]="isSavingExternal()"
+              (onChange)="onExternalToggle($event)"
+            />
+          </div>
+        </div>
+      </section>
+
+      </div>
+
+      @if (isAdmin()) {
+      <div class="settings-panel" [hidden]="activeSection() !== 'clinic'">
+      <!-- Admin-Only Clinic Hours Card -->
+        <app-clinic-hours-card />
+
+      <!-- Admin-Only Maintenance Mode Card -->
+        <section
+          class="settings-card"
+          aria-labelledby="maintenance-section-title"
+        >
+          <div class="card-header">
+            <div class="card-identity">
+              <span class="card-icon" aria-hidden="true"><i class="pi pi-wrench"></i></span>
+              <div>
+                <h2 id="maintenance-section-title">System Controls</h2>
+                <p class="card-subtitle">
+                  Restrict sign-ins and active sessions while performing administrative updates.
+                </p>
+              </div>
+            </div>
+            <p-tag
+              [value]="maintenanceMode() ? 'Maintenance Active' : 'Normal Operations'"
+              [severity]="maintenanceMode() ? 'warn' : 'success'"
+            />
+          </div>
+
+          <div class="toggle-list">
+            <div class="toggle-row">
+              <span class="toggle-icon" aria-hidden="true"><i class="pi pi-power-off"></i></span>
+              <div class="toggle-copy">
+                <label for="toggle-maintenance">Maintenance Mode</label>
+                <p>
+                  When enabled, Patient and Staff users cannot sign in and active non-admin sessions are paused immediately. Administrators retain full access.
+                </p>
+              </div>
+              <p-toggleswitch
+                inputId="toggle-maintenance"
+                [formControl]="maintenanceControl"
+                [disabled]="isSavingMaintenance()"
+                (onChange)="onMaintenanceToggle($event)"
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+      }
+      </div>
+    </div>
+  }
+</div>

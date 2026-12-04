@@ -1,4 +1,12 @@
+// Floats over the page, so showing a notice never moves the content.
 :host {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  z-index: 1200;
+  width: min(30rem, calc(100vw - 1.5rem));
+  transform: translateX(-50%);
+  pointer-events: none;
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
@@ -8,6 +16,7 @@
 }
 
 :host.notice-visible {
+  pointer-events: auto;
   grid-template-rows: 1fr;
   opacity: 1;
 }
@@ -25,6 +34,7 @@
   padding: 0.65rem 0.8rem;
   border: 1px solid;
   border-radius: 0.75rem;
+  box-shadow: 0 12px 32px rgb(7 90 91 / 0.2);
   font-size: 0.9rem;
 }
 

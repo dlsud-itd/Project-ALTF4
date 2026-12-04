@@ -159,3 +159,9 @@ $control-height: 44px;
 .holiday-error {
   color: var(--danger-color);
 }
+
+.hours-hint {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}

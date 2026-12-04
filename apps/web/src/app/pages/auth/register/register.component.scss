@@ -15,9 +15,8 @@
       grid-column: span 2;
     }
 
-    // Password and confirm password on one row.
-    > .field:nth-child(5),
-    > .field:nth-child(6) {
+    // Email and mobile number share a row, then password and confirm password.
+    > .field:nth-child(n + 4):nth-child(-n + 7) {
       grid-column: span 3;
     }
   }
@@ -50,6 +49,37 @@
   }
 }
 
+// Fixed country code inside the mobile number field.
+.phone-input {
+  position: relative;
+}
+
+.phone-prefix {
+  position: absolute;
+  top: 50%;
+  left: 0.7rem;
+  transform: translateY(-50%);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #043536;
+  pointer-events: none;
+}
+
+:host ::ng-deep .auth-page .auth-form .phone-input input.p-inputtext.p-inputtext {
+  width: 100%;
+  padding-left: 2.75rem;
+}
+
+@media (max-width: 767px) {
+  .phone-prefix {
+    left: 0; // underlined fields have no side padding
+  }
+
+  :host ::ng-deep .auth-page .auth-form .phone-input input.p-inputtext.p-inputtext {
+    padding-left: 2.25rem;
+  }
+}
+
 .optional-hint {
   font-size: 0.72rem;
   font-weight: 500;
@@ -63,9 +93,16 @@
 
     > *,
     > .field:nth-child(-n + 3),
-    > .field:nth-child(5),
-    > .field:nth-child(6) {
+    > .field:nth-child(n + 4):nth-child(-n + 7) {
       grid-column: span 1;
     }
+  }
+}
+
+// Phones: same title size as "Welcome Back!" on the sign-in page.
+@media (max-width: 767px) {
+  :host ::ng-deep .auth-page--split app-auth-card .card .card-title {
+    font-size: 2.1rem;
+    margin-bottom: 0.5rem;
   }
 }

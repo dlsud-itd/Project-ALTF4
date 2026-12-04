@@ -55,7 +55,7 @@
         <input
           pInputText
           type="text"
-          placeholder="Search patient, email, ticket..."
+          placeholder="Search patient, email, booking ID..."
           [ngModel]="searchQuery()"
           (ngModelChange)="onSearchChange($event)"
           aria-label="Search appointments"
@@ -133,7 +133,7 @@
             <span class="col-patient">Patient</span>
             <span class="col-affiliation">Affiliation</span>
             <span class="col-date">Date & Time</span>
-            <span class="col-ticket">Ticket</span>
+            <span class="col-ticket">Booking ID</span>
             <span class="col-status">Status</span>
           </div>
 
@@ -160,8 +160,8 @@
                 </div>
 
                 <div class="col-ticket">
-                  @if (appt.ticketNumber) {
-                    <span class="ticket-tag">{{ appt.ticketNumber }}</span>
+                  @if (appt.bookingId || appt.ticketNumber) {
+                    <span class="ticket-tag">{{ appt.bookingId || appt.ticketNumber }}</span>
                   } @else {
                     <span class="muted-dash">—</span>
                   }
@@ -205,8 +205,8 @@
 
                 <div class="card-meta">
                   <span class="affiliation-chip">{{ appt.patient.affiliation }}</span>
-                  @if (appt.ticketNumber) {
-                    <span class="ticket-tag"><i class="pi pi-ticket"></i> Ticket: {{ appt.ticketNumber }}</span>
+                  @if (appt.bookingId || appt.ticketNumber) {
+                    <span class="ticket-tag"><i class="pi pi-ticket"></i> {{ appt.bookingId || appt.ticketNumber }}</span>
                   }
                 </div>
 

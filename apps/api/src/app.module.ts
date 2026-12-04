@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
@@ -9,6 +10,8 @@ import { QueueModule } from './queue/queue.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { AdminModule } from './admin/admin.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { SystemModule } from './system/system.module';
+import { MaintenanceGuard } from './system/maintenance.guard';
 
 @Module({
   imports: [
@@ -25,6 +28,13 @@ import { NotificationsModule } from './notifications/notifications.module';
     AppointmentsModule,
     AdminModule,
     NotificationsModule,
+    SystemModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: MaintenanceGuard,
+    },
   ],
 })
 export class AppModule {}

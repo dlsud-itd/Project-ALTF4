@@ -14,12 +14,14 @@ import { AppointmentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSlotDto } from './dto/create-slot.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
+import { SlotGenerationService } from './slot-generation.service';
 import { SlotsService } from './slots.service';
 
 const mockPrismaService = {
   clinicSlot: {
     findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    createMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     update: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -51,10 +53,13 @@ describe('SlotsService – CRUD', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-11-01T00:00:00.000Z'));
     Object.values(mockPrismaService.clinicSlot).forEach((m) => m.mockReset());
+    // Listing slots first fills in any missing ones for the requested dates.
+    mockPrismaService.clinicSlot.createMany.mockResolvedValue({ count: 0 });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SlotsService,
+        SlotGenerationService,
         { provide: PrismaService, useValue: mockPrismaService },
       ],
     }).compile();
@@ -73,9 +78,9 @@ describe('SlotsService – CRUD', () => {
 
     await expect(service.findSlots('2026-11-12', '2026-11-12')).resolves.toEqual({
       slots: [
-        { id: 1, clinicDate: '2026-11-12', startTime: '10:15', endTime: '10:45', capacity: 2, remainingCapacity: 1, isBookable: true, isExpired: false },
-        { id: 2, clinicDate: '2026-11-12', startTime: '11:00', endTime: '11:30', capacity: 1, remainingCapacity: 0, isBookable: false, isExpired: false },
-        { id: 3, clinicDate: '2026-11-12', startTime: '11:30', endTime: '12:00', capacity: 1, remainingCapacity: 1, isBookable: false, isExpired: false },
+        { id: 1, clinicDate: '2026-11-12', startTime: '10:15', endTime: '10:45', capacity: 2, remainingCapacity: 1, isBookable: true, isExpired: false, isOpen: true },
+        { id: 2, clinicDate: '2026-11-12', startTime: '11:00', endTime: '11:30', capacity: 1, remainingCapacity: 0, isBookable: false, isExpired: false, isOpen: true },
+        { id: 3, clinicDate: '2026-11-12', startTime: '11:30', endTime: '12:00', capacity: 1, remainingCapacity: 1, isBookable: false, isExpired: false, isOpen: false },
       ],
     });
     expect(mockPrismaService.clinicSlot.findMany).toHaveBeenCalledWith(

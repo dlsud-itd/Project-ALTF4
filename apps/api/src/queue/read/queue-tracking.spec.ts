@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { QueueStatus } from '@prisma/client';
 import {
+  completedVisits,
   createQueueTestContext,
   makeEntry,
   now,
@@ -33,7 +34,8 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
       ticket_number: 'A-001',
       status: QueueStatus.WAITING,
       position_in_queue: 1,
-      estimated_wait_minutes: 0,
+      estimated_wait_minutes: null,
+      is_running_late: false,
     });
     expect(result).not.toHaveProperty('firstName');
     expect(result).not.toHaveProperty('lastName');
@@ -58,6 +60,7 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
     expect(result).toHaveProperty('time_remaining_seconds');
     expect(Object.keys(result).sort()).toEqual([
       'estimated_wait_minutes',
+      'is_running_late',
       'position_in_queue',
       'status',
       'ticket_number',
@@ -95,9 +98,14 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
     });
     prisma.queueEntry.count.mockResolvedValue(1);
     prisma.queueEntry.findMany.mockImplementation((...args: unknown[]) => {
-      const query = args[0] as { where: { status: QueueStatus } };
-      if (query.where.status === QueueStatus.WAITING) {
-        return Promise.resolve([firstEntry, myEntry]);
+      const query = args[0] as {
+        where: { status: unknown; queueNumber?: unknown };
+      };
+      if (query.where.queueNumber) {
+        return Promise.resolve([firstEntry]);
+      }
+      if (query.where.status === QueueStatus.COMPLETED) {
+        return Promise.resolve(completedVisits(15));
       }
       return Promise.resolve([]);
     });
@@ -110,6 +118,7 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
       ticket_number: 'A-002',
       position_in_queue: 2,
       estimated_wait_minutes: 15,
+      is_running_late: false,
       status: QueueStatus.WAITING,
       room_number: 'Room 101',
       joined_at: now.toISOString(),

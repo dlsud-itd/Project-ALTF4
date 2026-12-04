@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { QueueController } from './queue.controller';
@@ -8,7 +8,7 @@ import { QueueReadService } from './queue-read.service';
 import { QueueService } from './queue.service';
 
 @Module({
-  imports: [AuthModule, NotificationsModule],
+  imports: [forwardRef(() => AuthModule), NotificationsModule],
   controllers: [QueueController],
   providers: [
     QueueEventsService,

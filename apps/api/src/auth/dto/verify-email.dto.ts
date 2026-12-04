@@ -1,10 +1,18 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, Matches, MaxLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsEmail,
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   PASSWORD_RESET_OTP_LENGTH,
   PASSWORD_RESET_OTP_REGEX,
 } from '../../common/clinic.constants';
+import { OtpDeliveryChannel } from '../otp-delivery.util';
 import { normalizeString } from './normalize-string';
 
 export class ResendVerificationDto {
@@ -18,6 +26,18 @@ export class ResendVerificationDto {
   @IsEmail()
   @MaxLength(254)
   email!: string;
+
+  @ApiPropertyOptional({
+    enum: OtpDeliveryChannel,
+    default: OtpDeliveryChannel.EMAIL,
+    description: 'Preferred delivery channel for the verification code',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    normalizeString(value, (input) => input.trim().toUpperCase()),
+  )
+  @IsEnum(OtpDeliveryChannel)
+  channel?: OtpDeliveryChannel;
 }
 
 export class VerifyEmailDto extends ResendVerificationDto {

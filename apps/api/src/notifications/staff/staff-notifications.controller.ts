@@ -34,7 +34,7 @@ import { StaffNotificationsService } from './staff-notifications.service';
 @ApiTags('Staff Notifications')
 @Controller('staff/notifications')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(AccessRole.STAFF, AccessRole.ADMIN)
+@Roles(AccessRole.STAFF)
 @ApiBearerAuth()
 export class StaffNotificationsController {
   constructor(
@@ -42,13 +42,19 @@ export class StaffNotificationsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: "List the authenticated staff user's notifications" })
+  @ApiOperation({
+    summary: "List the authenticated staff user's notifications",
+  })
   @ApiResponse({ status: 200, type: NotificationsListResponseDto })
   async list(
     @Request() request: { user: AuthenticatedUser },
     @Query() query: ListNotificationsQueryDto,
   ): Promise<NotificationsListResponseDto> {
-    return this.staffNotificationsService.listForStaff(request.user.id, query);
+    return this.staffNotificationsService.listForStaff(
+      request.user.id,
+      query,
+      request.user.role as AccessRole,
+    );
   }
 
   @Get('unread-count')
@@ -59,6 +65,7 @@ export class StaffNotificationsController {
   ): Promise<UnreadCountResponseDto> {
     return this.staffNotificationsService.getUnreadCountForStaff(
       request.user.id,
+      request.user.role as AccessRole,
     );
   }
 
@@ -69,7 +76,10 @@ export class StaffNotificationsController {
   stream(
     @Request() request: { user: AuthenticatedUser },
   ): Observable<MessageEvent> {
-    return this.staffNotificationsService.getStreamForStaff(request.user.id);
+    return this.staffNotificationsService.getStreamForStaff(
+      request.user.id,
+      request.user.role as AccessRole,
+    );
   }
 
   @Patch('read-all')
@@ -82,6 +92,7 @@ export class StaffNotificationsController {
   ): Promise<MarkAllNotificationsReadResponseDto> {
     return this.staffNotificationsService.markAllAsReadForStaff(
       request.user.id,
+      request.user.role as AccessRole,
     );
   }
 
@@ -96,6 +107,22 @@ export class StaffNotificationsController {
     return this.staffNotificationsService.markAsReadForStaff(
       request.user.id,
       notificationId,
+      request.user.role as AccessRole,
+    );
+  }
+
+  @Patch(':id/unread')
+  @ApiOperation({ summary: 'Mark an owned staff notification as unread' })
+  @ApiResponse({ status: 200, type: NotificationResponseDto })
+  @ApiResponse({ status: 404, description: 'Notification not found' })
+  async markAsUnread(
+    @Request() request: { user: AuthenticatedUser },
+    @Param('id', ParseIntPipe) notificationId: number,
+  ): Promise<NotificationResponseDto> {
+    return this.staffNotificationsService.markAsUnreadForStaff(
+      request.user.id,
+      notificationId,
+      request.user.role as AccessRole,
     );
   }
 }

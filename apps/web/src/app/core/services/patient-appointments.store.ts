@@ -3,11 +3,12 @@ import {
   DestroyRef,
   Injectable,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, map, of, Subject, switchMap } from 'rxjs';
+import { catchError, map, of, Subject, switchMap, takeUntil } from 'rxjs';
 import {
   ACTIVE_APPOINTMENT_STATUSES,
   ACTIVE_QUEUE_STATUSES,
@@ -15,6 +16,7 @@ import {
 import { PatientAppointment, ReservedQueueEntry } from '../models';
 import { getErrorMessage } from '../utils';
 import { AppointmentsService } from './appointments.service';
+import { AuthService } from './auth.service';
 
 const LOAD_ERROR_FALLBACK = 'Could not load your appointments.';
 
@@ -82,9 +84,12 @@ export const selectActiveQueueEntries = (
 @Injectable({ providedIn: 'root' })
 export class PatientAppointmentsStore {
   private readonly appointmentsService = inject(AppointmentsService);
+  private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reloadRequests = new Subject<void>();
+  private readonly cancelLoads$ = new Subject<void>();
   private requestInFlight = false;
+  private lastUserId: number | null = this.authService.currentUser()?.id ?? null;
 
   readonly appointments = signal<PatientAppointment[]>([]);
   readonly activeBookingCount = signal<number | null>(null);
@@ -113,6 +118,7 @@ export class PatientAppointmentsStore {
                     : LOAD_ERROR_FALLBACK,
               }),
             ),
+            takeUntil(this.cancelLoads$),
           ),
         ),
         takeUntilDestroyed(this.destroyRef),
@@ -129,6 +135,15 @@ export class PatientAppointmentsStore {
         this.activeBookingCount.set(result.activeBookingCount);
         this.maxActiveBookings.set(result.maxActiveBookings);
       });
+
+    // Clear cached appointments when the signed-in user changes or logs out.
+    effect(() => {
+      const currentUserId = this.authService.currentUser()?.id ?? null;
+      if (currentUserId !== this.lastUserId) {
+        this.lastUserId = currentUserId;
+        this.reset();
+      }
+    });
   }
 
   load(): void {
@@ -144,5 +159,15 @@ export class PatientAppointmentsStore {
     }
     this.requestInFlight = true;
     this.reloadRequests.next();
+  }
+
+  reset(): void {
+    this.cancelLoads$.next();
+    this.requestInFlight = false;
+    this.isLoading.set(false);
+    this.error.set(null);
+    this.appointments.set([]);
+    this.activeBookingCount.set(null);
+    this.maxActiveBookings.set(null);
   }
 }

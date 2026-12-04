@@ -247,8 +247,9 @@ p-message {
     }
   }
 
-  // Affiliation toggle on the register page: teal instead of blue.
-  app-affiliation-selector {
+  // Affiliation & verification channel toggles on auth pages: teal instead of blue.
+  app-affiliation-selector,
+  app-verification-channel-selector {
     --p-togglebutton-checked-background: #e4f2ef;
     --p-togglebutton-hover-background: #f3f6f5;
   }
@@ -345,5 +346,83 @@ p-message {
     margin-top: 6px;
     padding: 1rem 1.25rem;
     font-size: 1.05rem;
+  }
+}
+
+// ---------- Phones: login, register and forgot password ----------
+// Full screen, wavy teal header with the logo, underlined fields.
+@media (max-width: 767px) {
+  // The negative margin cancels the auth layout's 16px padding.
+  .auth-page:has(.auth-aside--compact-mobile) {
+    width: calc(100% + 32px);
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: -16px;
+    grid-template-rows: auto 1fr; // the white form fills the rest of the screen
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .auth-aside--compact-mobile {
+    padding: 2rem 1rem 4rem;
+    // A light teal glass, so the clinic photo shows through.
+    // The white strip under the waves prevents a hairline along the bottom.
+    background:
+      linear-gradient(#ffffff, #ffffff) bottom / 100% 6px no-repeat,
+      linear-gradient(rgb(21 155 154 / 0.2), rgb(4 53 54 / 0.2)) top / 100%
+        calc(100% - 5px) no-repeat;
+
+    // White waves along the bottom edge of the header.
+    &::after {
+      inset: auto 0 -1px;
+      height: 48px;
+      backdrop-filter: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 48' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' fill-opacity='.35' d='M0 22C40 2 85 4 130 18s95 16 135-2 70-14 95-4v34H0z'/%3E%3Cpath fill='%23fff' d='M0 34c45-20 90-14 135-2s90 12 130-4 70-12 95 0v20H0z'/%3E%3C/svg%3E")
+        center / 100% 100% no-repeat;
+    }
+
+    + app-auth-card {
+      // Sits on top of the header's bottom edge, so no hairline can show there.
+      position: relative;
+      z-index: 1;
+      margin-top: -4px;
+      align-items: flex-start; // short forms start under the waves, not mid-screen
+      padding: 2.75rem 1.75rem 2rem;
+    }
+  }
+
+  :host ::ng-deep .auth-aside--compact-mobile .brand {
+    gap: 0.5rem;
+
+    .brand-logo {
+      width: 72px;
+      height: 72px;
+    }
+
+    .brand-name {
+      margin: 0;
+      font-size: 0.95rem;
+    }
+  }
+
+  :host ::ng-deep .auth-page:has(.auth-aside--compact-mobile) .auth-form {
+    input.p-inputtext,
+    .p-password-input {
+      padding-inline: 0 2.25rem; // room on the right for the eye icon
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid #c5d6d5;
+      border-radius: 0;
+      box-shadow: none;
+
+      &:focus {
+        border-bottom: 2px solid $petrol;
+      }
+
+      &:-webkit-autofill {
+        -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+      }
+    }
   }
 }

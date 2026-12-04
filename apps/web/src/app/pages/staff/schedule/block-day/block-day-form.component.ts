@@ -79,7 +79,7 @@ export class BlockDayFormComponent {
     (): number => this.pickedDateSlots().length,
   );
 
-  // Seats already held that day; each one gets a reschedule notification.
+  // Active appointments held that day; each one is cancelled and notified.
   readonly bookedCount = computed((): number =>
     this.pickedDateSlots().reduce(
       (total: number, slot: ClinicSlot) =>

@@ -17,6 +17,7 @@ export const mockPrismaService = {
   },
   dailyQueue: {
     findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     update: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
   },
@@ -25,8 +26,11 @@ export const mockPrismaService = {
   },
   queueEntry: {
     findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     count: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    delete: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
   },
   queueStatusHistory: {
     create: jest.fn<(...args: unknown[]) => Promise<unknown>>(),

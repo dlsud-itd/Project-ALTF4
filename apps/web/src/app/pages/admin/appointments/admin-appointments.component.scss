@@ -241,7 +241,7 @@
 
 .table-header-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.5fr) 90px 115px;
+  grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.5fr) 140px 115px;
   gap: 1.25rem;
   padding: 0.95rem 1.5rem;
   background: #f8fafc;
@@ -261,7 +261,7 @@
 
 .table-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.5fr) 90px 115px;
+  grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.5fr) 140px 115px;
   gap: 1.25rem;
   align-items: center;
   padding: 1rem 1.5rem;

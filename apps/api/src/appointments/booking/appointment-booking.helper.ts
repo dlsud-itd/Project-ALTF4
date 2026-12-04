@@ -1,17 +1,28 @@
 import { ConflictException } from '@nestjs/common';
-import { AppointmentStatus, NotificationType, QueueStatus } from '@prisma/client';
+import {
+  AppointmentStatus,
+  NotificationType,
+  Prisma,
+  QueueStatus,
+} from '@prisma/client';
 import {
   ACTIVE_APPOINTMENT_STATUSES,
   MAX_ACTIVE_BOOKINGS,
 } from '../../common/clinic.constants';
+import { AdminNotificationsService } from '../../notifications/admin/admin-notifications.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { QueueEventsService } from '../../queue/queue-events.service';
 import { CreateAppointmentDto } from '../dto/create-appointment.dto';
 import {
+  APPOINTMENT_ERROR_CODES,
+  DuplicateBookingError,
+  SlotUnavailableError,
+} from '../shared/appointment.errors';
+import {
   isActiveAppointment,
+  lockAndValidateSlotTx,
   notifyBookingEvent,
-  validateTargetSlot,
 } from '../shared/appointment.helpers';
 import { createQueueEntryForAppointmentTx } from './appointment-booking-queue.helper';
 
@@ -20,37 +31,20 @@ export async function bookAppointmentFlow(
     prisma: PrismaService;
     events: QueueEventsService;
     notifications?: NotificationsService;
+    adminNotifications?: AdminNotificationsService;
   },
   patientId: number,
   dto: CreateAppointmentDto,
 ) {
-  const { prisma, events, notifications } = deps;
-  const slot = await prisma.clinicSlot.findUnique({
-    where: { id: dto.slotId },
-    include: {
-      appointments: {
-        where: { status: AppointmentStatus.BOOKED },
-      },
-    },
-  });
+  const { prisma, events, notifications, adminNotifications } = deps;
 
-  validateTargetSlot(slot, patientId);
+  let txResult;
+  try {
+    txResult = await prisma.$transaction(async (tx) => {
+      // Lock the slot row first so concurrent patients serialize on capacity.
+      const slot = await lockAndValidateSlotTx(tx, dto.slotId, patientId);
 
-  const duplicateTime = await prisma.appointment.findFirst({
-    where: {
-      patientId,
-      status: AppointmentStatus.BOOKED,
-      slot: { clinicDate: slot.clinicDate, startTime: slot.startTime },
-    },
-  });
-  if (duplicateTime) {
-    throw new ConflictException(
-      'You already have an appointment booked at this date and time',
-    );
-  }
-
-  const { appointment, queueId, queueEntry, reservedQueueEntry } =
-    await prisma.$transaction(async (tx) => {
+      // Lock the patient row to serialize concurrent bookings by the same patient.
       await tx.$queryRaw`SELECT "id" FROM "app_user" WHERE "id" = ${patientId} FOR UPDATE`;
 
       const activeAppointments = await tx.appointment.findMany({
@@ -69,7 +63,7 @@ export async function bookAppointmentFlow(
       ).length;
       if (activeBookingCount >= MAX_ACTIVE_BOOKINGS) {
         throw new ConflictException({
-          code: 'MAX_ACTIVE_BOOKINGS',
+          code: APPOINTMENT_ERROR_CODES.MAX_ACTIVE_BOOKINGS,
           message: `You have ${activeBookingCount} active bookings out of a maximum of ${MAX_ACTIVE_BOOKINGS}. Complete or cancel an appointment before booking another.`,
         });
       }
@@ -82,7 +76,8 @@ export async function bookAppointmentFlow(
         },
       });
       if (duplicateSlotBooking) {
-        throw new ConflictException(
+        throw new DuplicateBookingError(
+          APPOINTMENT_ERROR_CODES.DUPLICATE_SLOT_BOOKING,
           'You already have an active appointment booked for this slot',
         );
       }
@@ -95,7 +90,8 @@ export async function bookAppointmentFlow(
         },
       });
       if (duplicateTimeBooking) {
-        throw new ConflictException(
+        throw new DuplicateBookingError(
+          APPOINTMENT_ERROR_CODES.DUPLICATE_TIME_BOOKING,
           'You already have an appointment booked at this date and time',
         );
       }
@@ -116,8 +112,20 @@ export async function bookAppointmentFlow(
         reasonForVisit: dto.reasonForVisit,
       });
 
-      return { appointment: createdAppointment, ...queueResult };
+      return { slot, appointment: createdAppointment, ...queueResult };
     });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw new SlotUnavailableError();
+    }
+    throw error;
+  }
+
+  const { slot, appointment, queueId, queueEntry, reservedQueueEntry } =
+    txResult;
 
   events.emit(queueId, 'queue:updated', {
     queueId,
@@ -158,6 +166,41 @@ export async function bookAppointmentFlow(
     patientId,
     true,
   );
+
+  if (
+    adminNotifications &&
+    slot.appointments.length + 1 >= slot.capacity &&
+    prisma.clinicSlot?.findMany
+  ) {
+    try {
+      const daySlots = await prisma.clinicSlot.findMany({
+        where: { clinicDate: slot.clinicDate, isBookable: true },
+        select: {
+          capacity: true,
+          _count: {
+            select: {
+              appointments: { where: { status: AppointmentStatus.BOOKED } },
+            },
+          },
+        },
+      });
+      if (
+        daySlots.length > 0 &&
+        daySlots.every((s) => s._count.appointments >= s.capacity)
+      ) {
+        const dateLabel = slot.clinicDate.toISOString().slice(0, 10);
+        await adminNotifications.notifyActiveAdmins({
+          type: NotificationType.ADMIN_SYSTEM_ALERT,
+          context: {
+            title: 'Daily capacity reached',
+            summary: `All bookable clinic slots on ${dateLabel} have reached full capacity.`,
+          },
+        });
+      }
+    } catch {
+      // Admin alert is non-blocking
+    }
+  }
 
   return {
     message: 'Appointment booked successfully',

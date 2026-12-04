@@ -522,7 +522,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  margin-bottom: 1.15rem;
+  margin-bottom: 0.9rem;
 
   label {
     font-size: 0.86rem;
@@ -583,9 +583,10 @@
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
+  gap: 0.6rem;
+  // Runs edge to edge, like the footer of the confirmation pop-ups.
+  margin: 0.25rem -1.6rem -1.6rem;
+  padding: 0.9rem 1.6rem 1.15rem;
   border-top: 1px solid var(--surface-200, #e2e8f0);
 
   ::ng-deep .p-button {
@@ -792,5 +793,89 @@
 
   .admin-users-page .toolbar-card {
     margin-bottom: 0.75rem;
+  }
+}
+
+// Each heading sits centered over its column's pills, counts and buttons.
+@media (min-width: 961px) {
+  .table-header-row > span:not(.col-user),
+  .table-row > div:not(.col-user) {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+}
+
+// Fixed +63 joined to the number field.
+.phone-input {
+  display: flex;
+
+  input.p-inputtext {
+    flex: 1;
+    min-width: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+}
+
+.phone-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.85rem;
+  border: 1px solid var(--surface-300);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: var(--primary-light);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.password-input {
+  position: relative;
+
+  input.p-inputtext {
+    width: 100%;
+    padding-right: 3rem;
+  }
+}
+
+.password-eye {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+// Room for the whole search hint.
+@media (min-width: 901px) {
+  .toolbar-card .search-box {
+    flex-basis: 20rem;
+  }
+
+  .search-box input {
+    text-overflow: ellipsis;
+  }
+}
+
+.password-note {
+  display: flex;
+  gap: 0.65rem;
+  margin: 0 0 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: var(--primary-light);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-main);
+
+  i {
+    margin-top: 0.15rem;
   }
 }

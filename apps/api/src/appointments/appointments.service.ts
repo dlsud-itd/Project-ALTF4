@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { AccessRole } from '@prisma/client';
+import { AdminNotificationsService } from '../notifications/admin/admin-notifications.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueueEventsService } from '../queue/queue-events.service';
@@ -24,6 +25,7 @@ export class AppointmentsService {
     private readonly events: QueueEventsService,
     private readonly queueLifecycle: QueueLifecycleService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly adminNotifications?: AdminNotificationsService,
   ) {}
 
   async bookAppointment(patientId: number, dto: CreateAppointmentDto) {
@@ -32,6 +34,7 @@ export class AppointmentsService {
         prisma: this.prisma,
         events: this.events,
         notifications: this.notifications,
+        adminNotifications: this.adminNotifications,
       },
       patientId,
       dto,

@@ -1,5 +1,5 @@
 <div class="auth-page auth-page--split">
-  <aside class="auth-aside">
+  <aside class="auth-aside auth-aside--compact-mobile">
     <app-auth-brand />
   </aside>
 
@@ -78,7 +78,7 @@
           type="email"
           pInputText
           formControlName="email"
-          placeholder="you@dlsud.edu.ph or you@gmail.com"
+          placeholder="you@dlsud.edu.ph"
           maxlength="100"
           autocomplete="email"
         />
@@ -86,7 +86,7 @@
           @if (form.controls.email.hasError('required')) {
             <small class="field-error">Email is required.</small>
           } @else if (form.controls.email.hasError('pattern')) {
-            <small class="field-error">Must be a valid &#64;dlsud.edu.ph or &#64;gmail.com email address.</small>
+            <small class="field-error">Must be a valid &#64;dlsud.edu.ph email address.</small>
           } @else if (form.controls.email.hasError('maxlength')) {
             <small class="field-error">Maximum 100 characters allowed.</small>
           }
@@ -95,20 +95,24 @@
 
       <div class="field">
         <label for="phoneNumber">Mobile number</label>
-        <input
-          id="phoneNumber"
-          type="tel"
-          pInputText
-          formControlName="phoneNumber"
-          placeholder="09171234567"
-          maxlength="30"
-          autocomplete="tel"
-        />
+        <div class="phone-input">
+          <span class="phone-prefix" aria-hidden="true">+63</span>
+          <input
+            id="phoneNumber"
+            type="tel"
+            pInputText
+            inputmode="numeric"
+            placeholder="9171234567"
+            autocomplete="tel-national"
+            (input)="onPhoneInput($event)"
+            (blur)="form.controls.phoneNumber.markAsTouched()"
+          />
+        </div>
         @if (showError('phoneNumber')) {
           @if (form.controls.phoneNumber.hasError('required')) {
             <small class="field-error">Mobile number is required.</small>
           } @else if (form.controls.phoneNumber.hasError('phMobile')) {
-            <small class="field-error">Enter a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).</small>
+            <small class="field-error">Enter a 10-digit mobile number starting with 9.</small>
           }
         }
       </div>
@@ -120,15 +124,17 @@
           formControlName="password"
           [feedback]="false"
           [toggleMask]="true"
-          maxlength="100"
+          [maxLength]="64"
         />
         @if (showError('password')) {
           @if (form.controls.password.hasError('required')) {
             <small class="field-error">Password is required.</small>
           } @else if (form.controls.password.hasError('minlength')) {
-            <small class="field-error">Password must be at least 6 characters.</small>
+            <small class="field-error">Password must be at least 8 characters.</small>
           } @else if (form.controls.password.hasError('maxlength')) {
-            <small class="field-error">Maximum 100 characters allowed.</small>
+            <small class="field-error">Maximum 64 characters allowed.</small>
+          } @else if (form.controls.password.hasError('pattern')) {
+            <small class="field-error">{{ missingPasswordMessage(form.controls.password.value) }}</small>
           }
         }
       </div>
@@ -140,7 +146,7 @@
           formControlName="confirmPassword"
           [feedback]="false"
           [toggleMask]="true"
-          maxlength="100"
+          [maxLength]="64"
         />
         @if (showMismatch()) {
           <small class="field-error">Passwords do not match.</small>
@@ -149,7 +155,17 @@
 
       <div class="field">
         <span class="field-label">Affiliation</span>
-        <app-affiliation-selector [control]="form.controls.affiliation" />
+        <app-affiliation-selector
+          [control]="form.controls.affiliation"
+          [options]="affiliationOptions"
+        />
+      </div>
+
+      <div class="field">
+        <span class="field-label">Verify account via</span>
+        <app-verification-channel-selector
+          [control]="form.controls.verificationChannel"
+        />
       </div>
 
       <p-button

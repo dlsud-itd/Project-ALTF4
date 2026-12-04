@@ -1,7 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { findClinicClosedReason } from '../common/clinic-hours';
+import {
+  findClinicClosedReason,
+  findWalkInClosedReason,
+} from '../common/clinic-hours';
 import { CallNextDto } from './dto/call-next.dto';
 import { UpdateEntryStatusDto } from './dto/update-entry-status.dto';
 import { WalkInDto } from './dto/walk-in.dto';
@@ -9,6 +12,10 @@ import { QueueEventsService } from './queue-events.service';
 import { QueueReadService } from './queue-read.service';
 import { QueueLifecycleService } from './queue-lifecycle.service';
 import { QueueWalkInService } from './walk-in/queue-walk-in.service';
+import {
+  assertTodayWalkInCode,
+  getTodayWalkInCode,
+} from './walk-in/walk-in-code.util';
 import { QueueCallService } from './call/queue-call.service';
 import { QueueStatusUpdateService } from './status/queue-status-update.service';
 
@@ -40,6 +47,22 @@ export class QueueService {
 
   async joinWalkIn(queueId: number, dto: WalkInDto) {
     return this.walkIn.joinWalkIn(queueId, dto, this.notifications);
+  }
+
+  getWalkInQr() {
+    return getTodayWalkInCode();
+  }
+
+  async getSelfWalkInInfo(code: string) {
+    const { clinic_date } = assertTodayWalkInCode(code);
+    const closure = await findWalkInClosedReason(this.prisma);
+    return { clinic_date, closed_reason: closure?.message ?? null };
+  }
+
+  async joinSelfWalkIn(code: string, dto: WalkInDto) {
+    assertTodayWalkInCode(code);
+    const queue = await this.queueRead.getOrCreateTodayQueue();
+    return this.walkIn.joinSelfWalkIn(queue.id, dto, this.notifications);
   }
 
   async joinStaffGenerated(queueId: number, dto: WalkInDto) {

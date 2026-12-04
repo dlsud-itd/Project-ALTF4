@@ -1,0 +1,180 @@
+<section class="stat-grid" aria-label="System summary metrics">
+  <article class="panel stat">
+    <span class="stat-icon"><i class="pi pi-users" aria-hidden="true"></i></span>
+    <a class="stat-arrow" routerLink="/admin/users" aria-label="Open users"><i class="pi pi-arrow-up-right" aria-hidden="true"></i></a>
+    <strong>{{ stats().totalUsers }}</strong>
+    <span class="stat-label">Total Users</span>
+    <small>{{ stats().totalPatients }} Patients &bull; {{ stats().totalStaff }} Staff &bull; {{ stats().totalAdmins }} Admins</small>
+  </article>
+  <article class="panel stat">
+    <span class="stat-icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
+    <button type="button" class="stat-arrow" aria-label="Show appointments" (click)="showAppointments.emit()"><i class="pi pi-arrow-up-right" aria-hidden="true"></i></button>
+    <strong>{{ stats().totalAppointments }}</strong>
+    <span class="stat-label">Appointments</span>
+    <small>{{ stats().todayAppointments }} scheduled today</small>
+  </article>
+  <article class="panel stat">
+    <span class="stat-icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
+    <strong>{{ stats().waitingQueueCount }}</strong>
+    <span class="stat-label">Active Queue</span>
+    <small>{{ stats().inConsultationCount }} in consultation</small>
+  </article>
+  <article class="panel stat">
+    <span class="stat-icon"><i class="pi pi-shield" aria-hidden="true"></i></span>
+    <button type="button" class="stat-arrow" aria-label="Show audit logs" (click)="showAudit.emit()"><i class="pi pi-arrow-up-right" aria-hidden="true"></i></button>
+    <strong>{{ stats().totalAuditLogs }}</strong>
+    <span class="stat-label">Audit Events</span>
+    <small>Immutable activity records</small>
+  </article>
+</section>
+
+<div class="board">
+  <section class="panel" aria-labelledby="trend-heading">
+    <header class="panel-head">
+      <h3 id="trend-heading">Monthly Activity</h3>
+      @if (trendView() === 'graph') {
+        <ul class="legend">
+          <li><span class="swatch teal"></span>Appointments</li>
+          <li><span class="swatch amber"></span>New patients</li>
+        </ul>
+      }
+      <select class="range-select" aria-label="Month range" [ngModel]="monthRange()" (ngModelChange)="monthRange.set($event)">
+        @for (count of monthRanges(); track count) {
+          <option [ngValue]="count">Last {{ count }} months</option>
+        }
+      </select>
+      <div class="view-switch" role="group" aria-label="Monthly activity view">
+        <button type="button" [class.active]="trendView() === 'graph'" [attr.aria-pressed]="trendView() === 'graph'" (click)="trendView.set('graph')">Graph</button>
+        <button type="button" [class.active]="trendView() === 'table'" [attr.aria-pressed]="trendView() === 'table'" (click)="trendView.set('table')">Table</button>
+      </div>
+    </header>
+    @if (trendView() === 'graph') {
+      <svg class="plot" [attr.viewBox]="'0 0 ' + chart.width + ' ' + chart.height" role="img" aria-label="Appointments and new patients by month">
+        @for (line of trend().grid; track line.value) {
+          <line class="gridline" [attr.x1]="chart.left" [attr.x2]="chart.width - chart.right" [attr.y1]="line.y" [attr.y2]="line.y" />
+          <text class="tick" text-anchor="end" [attr.x]="chart.left - 8" [attr.y]="line.y + 4">{{ line.value }}</text>
+        }
+        <path class="area" [attr.d]="trend().area" />
+        <path class="line teal" [attr.d]="trend().visits" />
+        <path class="line amber" [attr.d]="trend().patients" />
+        @for (point of trend().points; track point.fullLabel) {
+          <g class="hit">
+            <title>{{ point.fullLabel }}: {{ point.visits }} appointments, {{ point.newPatients }} new patients</title>
+            <rect [attr.x]="point.x - 14" [attr.y]="chart.top" width="28" [attr.height]="baseline - chart.top" />
+            <circle class="dot teal" r="4" [attr.cx]="point.x" [attr.cy]="point.visitsY" />
+            <circle class="dot amber" r="4" [attr.cx]="point.x" [attr.cy]="point.patientsY" />
+          </g>
+          <text class="tick" text-anchor="middle" [attr.x]="point.x" [attr.y]="chart.height - 6">{{ point.short }}</text>
+        }
+      </svg>
+    } @else {
+      <div class="data-box">
+        <table>
+          <thead><tr><th scope="col">Month</th><th scope="col">Appointments</th><th scope="col">New patients</th></tr></thead>
+          <tbody>
+            @for (point of months(); track point.fullLabel) {
+              <tr><td>{{ point.fullLabel }}</td><td [class.zero]="!point.visits">{{ point.visits }}</td><td [class.zero]="!point.newPatients">{{ point.newPatients }}</td></tr>
+            }
+          </tbody>
+          <tfoot><tr><th scope="row">Total</th><td>{{ monthTotal('visits') }}</td><td>{{ monthTotal('newPatients') }}</td></tr></tfoot>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="panel panel--status" aria-labelledby="status-heading">
+    <header class="panel-head"><h3 id="status-heading">Appointment Status</h3><span class="panel-note">All time &bull; {{ donut().total }} total</span></header>
+    <div class="donut">
+      <svg viewBox="0 0 42 42" aria-hidden="true">
+        <circle class="donut-track" cx="21" cy="21" [attr.r]="radius" />
+        @for (slice of donut().slices; track slice.status) {
+          @if (slice.length > 0) {
+            <circle class="donut-slice" cx="21" cy="21" [attr.r]="radius" [attr.stroke]="slice.color" [attr.stroke-dasharray]="slice.length + ' ' + (100 - slice.length)" [attr.stroke-dashoffset]="slice.offset">
+              <title>{{ slice.label }}: {{ slice.count }} ({{ slice.percent }}%)</title>
+            </circle>
+          }
+        }
+      </svg>
+      <div class="donut-center"><span>Completed</span><strong>{{ donut().completed }}%</strong></div>
+    </div>
+    <ul class="status-list">
+      @for (slice of donut().slices; track slice.status) {
+        <li>
+          <i class="pi {{ slice.icon }}" [style.color]="slice.color" aria-hidden="true"></i>
+          <span>{{ slice.label }}</span>
+          <strong>{{ slice.count }}</strong>
+          <small>{{ slice.percent }}%</small>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="recent-heading">
+    <header class="panel-head">
+      <h3 id="recent-heading">Recently Booked</h3>
+      <button type="button" class="see-all" (click)="showAppointments.emit()">See all</button>
+    </header>
+    <div class="table-scroll recent-table">
+      <table>
+        <thead><tr><th scope="col">Patient</th><th scope="col">Date</th><th scope="col">Booking ID</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          @for (appt of recent(); track appt.id) {
+            <tr>
+              <td><span class="person"><span class="avatar" aria-hidden="true">{{ initial(appt.patient.fullName) }}</span>{{ appt.patient.fullName }}</span></td>
+              <td class="nowrap">{{ appt.slot.clinicDate.slice(0, 10) | date: 'MMM d, y' }}</td>
+              <td><span class="id-chip">{{ appt.bookingId || appt.ticketNumber || '—' }}</span></td>
+              <td><p-tag [value]="statusLabel(appt.status)" [severity]="statusSeverity(appt.status)" /></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4">No appointments yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel panel--week" aria-labelledby="week-heading">
+    <header class="panel-head">
+      <h3 id="week-heading">This Week</h3>
+      @if (weekView() === 'graph') {
+        <ul class="legend">
+          <li><span class="swatch teal"></span>Scheduled</li>
+          <li><span class="swatch amber"></span>Completed</li>
+        </ul>
+      }
+      <div class="view-switch" role="group" aria-label="This week view">
+        <button type="button" [class.active]="weekView() === 'graph'" [attr.aria-pressed]="weekView() === 'graph'" (click)="weekView.set('graph')">Graph</button>
+        <button type="button" [class.active]="weekView() === 'table'" [attr.aria-pressed]="weekView() === 'table'" (click)="weekView.set('table')">Table</button>
+      </div>
+    </header>
+    @if (weekView() === 'graph') {
+      <svg class="plot plot--week" [attr.viewBox]="'0 0 ' + weekChart.width + ' ' + weekChart.height" role="img" aria-label="Scheduled and completed appointments this week">
+        @for (line of weekBars().grid; track line.value) {
+          <line class="gridline" [attr.x1]="chart.left" [attr.x2]="chart.width - chart.right" [attr.y1]="line.y" [attr.y2]="line.y" />
+          <text class="tick" text-anchor="end" [attr.x]="chart.left - 8" [attr.y]="line.y + 4">{{ line.value }}</text>
+        }
+        @for (day of weekBars().days; track day.label) {
+          <g class="hit">
+            <title>{{ day.label }}: {{ day.scheduled }} scheduled, {{ day.completed }} completed</title>
+            <rect [attr.x]="day.center - weekBars().width - 4" [attr.y]="chart.top" [attr.width]="weekBars().width * 2 + 8" [attr.height]="weekBaseline - weekChart.top" />
+            <rect class="bar teal" rx="3" [attr.x]="day.scheduledBar.x" [attr.y]="day.scheduledBar.y" [attr.width]="weekBars().width" [attr.height]="day.scheduledBar.height" />
+            <rect class="bar amber" rx="3" [attr.x]="day.completedBar.x" [attr.y]="day.completedBar.y" [attr.width]="weekBars().width" [attr.height]="day.completedBar.height" />
+          </g>
+          <text class="tick" text-anchor="middle" [attr.x]="day.center" [attr.y]="weekChart.height - 6">{{ day.label }}</text>
+        }
+      </svg>
+    } @else {
+      <div class="data-box">
+        <table>
+          <thead><tr><th scope="col">Day</th><th scope="col">Scheduled</th><th scope="col">Completed</th></tr></thead>
+          <tbody>
+            @for (day of week(); track day.label) {
+              <tr><td>{{ day.label }}</td><td [class.zero]="!day.scheduled">{{ day.scheduled }}</td><td [class.zero]="!day.completed">{{ day.completed }}</td></tr>
+            }
+          </tbody>
+          <tfoot><tr><th scope="row">Total</th><td>{{ weekTotal('scheduled') }}</td><td>{{ weekTotal('completed') }}</td></tr></tfoot>
+        </table>
+      </div>
+    }
+  </section>
+</div>

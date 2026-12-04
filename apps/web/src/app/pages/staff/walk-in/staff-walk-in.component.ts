@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -15,13 +16,23 @@ import {
   Validators,
 } from '@angular/forms';
 import { Button } from 'primeng/button';
-import { QueueService, AppConfirmService } from '@core/services';
+import {
+  QueueService,
+  AppConfirmService,
+  MaintenanceService,
+} from '@core/services';
+import {
+  clinicOpeningMessage,
+  CLINIC_OPENING_TIME,
+} from '@core/config/clinic.constants';
 import { QueueStatus, WalkInRequest, WalkInResponse } from '@core/models';
 import {
   normalizePhMobile,
   phMobileValidator,
   requiredTextValidator,
+  toPhLocalDigits,
 } from '@core/utils';
+import { WalkInQrComponent } from './walk-in-qr/walk-in-qr.component';
 
 const NAME_PATTERN = /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u;
 const NAME_MIN_LENGTH = 2;
@@ -41,13 +52,14 @@ type IssuedWalkInTicket = {
 @Component({
   selector: 'app-staff-walk-in',
   standalone: true,
-  imports: [Button, DatePipe, ReactiveFormsModule],
+  imports: [Button, DatePipe, ReactiveFormsModule, WalkInQrComponent],
   templateUrl: './staff-walk-in.component.html',
   styleUrl: './staff-walk-in.component.scss',
 })
 export class StaffWalkInComponent implements OnInit {
   readonly QueueStatus = QueueStatus;
   private readonly queueService = inject(QueueService);
+  private readonly maintenanceService = inject(MaintenanceService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder);
   private readonly confirmService = inject(AppConfirmService);
@@ -76,14 +88,27 @@ export class StaffWalkInComponent implements OnInit {
       '',
       [Validators.required, phMobileValidator, Validators.maxLength(30)],
     ],
+    email: ['', [Validators.email, Validators.maxLength(255)]],
     reasonForVisit: [
       '',
       [requiredTextValidator, Validators.maxLength(REASON_MAX_LENGTH)],
     ],
   });
 
+  // The default applies until the saved clinic hours arrive.
+  private readonly openingTime = signal(CLINIC_OPENING_TIME);
+  readonly isBeforeOpening = signal(this.checkBeforeOpening());
+  readonly clinicOpeningMessage = computed(() =>
+    clinicOpeningMessage(this.openingTime()),
+  );
+
   ngOnInit(): void {
     this.loadQueue();
+    this.loadOpeningTime();
+    const timer = setInterval(() => {
+      this.isBeforeOpening.set(this.checkBeforeOpening());
+    }, 30_000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
   loadQueue(): void {
@@ -105,7 +130,24 @@ export class StaffWalkInComponent implements OnInit {
       });
   }
 
+  // The field shows a fixed +63, so it takes only the 10 digits that follow.
+  onPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digits = toPhLocalDigits(input.value);
+    input.value = digits;
+
+    const control = this.walkInForm.controls.phoneNumber;
+    control.setValue(digits ? `+63${digits}` : '');
+    control.markAsDirty();
+  }
+
   onGenerateQueueNumber(): void {
+    if (this.checkBeforeOpening()) {
+      this.isBeforeOpening.set(true);
+      this.walkInError.set(this.clinicOpeningMessage());
+      return;
+    }
+
     if (this.walkInForm.invalid) {
       this.walkInForm.markAllAsTouched();
       return;
@@ -117,9 +159,11 @@ export class StaffWalkInComponent implements OnInit {
     }
 
     const formValue = this.walkInForm.getRawValue();
+    const trimmedEmail = formValue.email.trim().toLowerCase();
     const payload: WalkInRequest = {
       name: formValue.name.trim().replace(/\s+/g, ' '),
       phoneNumber: normalizePhMobile(formValue.phoneNumber),
+      ...(trimmedEmail ? { email: trimmedEmail } : {}),
       reasonForVisit: formValue.reasonForVisit.trim(),
     };
 
@@ -130,6 +174,31 @@ export class StaffWalkInComponent implements OnInit {
       rejectLabel: 'Review',
       accept: () => this.executeGenerateTicket(queueId, payload),
     });
+  }
+
+  private checkBeforeOpening(): boolean {
+    const manilaTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Manila',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+    return manilaTime < this.openingTime();
+  }
+
+  private loadOpeningTime(): void {
+    this.maintenanceService
+      .getClinicHours()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (hours): void => {
+          if (hours?.openingTime) {
+            this.openingTime.set(hours.openingTime);
+            this.isBeforeOpening.set(this.checkBeforeOpening());
+          }
+        },
+        error: (): void => undefined,
+      });
   }
 
   private executeGenerateTicket(queueId: number, payload: WalkInRequest): void {

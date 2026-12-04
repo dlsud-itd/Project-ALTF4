@@ -66,8 +66,11 @@ describe('QueueService – lifecycle transitions & grace expiration', () => {
       status: QueueStatus.COMPLETED,
       completedAt: now,
     });
+    prisma.queueEntry.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([waiting])
+      .mockResolvedValue([]);
     prisma.queueEntry.findFirst
-      .mockResolvedValueOnce(waiting)
       .mockResolvedValueOnce(called)
       .mockResolvedValueOnce(consulting);
     tx.queueEntry.findFirst

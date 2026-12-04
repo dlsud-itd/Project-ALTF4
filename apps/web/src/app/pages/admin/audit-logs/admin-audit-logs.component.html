@@ -41,6 +41,37 @@
     </div>
 
     <div class="controls-group">
+      <!-- Date Range -->
+      <div class="date-range" role="group" aria-label="Filter by date">
+        <label class="date-field">
+          <span>From</span>
+          <input
+            #fromInput
+            type="date"
+            [max]="dateTo()"
+            [ngModel]="dateFrom()"
+            (ngModelChange)="setDateRange($event, dateTo())"
+            (click)="openCalendar(fromInput)"
+          />
+        </label>
+        <label class="date-field">
+          <span>To</span>
+          <input
+            #toInput
+            type="date"
+            [min]="dateFrom()"
+            [ngModel]="dateTo()"
+            (ngModelChange)="setDateRange(dateFrom(), $event)"
+            (click)="openCalendar(toInput)"
+          />
+        </label>
+        @if (dateFrom() || dateTo()) {
+          <button type="button" class="date-reset" (click)="setDateRange('', '')">
+            Reset
+          </button>
+        }
+      </div>
+
       <!-- Search Box -->
       <div class="search-box">
         <i class="pi pi-search search-icon" aria-hidden="true"></i>
@@ -87,7 +118,7 @@
         <app-empty-state
           icon="pi-shield"
           title="No audit entries found"
-          [message]="searchQuery() ? 'No events match your search query.' : 'Audit logs will appear as administrative or clinic actions take place.'"
+          [message]="searchQuery() || dateFrom() || dateTo() ? 'No events match your search or dates.' : 'Audit logs will appear as administrative or clinic actions take place.'"
         />
       </div>
     } @else {

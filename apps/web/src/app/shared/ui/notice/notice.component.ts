@@ -1,4 +1,6 @@
-import { Component, input, output } from '@angular/core';
+import { Component, effect, input, output } from '@angular/core';
+
+const AUTO_DISMISS_MS = 5000;
 
 export enum NoticeVariant {
   INFO = 'info',
@@ -23,6 +25,15 @@ export class NoticeComponent {
   readonly dismiss = output<void>();
 
   readonly NoticeVariant = NoticeVariant;
+
+  constructor() {
+    // Each new message closes itself; a replaced or closed one drops its timer.
+    effect((onCleanup) => {
+      if (this.message() === null) return;
+      const timer = setTimeout(() => this.onDismiss(), AUTO_DISMISS_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
 
   onDismiss(): void {
     this.dismiss.emit();

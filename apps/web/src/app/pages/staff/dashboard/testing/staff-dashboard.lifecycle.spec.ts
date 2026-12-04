@@ -17,65 +17,15 @@ describe('StaffDashboardComponent queue lifecycle actions', () => {
     ({ component, fixture } = await setupStaffDashboard());
   });
 
-  it('shows no-show and cancel controls only for an active called ticket', () => {
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
-      'Mark as No-show',
-    );
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
-      'Cancel ticket',
-    );
-
+  it('shows the cancel control for a called ticket, with no manual no-show button', () => {
     component.dashboard.currentTicket.update((ticket) =>
       ticket ? { ...ticket, status: QueueStatus.CALLED } : null,
     );
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Mark as No-show',
-    );
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Cancel',
-    );
-  });
+    const text = (fixture.nativeElement as HTMLElement).textContent;
 
-  it('closes the no-show dialog on success, clears notes, and shows a notice', () => {
-    const queueService = TestBed.inject(QueueService);
-    (queueService.getStaffQueueStatus as jasmine.Spy).and.returnValue(
-      of({
-        queue_id: 1,
-        clinic_date: '2026-11-06',
-        is_active: true,
-        currently_serving: null,
-        total_waiting: 1,
-        waiting_tickets: [],
-        total_completed_today: 0,
-        total_no_shows_today: 1,
-        grace_period_ms: 180_000,
-        newly_no_show_ticket_numbers: [],
-        avg_wait_time_minutes: 0,
-        server_time: new Date().toISOString(),
-        last_updated: new Date().toISOString(),
-      }),
-    );
-    component.dashboard.currentTicket.update((ticket) =>
-      ticket ? { ...ticket, status: QueueStatus.CALLED } : null,
-    );
-    component.dashboard.completeNotes.setValue('previous notes');
-    component.dashboard.onMarkNoShow();
-    expect(component.dashboard.isStatusDialogOpen()).toBeTrue();
-    expect(spyOnQueueUpdate()).not.toHaveBeenCalled();
-
-    component.dashboard.onConfirmStatusAction();
-
-    expect(spyOnQueueUpdate()).toHaveBeenCalledWith(1, 42, {
-      status: QueueStatus.NO_SHOW,
-    });
-    expect(component.dashboard.isStatusDialogOpen()).toBeFalse();
-    expect(component.dashboard.completeNotes.value).toBe('');
-    expect(component.dashboard.notice()?.message).toBe(
-      'A-105 was marked as no-show.',
-    );
-    expect(component.dashboard.noShowCount()).toBe(1);
+    expect(text).not.toContain('Mark as No-show');
+    expect(text).toContain('Cancel');
   });
 
   it('closes the cancel dialog on success and shows a notice', () => {
@@ -91,25 +41,6 @@ describe('StaffDashboardComponent queue lifecycle actions', () => {
     });
     expect(component.dashboard.isStatusDialogOpen()).toBeFalse();
     expect(component.dashboard.notice()?.message).toBe('A-105 was cancelled.');
-  });
-
-  it('keeps the no-show dialog open with a friendly error on failure', () => {
-    spyOnQueueUpdate().and.returnValue(
-      throwError(() =>
-        conflictError('INVALID_TRANSITION', 'The status has changed.'),
-      ),
-    );
-    component.dashboard.currentTicket.update((ticket) =>
-      ticket ? { ...ticket, status: QueueStatus.CALLED } : null,
-    );
-    component.dashboard.onMarkNoShow();
-    component.dashboard.onConfirmStatusAction();
-    fixture.detectChanges();
-
-    expect(component.dashboard.isStatusDialogOpen()).toBeTrue();
-    expect(component.dashboard.statusDialogError()).toBe(
-      "This ticket's status has changed. Refresh the queue and try again.",
-    );
   });
 
   it('keeps the cancel dialog open with an error when the request fails', () => {

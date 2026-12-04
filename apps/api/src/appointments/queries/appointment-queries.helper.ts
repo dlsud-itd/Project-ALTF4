@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { AccessRole, QueueStatus } from '@prisma/client';
+import { AccessRole, AppointmentStatus, QueueStatus } from '@prisma/client';
 import {
   ACTIVE_QUEUE_STATUSES,
   DEFAULT_SERVICE_DURATION_MINUTES,
@@ -10,8 +10,12 @@ import {
   estimateQueueWaitMinutes,
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
+import { entriesAheadFilter } from '../../common/queue-ahead.util';
 import { PrismaService } from '../../prisma/prisma.service';
-import { isActiveAppointment } from '../shared/appointment.helpers';
+import {
+  computeAppointmentDisplayStatus,
+  isActiveAppointment,
+} from '../shared/appointment.helpers';
 
 export async function findAppointmentsFlow(
   prisma: PrismaService,
@@ -26,6 +30,7 @@ export async function findAppointmentsFlow(
       status: true,
       createdAt: true,
       archived: true,
+      bookingId: true,
       patient: {
         select: {
           id: true,
@@ -43,16 +48,15 @@ export async function findAppointmentsFlow(
           isBookable: true,
         },
       },
+      // Every status is loaded so finished bookings keep their ticket number.
       queueEntries: {
-        where: {
-          status: { in: [...ACTIVE_QUEUE_STATUSES] },
-        },
         orderBy: [{ queueNumber: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
           ticketNumber: true,
           queueNumber: true,
           status: true,
+          completedAt: true,
           dailyQueueId: true,
           roomNumber: true,
           dailyQueue: {
@@ -70,9 +74,32 @@ export async function findAppointmentsFlow(
   });
   const now = new Date();
 
+  const seenSingleCapacitySlots = new Set<number>();
+  const visibleAppointments =
+    role === AccessRole.PATIENT
+      ? appointments
+      : appointments.filter((appt) => {
+          if (
+            appt.status !== AppointmentStatus.BOOKED ||
+            appt.slot.capacity > 1
+          ) {
+            return true;
+          }
+          if (seenSingleCapacitySlots.has(appt.slot.id)) {
+            return false;
+          }
+          seenSingleCapacitySlots.add(appt.slot.id);
+          return true;
+        });
+
+  const isActiveEntry = (entry: { status: QueueStatus }): boolean =>
+    (ACTIVE_QUEUE_STATUSES as readonly QueueStatus[]).includes(entry.status);
+
   const activeQueueIds = new Set(
-    appointments.flatMap((appointment) =>
-      appointment.queueEntries.map((entry) => entry.dailyQueueId),
+    visibleAppointments.flatMap((appointment) =>
+      appointment.queueEntries
+        .filter(isActiveEntry)
+        .map((entry) => entry.dailyQueueId),
     ),
   );
   const completedTicketsByQueue = new Map<
@@ -93,9 +120,13 @@ export async function findAppointmentsFlow(
   );
 
   const formattedAppointments = await Promise.all(
-    appointments.map(async (appt) => {
+    visibleAppointments.map(async (appt) => {
       const isPast = isSlotPast(appt.slot.clinicDate, appt.slot.endTime, now);
-      const activeEntries = isPast ? [] : appt.queueEntries;
+      const activeEntries = isPast
+        ? []
+        : appt.queueEntries.filter(isActiveEntry);
+      // The newest entry holds the booking's ticket, active or not.
+      const latestEntry = [...appt.queueEntries].sort((a, b) => b.id - a.id)[0];
       const reservedQueueEntries = await Promise.all(
         activeEntries.map(async (activeEntry) => {
           const ticketsAhead = await prisma.queueEntry.count({
@@ -103,6 +134,7 @@ export async function findAppointmentsFlow(
               dailyQueueId: activeEntry.dailyQueueId,
               status: { in: [...ACTIVE_QUEUE_STATUSES] },
               queueNumber: { lt: activeEntry.queueNumber },
+              ...entriesAheadFilter(appt.slot, now),
             },
           });
           const fallbackMinutes =
@@ -129,11 +161,19 @@ export async function findAppointmentsFlow(
       return {
         id: appt.id,
         status: appt.status,
+        displayStatus: computeAppointmentDisplayStatus(
+          appt.status,
+          appt.slot,
+          latestEntry?.completedAt ?? null,
+          now,
+        ),
         createdAt: appt.createdAt,
         archived: appt.archived,
+        bookingId: appt.bookingId,
         patient: appt.patient,
         reservedQueueEntry: reservedQueueEntries[0] ?? null,
         reservedQueueEntries,
+        ticketNumber: latestEntry?.ticketNumber ?? null,
         slot: {
           id: appt.slot.id,
           clinicDate: appt.slot.clinicDate.toISOString().slice(0, 10),
@@ -190,6 +230,11 @@ export async function findAppointmentFlow(
           isBookable: true,
         },
       },
+      queueEntries: {
+        orderBy: { id: 'desc' },
+        take: 1,
+        select: { completedAt: true },
+      },
     },
   });
 
@@ -209,6 +254,11 @@ export async function findAppointmentFlow(
     appointment: {
       id: appointment.id,
       status: appointment.status,
+      displayStatus: computeAppointmentDisplayStatus(
+        appointment.status,
+        appointment.slot,
+        appointment.queueEntries[0]?.completedAt ?? null,
+      ),
       createdAt: appointment.createdAt,
       patient: appointment.patient,
       slot: {

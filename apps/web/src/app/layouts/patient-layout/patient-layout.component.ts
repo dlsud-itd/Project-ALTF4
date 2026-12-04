@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   HostListener,
   inject,
@@ -43,10 +44,10 @@ const BOOKING_HISTORY_TITLE = 'Booking History';
 const BOOKING_HISTORY_SUBTITLE =
   'View and manage your appointments and past consultations';
 const QUEUE_TITLE = 'Your Queue';
-const PROFILE_ROUTE = '/patient/profile';
-const PROFILE_TITLE = 'User Profile';
-const PROFILE_SUBTITLE =
-  'Manage your university health identification and account preferences';
+const SETTINGS_ROUTE = '/patient/settings';
+const SETTINGS_TITLE = 'Settings';
+const SETTINGS_SUBTITLE =
+  'Manage your display name, notifications, and account security';
 const NOTIFICATIONS_ROUTE = '/patient/notifications';
 const NOTIFICATIONS_TITLE = 'Notifications';
 const NOTIFICATIONS_SUBTITLE = 'Updates about your queue and appointments';
@@ -69,6 +70,7 @@ export class PatientLayoutComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly notificationsStore = inject(PatientNotificationsStore);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly patientName = computed(
@@ -123,8 +125,8 @@ export class PatientLayoutComponent implements OnInit {
     if (url.startsWith(QUEUE_ROUTE)) {
       return { title: QUEUE_TITLE, subtitle: '' };
     }
-    if (url.startsWith(PROFILE_ROUTE)) {
-      return { title: PROFILE_TITLE, subtitle: PROFILE_SUBTITLE };
+    if (url.startsWith(SETTINGS_ROUTE)) {
+      return { title: SETTINGS_TITLE, subtitle: SETTINGS_SUBTITLE };
     }
     if (url.startsWith(NOTIFICATIONS_ROUTE)) {
       return { title: NOTIFICATIONS_TITLE, subtitle: NOTIFICATIONS_SUBTITLE };
@@ -150,6 +152,9 @@ export class PatientLayoutComponent implements OnInit {
   ngOnInit(): void {
     this.notificationsStore.load();
     this.notificationsStore.connectLiveUpdates();
+    this.destroyRef.onDestroy(() =>
+      this.notificationsStore.disconnectLiveUpdates(),
+    );
   }
 
   toggleMobileMenu(): void {
@@ -185,6 +190,10 @@ export class PatientLayoutComponent implements OnInit {
 
   markNotificationRead(id: number): void {
     this.notificationsStore.markAsRead(id);
+  }
+
+  markNotificationUnread(id: number): void {
+    this.notificationsStore.markAsUnread(id);
   }
 
   markAllNotificationsRead(): void {

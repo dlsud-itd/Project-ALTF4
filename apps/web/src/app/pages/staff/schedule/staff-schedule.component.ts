@@ -11,10 +11,13 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ConfirmationService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { ConfirmDialog } from 'primeng/confirmdialog';
+import { DatePicker } from 'primeng/datepicker';
+import { Dialog } from 'primeng/dialog';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
 import {
@@ -23,18 +26,26 @@ import {
   SlotFormValue,
   SlotsResponse,
   SlotStatus,
+  ClinicHours,
 } from '@core/models';
-import { SlotsService } from '@core/services';
+import {
+  SlotsService,
+  MaintenanceService,
+} from '@core/services';
 import { StaffLayoutComponent } from '../../../layouts/staff-layout/staff-layout.component';
 import {
   formatTime12h,
   formatTimeRange,
   getErrorMessage,
+  getHolidayDates,
   getHolidayName,
   getSlotStatus,
   latestScheduleDate,
   toDateParam,
   toTimeParam,
+  DEFAULT_CLINIC_HOURS,
+  buildDaySlots,
+  describeClinicHours,
 } from '@core/utils';
 import {
   EmptyStateComponent,
@@ -65,16 +76,9 @@ const BOOKED_SLOT_DELETE_ERROR =
 // How long the floating slot error stays on screen.
 const ERROR_DISMISS_MS = 5000;
 
-// Add day mirrors the API's default schedule (slot-generation.service.ts):
-// half-hour slots from 08:00 to 17:00, skipping the 12:00 lunch hour.
-const DAY_SLOT_HOURS: readonly number[] = [8, 9, 10, 11, 13, 14, 15, 16];
+const HOURS_ERROR_FALLBACK = 'Could not load the clinic hours.';
+// Seats per slot when a whole day is added.
 const DAY_SLOT_CAPACITY = 1;
-const toHourTime = (hour: number, minutes: number): string =>
-  `${String(hour).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-const DEFAULT_DAY_SLOTS = DAY_SLOT_HOURS.flatMap((hour) => [
-  { startTime: toHourTime(hour, 0), endTime: toHourTime(hour, 30) },
-  { startTime: toHourTime(hour, 30), endTime: toHourTime(hour + 1, 0) },
-]);
 
 type TagSeverity = 'success' | 'warn' | 'secondary';
 type SlotFilter = 'ALL' | 'open' | 'full' | 'closed' | 'expired';
@@ -89,6 +93,7 @@ interface CalendarDay {
   isBeyondLimit: boolean;
   holiday: string | null;
   isToday: boolean;
+  isWeekend: boolean;
   slotCount: number;
   label: string;
   tone: SlotStatus | 'none';
@@ -134,6 +139,9 @@ const STATUS_SEVERITIES: Record<SlotStatus, TagSeverity> = {
     LoadingSkeletonComponent,
     SlotFormComponent,
     BlockDayFormComponent,
+    DatePicker,
+    Dialog,
+    FormsModule,
   ],
   providers: [ConfirmationService],
   templateUrl: './staff-schedule.component.html',
@@ -150,10 +158,11 @@ export class StaffScheduleComponent implements OnInit {
   private readonly layout = inject(StaffLayoutComponent, { optional: true });
 
   constructor() {
-    // The sidebar makes room for the whole Calendar view.
+    // The sidebar makes room only while a calendar date's panel is open.
     effect(() => {
-      const isCalendar: boolean = this.view() === 'calendar';
-      untracked(() => this.layout?.setSidePanelOpen(isCalendar));
+      const isDayOpen: boolean =
+        this.view() === 'calendar' && this.selectedDate() !== null;
+      untracked(() => this.layout?.setSidePanelOpen(isDayOpen));
     });
     this.destroyRef.onDestroy(() => this.layout?.setSidePanelOpen(false));
 
@@ -224,6 +233,15 @@ export class StaffScheduleComponent implements OnInit {
       });
   }
 
+  private readonly maintenance = inject(MaintenanceService);
+  // The admin's clinic hours, refreshed whenever slots are about to be made.
+  readonly clinicHours = signal<ClinicHours>(DEFAULT_CLINIC_HOURS);
+
+  readonly viewOptions: readonly { value: ScheduleView; label: string }[] = [
+    { value: 'calendar', label: 'Calendar' },
+    { value: 'day', label: 'By day' },
+    { value: 'slot', label: 'By slot' },
+  ];
   readonly slots = signal<ClinicSlot[]>([]);
   readonly statusFilter = signal<SlotFilter>('ALL');
   readonly filteredSlots = computed(() => this.sortAndFilter(this.slots()));
@@ -235,8 +253,8 @@ export class StaffScheduleComponent implements OnInit {
   private readonly filteredCalendarSlots = computed(() =>
     this.sortAndFilter(this.calendarSlots()),
   );
-  // The page always opens on By day.
-  readonly view = signal<ScheduleView>('day');
+  // The page always opens on the Calendar.
+  readonly view = signal<ScheduleView>('calendar');
   // Days the user has opened or closed, keyed by date.
   private readonly dayToggles = signal<Record<string, boolean>>({});
   readonly slotGroups = computed<SlotGroup[]>(() => {
@@ -290,6 +308,7 @@ export class StaffScheduleComponent implements OnInit {
     return Array.from({ length: cellCount }, (_, index): CalendarDay => {
       const day = new Date(year, monthIndex, index - leadingDays + 1);
       const date: string = toDateParam(day);
+      const dayOfWeek = day.getDay();
       const daySlots = this.filteredCalendarSlots().filter(
         (slot) => slot.clinicDate === date,
       );
@@ -301,6 +320,7 @@ export class StaffScheduleComponent implements OnInit {
         isBeyondLimit: date > toDateParam(latestScheduleDate()),
         holiday: getHolidayName(date),
         isToday: date === today,
+        isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
         slotCount: daySlots.length,
         ...this.describeCalendarDay(daySlots),
       };
@@ -363,14 +383,6 @@ export class StaffScheduleComponent implements OnInit {
       return;
     }
     this.setStatusFilter(target.value);
-  }
-
-  onViewChange(event: Event): void {
-    const target = event.target;
-    if (!(target instanceof HTMLSelectElement)) {
-      return;
-    }
-    this.setView(this.toScheduleView(target.value));
   }
 
   setView(view: ScheduleView): void {
@@ -533,6 +545,58 @@ export class StaffScheduleComponent implements OnInit {
       this.dayError.set(`The clinic is closed for ${holiday}.`);
       return;
     }
+    if (!value.isBlocked) {
+      this.executeDayBlock(value);
+      return;
+    }
+
+    // Re-read the day first: bookings made since the page loaded would
+    // otherwise be cancelled without appearing in the warning.
+    this.slotsService
+      .getSlots(value.clinicDate, value.clinicDate)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response: SlotsResponse): void =>
+          this.confirmDayBlock(value, response.slots),
+        error: (error: HttpErrorResponse): void => {
+          this.dayError.set(getErrorMessage(error, BLOCK_ERROR_FALLBACK));
+        },
+      });
+  }
+
+  private confirmDayBlock(
+    value: BlockDayValue,
+    daySlots: readonly ClinicSlot[],
+  ): void {
+    const activeSlots = daySlots.filter(
+      (slot: ClinicSlot) => !slot.isExpired,
+    );
+    const day: string = this.formatDisplayDate(value.clinicDate);
+    const booked: number = activeSlots.reduce(
+      (total, slot) => total + (slot.capacity - slot.remainingCapacity),
+      0,
+    );
+    const count = `${activeSlots.length} ${activeSlots.length === 1 ? 'slot' : 'slots'}`;
+    const message =
+      activeSlots.length === 0
+        ? `Are you sure you want to block all upcoming slots on ${day}? Any active appointments will be cancelled and patients will be notified to schedule an appointment on another time or day.`
+        : booked > 0
+          ? `Are you sure you want to block ${day}? This affects ${count}. ${booked} active appointment(s) will be cancelled and those patients will be notified to schedule an appointment on another time or day.`
+          : `Are you sure you want to block ${day}? This affects ${count}.`;
+
+    this.confirmationService.confirm({
+      header: 'Block day',
+      message,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Block day',
+      rejectLabel: 'Cancel',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: (): void => this.executeDayBlock(value),
+    });
+  }
+
+  private executeDayBlock(value: BlockDayValue): void {
     this.isDaySaving.set(true);
     this.slotsService
       .blockDay(value)
@@ -569,20 +633,50 @@ export class StaffScheduleComponent implements OnInit {
       });
   }
 
-  // Blocking a slot with bookings notifies those patients, so ask first.
+  // The list can be stale while a patient books elsewhere, so re-read the slot
+  // before warning: blocking cancels any appointment that arrived since load.
   onRequestSlotBlock(slot: ClinicSlot): void {
-    if (!this.isSlotOpen(slot) && this.rejectHoliday(slot.clinicDate)) {
-      return;
-    }
-    const booked: number = slot.capacity - slot.remainingCapacity;
-    if (!this.isSlotOpen(slot) || booked === 0) {
+    this.deleteError.set(null);
+    this.slotsService
+      .getSlots(slot.clinicDate, slot.clinicDate)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response: SlotsResponse): void => {
+          const fresh = response.slots.find(
+            (candidate: ClinicSlot) => candidate.id === slot.id,
+          );
+          if (!fresh) {
+            // The slot disappeared underneath us; reload instead of acting.
+            this.loadSlots();
+            return;
+          }
+          this.confirmSlotBlock(fresh);
+        },
+        error: (error: HttpErrorResponse): void => {
+          // Never fall back to the cached row; a blind cancel is worse.
+          this.deleteError.set(getErrorMessage(error, BLOCK_ERROR_FALLBACK));
+        },
+      });
+  }
+
+  private confirmSlotBlock(slot: ClinicSlot): void {
+    if (!this.isSlotOpen(slot)) {
+      if (this.rejectHoliday(slot.clinicDate)) {
+        return;
+      }
       this.onToggleSlotBlock(slot);
       return;
     }
 
+    const booked: number = slot.capacity - slot.remainingCapacity;
+    const message =
+      booked > 0
+        ? `Are you sure you want to block the ${slot.clinicDate} slot at ${this.formatTime(slot.startTime)}? ${booked} active appointment(s) will be cancelled and those patients will be notified to schedule an appointment on another time or day.`
+        : `Are you sure you want to block the ${slot.clinicDate} slot at ${this.formatTime(slot.startTime)}? Patients will no longer be able to book this slot.`;
+
     this.confirmationService.confirm({
       header: 'Block slot',
-      message: `Block the ${slot.clinicDate} slot at ${this.formatTime(slot.startTime)}? ${booked} booked patient(s) will be notified to reschedule.`,
+      message,
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Block slot',
       rejectLabel: 'Cancel',
@@ -600,10 +694,6 @@ export class StaffScheduleComponent implements OnInit {
   }
 
   // Anything unrecognised falls back to By day.
-  private toScheduleView(value: string): ScheduleView {
-    return value === 'slot' || value === 'calendar' ? value : 'day';
-  }
-
   // The most useful status first: open count, then Full, Closed or Expired.
   private describeCalendarDay(
     slots: ClinicSlot[],
@@ -640,12 +730,47 @@ export class StaffScheduleComponent implements OnInit {
       );
   }
 
+  // By day has no calendar to click, so Add day asks for the date first.
+  readonly isAddDayOpen = signal<boolean>(false);
+  readonly addDayDate = signal<Date | null>(null);
+  readonly addDayMin: Date = new Date(new Date().setHours(0, 0, 0, 0));
+  readonly addDayMax: Date = latestScheduleDate();
+  readonly addDayHolidays: Date[] = getHolidayDates();
+
+  onOpenAddDay(): void {
+    this.addDayDate.set(null);
+    this.isAddDayOpen.set(true);
+  }
+
+  onContinueAddDay(): void {
+    const date: Date | null = this.addDayDate();
+    if (!date) {
+      return;
+    }
+    this.isAddDayOpen.set(false);
+    this.confirmAddOnDate(toDateParam(date));
+  }
+
   // Offers to create the day's default slots, leaving existing ones alone.
   private confirmAddOnDate(date: string): void {
     if (this.rejectHoliday(date)) {
       return;
     }
     const day: string = this.formatDisplayDate(date);
+    this.maintenance
+      .getClinicHours()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (hours): void => {
+          this.clinicHours.set(hours ?? DEFAULT_CLINIC_HOURS);
+          this.confirmAddDay(date, day);
+        },
+        error: (error: HttpErrorResponse): void =>
+          this.deleteError.set(getErrorMessage(error, HOURS_ERROR_FALLBACK)),
+      });
+  }
+
+  private confirmAddDay(date: string, day: string): void {
     const missing: SlotFormValue[] = this.missingDaySlots(date);
     if (missing.length === 0) {
       this.deleteError.set(`There are no more slots to add on ${day}.`);
@@ -659,7 +784,7 @@ export class StaffScheduleComponent implements OnInit {
 
     this.confirmationService.confirm({
       header: 'Add day',
-      message: `Are you sure you want to add ${count} on ${day}? Slots are 30 minutes each between 8:00 AM and 5:00 PM, with a 12:00 PM lunch break.${weekendNotice}`,
+      message: `Are you sure you want to add ${count} on ${day}? Slots are ${this.clinicHours().slotDurationMinutes} minutes each, ${describeClinicHours(this.clinicHours())}.${weekendNotice}`,
       icon: 'pi pi-calendar-plus',
       acceptLabel: 'Add day',
       rejectLabel: 'Cancel',
@@ -686,10 +811,12 @@ export class StaffScheduleComponent implements OnInit {
   private missingDaySlots(date: string): SlotFormValue[] {
     const now = new Date();
     const isToday: boolean = date === toDateParam(now);
-    const existing: ClinicSlot[] = this.calendarSlots().filter(
+    const loaded: ClinicSlot[] =
+      this.view() === 'calendar' ? this.calendarSlots() : this.slots();
+    const existing: ClinicSlot[] = loaded.filter(
       (slot) => slot.clinicDate === date,
     );
-    return DEFAULT_DAY_SLOTS.filter(
+    return buildDaySlots(this.clinicHours()).filter(
       ({ startTime, endTime }) =>
         !(isToday && startTime < toTimeParam(now)) &&
         !existing.some(
@@ -762,7 +889,7 @@ export class StaffScheduleComponent implements OnInit {
     const count = `${slots.length} ${slots.length === 1 ? 'slot' : 'slots'}`;
     const notice =
       isBlocking && booked > 0
-        ? ` ${booked} booked patient(s) will be notified to reschedule.`
+        ? ` ${booked} active appointment(s) will be cancelled and those patients will be notified to schedule an appointment on another time or day.`
         : '';
     const action = isBlocking ? 'Block' : 'Reopen';
 
@@ -793,6 +920,15 @@ export class StaffScheduleComponent implements OnInit {
   }
 
   private openForm(slot: ClinicSlot | null): void {
+    this.maintenance
+      .getClinicHours()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (hours): void =>
+          this.clinicHours.set(hours ?? DEFAULT_CLINIC_HOURS),
+        // The API still checks the times, so the form stays usable.
+        error: (): void => undefined,
+      });
     this.newSlotDate.set(null);
     this.editingSlot.set(slot);
     this.saveError.set(null);

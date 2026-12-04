@@ -163,4 +163,34 @@ describe('QueueLifecycleService', () => {
     expect(tx.queueEntry.updateMany).not.toHaveBeenCalled();
     expect(tx.appointment.updateMany).not.toHaveBeenCalled();
   });
+
+  it('rejects completing an expired linked booking before writing', async () => {
+    tx.queueEntry.findFirst.mockResolvedValue({
+      id: 12,
+      status: QueueStatus.IN_CONSULTATION,
+      notes: null,
+      appointmentId: 31,
+    });
+    tx.appointment.findUnique.mockResolvedValue({
+      status: AppointmentStatus.BOOKED,
+      slot: {
+        clinicDate: new Date('2020-01-01T00:00:00.000Z'),
+        endTime: '09:30',
+      },
+    });
+
+    await expect(
+      service.transitionEntry(transactionClient, {
+        queueId: 4,
+        entryId: 12,
+        requestedStatus: QueueStatus.COMPLETED,
+        now: new Date('2026-12-02T09:00:00.000Z'),
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'BOOKING_EXPIRED' },
+      status: 409,
+    });
+    expect(tx.queueEntry.updateMany).not.toHaveBeenCalled();
+    expect(tx.appointment.updateMany).not.toHaveBeenCalled();
+  });
 });

@@ -1,4 +1,4 @@
-import { ClinicSlot, SlotStatus } from '@core/models';
+import { ClinicHours, ClinicSlot, SlotStatus } from '@core/models';
 
 // A slot that has been blocked is closed even if it still has free seats.
 export const getSlotStatus = (slot: ClinicSlot): SlotStatus => {
@@ -93,8 +93,6 @@ export const getHolidayName = (date: string): string | null =>
 export const getHolidayDates = (): Date[] =>
   Object.keys(HOLIDAYS).map(parseDateParam);
 
-const CLINIC_OPENING_TIME = '08:00';
-
 // True while a booking's queue has not started: on any later day, and on the
 // day itself until the clinic opens (or the slot starts, if that is earlier).
 // A queue position means nothing before then.
@@ -102,12 +100,114 @@ export const isQueueNotStarted = (
   clinicDate: string,
   startTime: string,
   now: Date = new Date(),
+  openingTime: string = DEFAULT_CLINIC_HOURS.openingTime,
 ): boolean => {
   const today: string = toDateParam(now);
   if (clinicDate !== today) {
     return clinicDate > today;
   }
-  const opensAt =
-    startTime < CLINIC_OPENING_TIME ? startTime : CLINIC_OPENING_TIME;
+  const opensAt = startTime < openingTime ? startTime : openingTime;
   return toTimeParam(now) < opensAt;
 };
+
+export const DEFAULT_CLINIC_HOURS: ClinicHours = {
+  slotDurationMinutes: 30,
+  openingTime: '08:00',
+  closingTime: '17:00',
+  lunchStart: '12:00',
+  lunchEnd: '13:00',
+};
+
+const timeToMinutes = (time: string): number => {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+};
+
+const minutesToTime = (total: number): string =>
+  `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+
+const toClock = (total: number): string => {
+  const hours = Math.floor(total / 60);
+  const suffix = hours >= 12 ? 'PM' : 'AM';
+  return `${hours % 12 || 12}:${String(total % 60).padStart(2, '0')} ${suffix}`;
+};
+
+// The open sessions of a day: one, or one on each side of lunch.
+const openSessions = (hours: ClinicHours): { start: number; end: number }[] => {
+  const start = timeToMinutes(hours.openingTime);
+  const end = timeToMinutes(hours.closingTime);
+  if (!hours.lunchStart || !hours.lunchEnd) {
+    return [{ start, end }];
+  }
+  return [
+    { start, end: timeToMinutes(hours.lunchStart) },
+    { start: timeToMinutes(hours.lunchEnd), end },
+  ];
+};
+
+// Describes opening hours, e.g. "8:00 AM to 12:00 PM and 1:00 PM to 5:00 PM".
+export const describeClinicHours = (hours: ClinicHours): string =>
+  openSessions(hours)
+    .map((s) => `${toClock(s.start)} to ${toClock(s.end)}`)
+    .join(' and ');
+
+// A full day of slots for the admin's clinic hours (mirrors the API).
+export const buildDaySlots = (
+  hours: ClinicHours,
+): { startTime: string; endTime: string }[] => {
+  const length = Math.max(1, hours.slotDurationMinutes);
+  return openSessions(hours).flatMap((session) => {
+    const slots: { startTime: string; endTime: string }[] = [];
+    for (let at = session.start; at < session.end; at += length) {
+      slots.push({
+        startTime: minutesToTime(at),
+        endTime: minutesToTime(Math.min(at + length, session.end)),
+      });
+    }
+    return slots;
+  });
+};
+
+// The end time that completes a slot starting at the given time.
+export const suggestSlotEnd = (
+  startTime: string,
+  hours: ClinicHours,
+): string => {
+  const start = timeToMinutes(startTime);
+  const session = openSessions(hours).find(
+    (s) => start >= s.start && start < s.end,
+  );
+  const end = start + hours.slotDurationMinutes;
+  return minutesToTime(
+    Math.min(end, session?.end ?? 24 * 60 - 1, 24 * 60 - 1),
+  );
+};
+
+// Why a slot does not fit the clinic hours, or null when it does. A shorter
+// slot is allowed only where it ends a session, as generated ones do.
+export const getSlotTimeError = (
+  startTime: string,
+  endTime: string,
+  hours: ClinicHours,
+): string | null => {
+  const start = timeToMinutes(startTime);
+  const end = timeToMinutes(endTime);
+  const session = openSessions(hours).find(
+    (s) => start >= s.start && end <= s.end,
+  );
+  if (!session) {
+    return `Slots must be within clinic hours: ${describeClinicHours(hours)}.`;
+  }
+  const length = end - start;
+  const duration = hours.slotDurationMinutes;
+  return length === duration || (length < duration && end === session.end)
+    ? null
+    : `Each slot must be ${duration} minutes long.`;
+};
+
+type Scheduled = { slot: { clinicDate: string; startTime: string } };
+
+// Soonest appointment first.
+export const bySlotTime = (a: Scheduled, b: Scheduled): number =>
+  a.slot.clinicDate.localeCompare(b.slot.clinicDate) ||
+  a.slot.startTime.localeCompare(b.slot.startTime);

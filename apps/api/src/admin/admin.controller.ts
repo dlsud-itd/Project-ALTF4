@@ -23,6 +23,8 @@ import { Request } from 'express';
 import { AdminService } from './admin.service';
 import { AdminCreateUserDto } from './dto/create-user.dto';
 import { AdminUpdateUserDto } from './dto/update-user.dto';
+import { SetMaintenanceDto } from '../system/dto/set-maintenance.dto';
+import { SystemService } from '../system/system.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
@@ -34,7 +36,10 @@ import { AuthenticatedUser } from '../auth/jwt.strategy';
 @Roles(AccessRole.ADMIN)
 @ApiBearerAuth()
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly systemService: SystemService,
+  ) {}
 
   @Get('users')
   @ApiOperation({ summary: 'List all registered system users (Admin only)' })
@@ -103,5 +108,20 @@ export class AdminController {
   @ApiResponse({ status: 200, description: 'All appointments retrieved' })
   async getAppointments() {
     return this.adminService.getAppointments();
+  }
+
+  @Patch('settings/maintenance')
+  @ApiOperation({
+    summary: 'Enable or disable system-wide maintenance mode (Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Maintenance mode updated' })
+  async setMaintenanceMode(
+    @Req() request: Request & { user: AuthenticatedUser },
+    @Body() dto: SetMaintenanceDto,
+  ) {
+    return this.systemService.setMaintenanceMode(
+      request.user.id,
+      dto.maintenanceMode,
+    );
   }
 }
