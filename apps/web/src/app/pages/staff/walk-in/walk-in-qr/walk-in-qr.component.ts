@@ -30,6 +30,7 @@ export class WalkInQrComponent implements OnInit {
 
   readonly qr = signal<DailyQr | null>(null);
   readonly isGenerating = signal(false);
+  readonly isCollapsed = signal(false);
   readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -76,6 +77,7 @@ export class WalkInQrComponent implements OnInit {
         year: 'numeric',
       });
       this.qr.set({ date, dateLabel, link, image });
+      this.isCollapsed.set(false);
     } catch {
       this.error.set('Could not generate the QR code.');
     }

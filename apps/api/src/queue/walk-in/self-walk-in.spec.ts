@@ -92,6 +92,21 @@ describe('QueueWalkInService.joinSelfWalkIn', () => {
     );
   });
 
+  it('texts the patient a link back to the ticket', async () => {
+    const notifications: any = {
+      notifyWalkInTrackingSms: jest.fn().mockResolvedValue(undefined),
+      createForRecipients: jest.fn(),
+    };
+
+    const ticket = await service.joinSelfWalkIn(1, dto, notifications);
+
+    expect(notifications.notifyWalkInTrackingSms).toHaveBeenCalledWith(
+      dto.phoneNumber,
+      ticket.ticket_number,
+      expect.stringMatching(new RegExp(`/ticket/${ticket.tracking_token}$`)),
+    );
+  });
+
   it('refuses a second active ticket for the same mobile number', async () => {
     tx.queueEntry.findFirst.mockResolvedValue({ id: 3 });
 

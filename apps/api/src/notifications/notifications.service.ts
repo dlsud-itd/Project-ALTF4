@@ -226,6 +226,24 @@ export class NotificationsService {
     });
   }
 
+  // Texts a self check-in patient the link back to their ticket. Kept short so
+  // the link is never cut off by the single-SMS limit.
+  async notifyWalkInTrackingSms(
+    phoneNumber: string,
+    ticketNumber: string,
+    trackingUrl: string,
+  ): Promise<void> {
+    if (!this.smsChannel?.isEnabled()) {
+      return;
+    }
+    await this.smsChannel.send({
+      to: phoneNumber,
+      type: NotificationType.QUEUE_STATUS_UPDATE,
+      title: 'Queued',
+      message: `Ticket ${ticketNumber}. Track it: ${trackingUrl}`,
+    });
+  }
+
   async notifyWalkInEmail(
     email: string | null | undefined,
     recipientName: string | null | undefined,

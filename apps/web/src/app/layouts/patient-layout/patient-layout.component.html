@@ -1,4 +1,4 @@
-<div class="portal-wrapper">
+<div class="portal-wrapper" [class.search-open]="isSearchOpen()">
   <!-- Mobile Header Bar -->
   <header class="mobile-topbar">
     <div class="mobile-brand">
@@ -6,6 +6,16 @@
       <span class="brand-title">ClinicQueue</span>
     </div>
     <div class="mobile-actions">
+      <!-- Shown by the global styles only when the page has a search box. -->
+      <button
+        type="button"
+        class="mobile-search-toggle"
+        [attr.aria-expanded]="isSearchOpen()"
+        [attr.aria-label]="isSearchOpen() ? 'Close search' : 'Search this page'"
+        (click)="toggleSearch()"
+      >
+        <i [class]="isSearchOpen() ? 'pi pi-times' : 'pi pi-search'" aria-hidden="true"></i>
+      </button>
       <a
         routerLink="/patient/notifications"
         class="mobile-bell"

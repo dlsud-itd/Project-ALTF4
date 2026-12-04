@@ -1,12 +1,13 @@
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
+import { debounceTime, merge } from 'rxjs';
 import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { QueueService } from '@core/services';
+import { QueueService, SseService } from '@core/services';
 import { QueueStatus, TrackingStatusResponse } from '@core/models';
 import {
   getErrorMessage,
@@ -19,9 +20,24 @@ import { AuthBrandComponent, AuthCardComponent } from '@shared/ui';
 
 const NAME_PATTERN = /^\s*[\p{L}]+(?:(?:\s+|['-])[\p{L}]+)*\s*$/u;
 const REFRESH_MS = 20_000;
+// Groups bursts of queue events into a single status request.
+const EVENT_DEBOUNCE_MS = 300;
 export const SELF_WALK_IN_STORAGE_KEY = 'cq_self_walk_in';
 
-type SavedTicket = { code: string; token: string; ticketNumber: string };
+type SavedTicket = {
+  code: string;
+  token: string;
+  ticketNumber: string;
+  queueId?: number;
+};
+
+// Ordered steps of a normal visit, shown in the progress tracker.
+const TRACKER_STEPS = [
+  { status: QueueStatus.WAITING, label: 'Waiting' },
+  { status: QueueStatus.CALLED, label: 'Called' },
+  { status: QueueStatus.IN_CONSULTATION, label: 'In consultation' },
+  { status: QueueStatus.COMPLETED, label: 'Completed' },
+];
 
 const STATUS_LABELS: Record<QueueStatus, string> = {
   [QueueStatus.WAITING]: 'Waiting',
@@ -56,8 +72,12 @@ const FINISHED: readonly QueueStatus[] = [
 export class SelfWalkInComponent implements OnInit {
   private readonly queueService = inject(QueueService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly code =
-    inject(ActivatedRoute).snapshot.paramMap.get('code') ?? '';
+  private readonly sse = inject(SseService);
+  private readonly params = inject(ActivatedRoute).snapshot.paramMap;
+  private readonly code = this.params.get('code') ?? '';
+  // Set when the page is opened from the texted ticket link.
+  private readonly linkToken = this.params.get('token');
+  readonly fromLink = this.linkToken !== null;
 
   readonly isChecking = signal(true);
   readonly codeError = signal<string | null>(null);
@@ -66,6 +86,20 @@ export class SelfWalkInComponent implements OnInit {
   readonly submitError = signal<string | null>(null);
   readonly ticket = signal<SavedTicket | null>(null);
   readonly status = signal<TrackingStatusResponse | null>(null);
+
+  // Empty for no-show and cancelled tickets, which leave the normal path.
+  readonly trackerSteps = computed(() => {
+    const current = TRACKER_STEPS.findIndex(
+      (step) => step.status === this.status()?.status,
+    );
+    if (current < 0) return [];
+    const completed = current === TRACKER_STEPS.length - 1;
+    return TRACKER_STEPS.map((step, index) => ({
+      label: step.label,
+      done: index < current || completed,
+      current: index === current && !completed,
+    }));
+  });
 
   readonly form = inject(FormBuilder).nonNullable.group({
     name: [
@@ -83,14 +117,23 @@ export class SelfWalkInComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    const saved = this.readSavedTicket();
-    if (saved) {
+    merge(this.sse.queueUpdated$, this.sse.queueCalled$, this.sse.reconnected$)
+      .pipe(debounceTime(EVENT_DEBOUNCE_MS), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refreshStatus());
+    this.destroyRef.onDestroy(() => this.sse.disconnect());
+
+    const saved = this.fromLink ? null : this.readSavedTicket();
+    if (this.fromLink) {
+      this.openFromLink();
+    } else if (saved) {
       this.ticket.set(saved);
       this.isChecking.set(false);
+      this.watchQueue(saved);
       this.refreshStatus();
     } else {
       this.checkCode();
     }
+    // Fallback in case the live stream drops.
     const timer = setInterval(() => this.refreshStatus(), REFRESH_MS);
     this.destroyRef.onDestroy(() => clearInterval(timer));
   }
@@ -113,6 +156,41 @@ export class SelfWalkInComponent implements OnInit {
           this.isChecking.set(false);
         },
       });
+  }
+
+  openFromLink(): void {
+    const token = this.linkToken;
+    if (!token) return;
+    this.isChecking.set(true);
+    this.codeError.set(null);
+    this.queueService
+      .trackByToken(token)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          const ticket: SavedTicket = {
+            code: '',
+            token,
+            ticketNumber: status.ticket_number,
+            queueId: status.queue_id,
+          };
+          this.ticket.set(ticket);
+          this.status.set(status);
+          this.watchQueue(ticket);
+          this.isChecking.set(false);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.codeError.set(
+            getErrorMessage(err, 'Could not open your ticket. Please try again.'),
+          );
+          this.isChecking.set(false);
+        },
+      });
+  }
+
+  retry(): void {
+    if (this.fromLink) this.openFromLink();
+    else this.checkCode();
   }
 
   onPhoneInput(event: Event): void {
@@ -153,9 +231,11 @@ export class SelfWalkInComponent implements OnInit {
             code: this.code,
             token: response.tracking_token ?? '',
             ticketNumber: response.ticket_number,
+            queueId: response.queue_id,
           };
           localStorage.setItem(SELF_WALK_IN_STORAGE_KEY, JSON.stringify(ticket));
           this.ticket.set(ticket);
+          this.watchQueue(ticket);
           this.status.set({
             ticket_number: response.ticket_number,
             status: response.status,
@@ -197,10 +277,15 @@ export class SelfWalkInComponent implements OnInit {
 
   startOver(): void {
     localStorage.removeItem(SELF_WALK_IN_STORAGE_KEY);
+    this.sse.disconnect();
     this.ticket.set(null);
     this.status.set(null);
     this.form.reset();
     this.checkCode();
+  }
+
+  private watchQueue(ticket: SavedTicket): void {
+    if (ticket.queueId) this.sse.subscribeToQueue(ticket.queueId);
   }
 
   // Kept so a reload shows the ticket again instead of an empty form. A ticket

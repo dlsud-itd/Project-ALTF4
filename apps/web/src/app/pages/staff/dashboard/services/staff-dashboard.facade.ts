@@ -482,6 +482,38 @@ export class StaffDashboardFacade {
     });
   }
 
+  onReopenQueue(): void {
+    if (this.isQueueActive() || this.isClosingQueue()) {
+      return;
+    }
+    this.confirmService.confirmWarning({
+      header: 'Reopen Queue for Today',
+      message:
+        'Accept check-ins and walk-ins again? Cancelled tickets and bookings marked for rescheduling stay as they are.',
+      acceptLabel: 'Reopen Queue',
+      rejectLabel: 'Cancel',
+      accept: () => {
+        this.isClosingQueue.set(true);
+        this.queueService.reopenQueue(this.queueId()).subscribe({
+          next: (res) => {
+            this.isClosingQueue.set(false);
+            this.isQueueActive.set(res.is_open);
+            this.loadQueueStatus();
+            this.loadAppointments();
+            this.showNotice(res.message, NoticeVariant.SUCCESS);
+          },
+          error: (err: HttpErrorResponse) => {
+            this.isClosingQueue.set(false);
+            this.showNotice(
+              getErrorMessage(err, 'Could not reopen the queue.'),
+              NoticeVariant.ERROR,
+            );
+          },
+        });
+      },
+    });
+  }
+
   onCallMissedNow(appt: MissedAppointmentItem): void {
     if (this.missedActionId() !== null) return;
     const room = this.callNextForm.controls.room.value.trim() || 'Counter 1';

@@ -11,6 +11,17 @@
     <!-- Toolbar & Report Generation Controls (positioned below the top bar) -->
     <section class="toolbar-card" aria-label="Report configuration and exports">
       <div class="filter-group">
+        <!-- Phones pick the dataset from a dropdown instead of tabs. -->
+        <select
+          class="tab-select"
+          aria-label="Report dataset"
+          [ngModel]="dataset()"
+          (ngModelChange)="selectDataset($event)"
+        >
+          <option value="summary">Executive Summary</option>
+          <option value="appointments">Appointments &amp; Queue ({{ filteredAppointments().length }})</option>
+          <option value="audit">Audit Logs ({{ filteredAuditLogs().length }})</option>
+        </select>
         <div class="filter-tabs" role="tablist" aria-label="Report dataset">
           <button
             type="button"

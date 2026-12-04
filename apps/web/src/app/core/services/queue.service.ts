@@ -124,6 +124,14 @@ export class QueueService {
     );
   }
 
+  reopenQueue(queueId: number): Observable<{ message: string; is_open: boolean }> {
+    return this.http.post<{ message: string; is_open: boolean }>(
+      `${this.apiConfig.apiUrl}/queues/${queueId}/reopen`,
+      {},
+      { headers: this.authService.getAuthHeaders() },
+    );
+  }
+
   closeQueue(queueId: number): Observable<{
     message: string;
     is_open: boolean;

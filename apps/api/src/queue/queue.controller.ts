@@ -261,6 +261,15 @@ export class QueueController {
     return this.queueService.closeQueue(queueId);
   }
 
+  @Post(':queueId/reopen')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(AccessRole.STAFF, AccessRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Reopen today's queue after it was closed" })
+  async reopenQueue(@Param('queueId', ParseIntPipe) queueId: number) {
+    return this.queueService.reopenQueue(queueId);
+  }
+
   @Post(':queueId/missed/:appointmentId/call-now')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(AccessRole.STAFF, AccessRole.ADMIN)

@@ -64,6 +64,7 @@ export async function getTrackingStatusFlow(
     await getQueuePositionAndWait(entry.dailyQueueId, queue, entry.id);
 
   return {
+    queue_id: entry.dailyQueueId,
     ticket_number: entry.ticketNumber,
     status: entry.status,
     position_in_queue: position,

@@ -255,7 +255,7 @@
       </div>
 
       <!-- Appointment Summary / Booking Sidebar -->
-      <aside class="booking-sidebar">
+      <aside class="booking-sidebar" [class.has-selection]="selectedSlot()">
         <div class="summary-card">
           <div class="summary-header">
             <h3>
@@ -430,7 +430,11 @@
         <div class="booking-details-box">
           <div class="detail-item">
             <span class="item-label"><i class="pi pi-calendar"></i> Date</span>
-            <span class="item-value">{{ activeDate().fullDate }}</span>
+            <span class="item-value">
+              <span class="date-long">{{ activeDate().fullDate }}</span>
+              <!-- Phones: "Wed, December 9, 2026" -->
+              <span class="date-short">{{ activeDate().dayName }}{{ activeDate().fullDate.slice(activeDate().fullDate.indexOf(",")) }}</span>
+            </span>
           </div>
           <div class="detail-item">
             <span class="item-label"

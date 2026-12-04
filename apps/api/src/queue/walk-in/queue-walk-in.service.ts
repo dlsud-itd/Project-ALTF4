@@ -16,6 +16,7 @@ import { WalkInDto } from '../dto/walk-in.dto';
 import { notifyActiveStaffInApp } from '../notifications/queue-staff-notification.helper';
 import { QueueEventsService } from '../queue-events.service';
 import { GRACE_PERIOD_MS, QueueReadService } from '../queue-read.service';
+import { buildTicketUrl } from './ticket-url.util';
 
 /** Shared active-status list used inside transactions. */
 const ACTIVE_STATUSES = [...ACTIVE_QUEUE_STATUSES];
@@ -264,13 +265,22 @@ export class QueueWalkInService {
     dto: WalkInDto,
     notifications?: NotificationsService,
   ) {
-    return this.createQueueEntry(
+    const ticket = await this.createQueueEntry(
       queueId,
       { ...dto, patientId: undefined },
       QueueSource.WALK_IN,
       notifications,
       { onePerPhone: true },
     );
+    // Not awaited: a slow SMS gateway must not hold up the ticket.
+    void notifications
+      ?.notifyWalkInTrackingSms(
+        dto.phoneNumber,
+        ticket.ticket_number,
+        buildTicketUrl(ticket.tracking_token),
+      )
+      .catch(() => undefined);
+    return ticket;
   }
 
   async joinStaffGenerated(

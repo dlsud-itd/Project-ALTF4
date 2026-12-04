@@ -533,3 +533,16 @@ $transition-speed: 180ms;
   gap: 0.4rem;
   flex-wrap: wrap;
 }
+
+// Phones: smaller call buttons.
+@media (max-width: 767px) {
+  :host ::ng-deep .queue-panel .now-calling .ticket-actions .p-button {
+    min-height: 40px;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.76rem;
+
+    .p-button-icon {
+      font-size: 0.76rem;
+    }
+  }
+}

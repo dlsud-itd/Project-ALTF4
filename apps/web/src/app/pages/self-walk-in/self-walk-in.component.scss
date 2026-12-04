@@ -20,22 +20,35 @@
   padding-left: 3.4rem;
 }
 
-@media (max-width: 767px) {
-  .phone-input .phone-prefix {
-    left: 0;
-  }
+.ticket {
+  display: grid;
+  gap: 0.875rem;
+  margin-top: 1rem; // breathing room under the title
+  text-align: center;
+}
 
-  // As specific as the shared underlined-field rule, so the room for +63 stays.
-  :host ::ng-deep .auth-page:has(.auth-aside--compact-mobile) .auth-form .phone-input input.p-inputtext {
-    padding-left: 2.75rem;
+.ticket-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem;
+  background: linear-gradient(160deg, #f3faf8, #e4f2ef);
+  border: 1px solid #cfe6e1;
+  border-radius: 20px;
+  box-shadow: 0 2px 8px rgb(7 90 91 / 0.08);
+
+  &.is-called {
+    border-color: #075a5b;
+    animation: called-glow 1.6s ease-in-out infinite;
   }
 }
 
-.ticket {
-  display: grid;
-  justify-items: center;
-  gap: 0.75rem;
-  text-align: center;
+.ticket-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5f7a7a;
 }
 
 .ticket-number {
@@ -50,8 +63,144 @@
   color: #043536;
 }
 
+.skeleton {
+  width: 8rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d7eae6 25%, #f3faf8 50%, #d7eae6 75%) 0 0 / 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+.ticket-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.875rem;
+  margin: 0;
+
+  > div {
+    padding: 0.75rem;
+    background: #f3f6f5;
+    border-radius: 14px;
+  }
+
+  dt {
+    font-size: 0.75rem;
+    color: #5f7a7a;
+  }
+
+  dd {
+    margin: 0.15rem 0 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #043536;
+  }
+}
+
+.tracker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0.625rem 0 0.375rem;
+  padding: 0;
+  list-style: none;
+}
+
+.tracker-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+
+  // Connector line to the previous step.
+  &:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    right: 50%;
+    width: 100%;
+    height: 3px;
+    background: #d7e5e3;
+  }
+
+  .step-dot {
+    position: relative;
+    z-index: 1;
+    width: 17px;
+    height: 17px;
+    border: 2px solid #b9d8d2;
+    border-radius: 50%;
+    background: #ffffff;
+  }
+
+  .step-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #5f7a7a;
+  }
+
+  &.done::before,
+  &.current::before {
+    background: #075a5b;
+  }
+
+  &.done .step-dot {
+    background: #075a5b;
+    border-color: #075a5b;
+  }
+
+  &.current {
+    .step-dot {
+      border: 5px solid #075a5b;
+      animation: pulse 1.6s ease-out infinite;
+    }
+
+    .step-label {
+      color: #075a5b;
+      font-weight: 700;
+    }
+  }
+
+  // Loading bar running toward the next step.
+  &.current + .tracker-step::before {
+    background: linear-gradient(90deg, #d7e5e3 25%, #159b9a 50%, #d7e5e3 75%) 0 0 / 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
 .ticket-copy {
   margin: 0;
   color: var(--text-muted);
   font-size: 0.9rem;
+}
+
+@keyframes pulse {
+  from {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
+  }
+  to {
+    box-shadow: 0 0 0 9px rgb(16 185 129 / 0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes called-glow {
+  50% {
+    box-shadow: 0 0 0 6px rgb(21 155 154 / 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket *,
+  .ticket *::before {
+    animation: none !important;
+  }
 }

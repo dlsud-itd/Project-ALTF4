@@ -285,6 +285,48 @@ $tracker-line: 2px;
   }
 }
 
+// Live progress: the current step pulses and a bar loads toward the next one.
+.tracker-step.current .step-dot {
+  border-width: 4px;
+  animation: tracker-pulse 1.6s ease-out infinite;
+}
+
+.tracker-step.current + .tracker-step::before {
+  background: linear-gradient(
+      90deg,
+      var(--surface-200) 25%,
+      var(--primary-color) 50%,
+      var(--surface-200) 75%
+    )
+    0 0 / 200% 100%;
+  animation: tracker-load 1.4s linear infinite;
+}
+
+@keyframes tracker-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgb(11 119 119 / 0.45);
+  }
+  to {
+    box-shadow: 0 0 0 9px rgb(11 119 119 / 0);
+  }
+}
+
+@keyframes tracker-load {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tracker-step.current .step-dot,
+  .tracker-step.current + .tracker-step::before {
+    animation: none;
+  }
+}
+
 .summary-list {
   list-style: none;
   margin: 0;

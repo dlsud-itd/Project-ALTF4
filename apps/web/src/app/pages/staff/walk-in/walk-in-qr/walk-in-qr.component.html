@@ -3,41 +3,55 @@
     <h3 id="walk-in-qr-title">Patient self check-in</h3>
     <p>
       Generate today's QR code. Patients scan it and fill in the walk-in form on
-      their own phone. A new code is needed every day.
+      their own phone.<br />
+      A new code is needed every day.
     </p>
-
-    @if (error()) {
-      <p class="qr-error" role="alert">{{ error() }}</p>
-    }
-
-    <div class="qr-actions">
-      @if (qr()) {
-        <p-button
-          type="button"
-          label="Print / Save as PDF"
-          icon="pi pi-print"
-          (onClick)="print()"
-        />
-      } @else {
-        <p-button
-          type="button"
-          label="Generate QR code"
-          icon="pi pi-qrcode"
-          [loading]="isGenerating()"
-          [disabled]="isGenerating()"
-          (onClick)="generate()"
-        />
-      }
-    </div>
   </div>
 
-  @if (qr(); as current) {
+  @if (!isCollapsed() && qr(); as current) {
     <figure class="qr-preview">
-      <img [src]="current.image" alt="QR code for today's walk-in form" />
+      <div class="qr-frame">
+        <img [src]="current.image" alt="QR code for today's walk-in form" />
+        <span class="qr-hint">
+          <i class="pi pi-mobile" aria-hidden="true"></i> Scan to join the queue
+        </span>
+      </div>
       <figcaption>
         <strong>{{ current.dateLabel }}</strong>
         <a [href]="current.link" target="_blank" rel="noopener">Open the form</a>
       </figcaption>
     </figure>
   }
+
+  @if (error()) {
+    <p class="qr-error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="qr-actions">
+    @if (qr()) {
+      <p-button
+        type="button"
+        label="Print / Save as PDF"
+        icon="pi pi-print"
+        (onClick)="print()"
+      />
+      <p-button
+        type="button"
+        [label]="isCollapsed() ? 'Show QR code' : 'Hide QR code'"
+        [icon]="isCollapsed() ? 'pi pi-chevron-down' : 'pi pi-chevron-up'"
+        [outlined]="true"
+        styleClass="qr-toggle"
+        (onClick)="isCollapsed.set(!isCollapsed())"
+      />
+    } @else {
+      <p-button
+        type="button"
+        label="Generate QR code"
+        icon="pi pi-qrcode"
+        [loading]="isGenerating()"
+        [disabled]="isGenerating()"
+        (onClick)="generate()"
+      />
+    }
+  </div>
 </section>

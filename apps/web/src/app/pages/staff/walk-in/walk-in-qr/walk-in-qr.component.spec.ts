@@ -41,6 +41,18 @@ describe('WalkInQrComponent', () => {
     expect(element().textContent).toContain('Print / Save as PDF');
   });
 
+  it('lets staff collapse and show the code again', async () => {
+    await component.draw('abc123', '2026-11-06');
+    component.isCollapsed.set(true);
+    fixture.detectChanges();
+    expect(element().querySelector('img')).toBeNull();
+    expect(element().textContent).toContain('Show QR code');
+
+    component.isCollapsed.set(false);
+    fixture.detectChanges();
+    expect(element().querySelector('img')).not.toBeNull();
+  });
+
   it('takes the code down after midnight in Manila', async () => {
     await component.draw('abc123', '2026-11-06');
 

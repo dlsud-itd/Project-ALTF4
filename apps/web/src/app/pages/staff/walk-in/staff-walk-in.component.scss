@@ -302,8 +302,181 @@ $touch-target-min: 44px;
     min-height: 0;
   }
 
+  // The ticket sits under the QR card and moves down as that card grows.
   .walk-in-secondary > .ticket-card {
-    max-width: none;
-    min-height: 15.5rem;
+    min-height: 12rem;
+  }
+}
+
+// ===== Walk-in form: teal header and soft rounded fields, like the QR poster =====
+.queue-panel {
+  overflow: hidden;
+  padding: 0 1.25rem 1.25rem;
+  border: 1px solid #cfe6e1;
+  border-radius: 24px;
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin: 0 -1.25rem 1.25rem;
+    padding: 1.25rem;
+    background: linear-gradient(150deg, #0b7777, #075a5b 55%, #043536);
+    color: #ffffff;
+
+    h3 {
+      margin: 0;
+      color: #ffffff;
+      font-size: 1.25rem;
+    }
+
+    p {
+      margin: 0.15rem 0 0;
+      color: #d7eeea;
+      font-size: 0.85rem;
+    }
+  }
+
+  .panel-icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.16);
+
+    i {
+      font-size: 1.25rem;
+    }
+  }
+
+  form {
+    gap: 1rem;
+  }
+
+  .form-field {
+    align-content: start;
+  }
+
+  input,
+  textarea {
+    padding: 0.8rem 1rem;
+    background: #f3f6f5;
+    border: 1.5px solid transparent;
+    border-radius: 14px;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s,
+      box-shadow 0.15s;
+
+    &:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: #075a5b;
+      box-shadow: 0 0 0 3px rgb(11 119 119 / 0.14);
+    }
+  }
+
+  .phone-input input {
+    padding-left: 3.25rem;
+  }
+}
+
+:host ::ng-deep .queue-panel .form-actions {
+  p-button,
+  .p-button {
+    display: flex;
+    width: 100%;
+  }
+
+  .p-button {
+    justify-content: center;
+    min-height: 48px;
+    font-size: 0.95rem;
+  }
+}
+
+// Large screens: a narrower form, leaving more room for the QR code.
+@media (min-width: 1200px) {
+  .walk-in-page {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+}
+
+// ===== Issued ticket: teal header, big number, then the details =====
+.walk-in-secondary > .ticket-card {
+  border: 1px solid #cfe6e1;
+  border-radius: 24px;
+}
+
+.walk-in-secondary > .ticket-card:has(.ticket-content) {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+
+  .ticket-content {
+    gap: 0;
+    padding-bottom: 1.25rem;
+  }
+
+  h3 {
+    width: 100%;
+    margin: 0;
+    padding: 0.8rem 1.25rem;
+    background: linear-gradient(150deg, #0b7777, #075a5b 55%, #043536);
+    color: #ffffff;
+    font-size: 1.1rem;
+  }
+
+  .ticket-number {
+    margin: 1.1rem 1.25rem 0;
+    padding: 0.6rem 2rem;
+    background: #e4f2ef;
+    border-radius: 20px;
+    color: #075a5b;
+    font-size: clamp(2.5rem, 4vw, 3.5rem);
+    line-height: 1.15;
+  }
+
+  .ticket-details {
+    justify-self: stretch;
+    gap: 0.4rem;
+    margin-top: 1rem;
+    padding: 0 1.25rem;
+  }
+
+  .ticket-patient {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+
+  .ticket-reason {
+    margin: 0;
+    padding: 0.3rem 0.9rem;
+    background: #f3f6f5;
+    border-radius: 10px;
+    font-style: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ticket-issued {
+    margin: 0;
+    font-size: 0.82rem;
+  }
+
+  .ticket-status {
+    padding: 0.35rem 1.25rem;
+    background: #075a5b;
+    color: #ffffff;
+  }
+}
+
+// Phones: centred page header.
+@include bp.below-tablet {
+  .page-top {
+    justify-content: center;
+    text-align: center;
   }
 }

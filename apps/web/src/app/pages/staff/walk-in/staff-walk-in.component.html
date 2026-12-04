@@ -7,7 +7,13 @@
 
 <div class="walk-in-page">
   <section class="queue-panel" aria-labelledby="walk-in-title">
-    <h3 id="walk-in-title">New walk-in</h3>
+    <div class="panel-head">
+      <span class="panel-icon" aria-hidden="true"><i class="pi pi-user-plus"></i></span>
+      <div>
+        <h3 id="walk-in-title">New walk-in</h3>
+        <p>Fill in the patient's details to issue a ticket.</p>
+      </div>
+    </div>
     @if (isBeforeOpening()) {
       <p class="opening-notice" role="status">{{ clinicOpeningMessage() }}</p>
     }
@@ -133,6 +139,8 @@
   </section>
 
   <div class="walk-in-secondary">
+    <app-walk-in-qr class="qr-section" />
+
     <section
       class="ticket-card"
       aria-live="polite"
@@ -163,7 +171,5 @@
         </div>
       }
     </section>
-
-    <app-walk-in-qr class="qr-section" />
   </div>
 </div>

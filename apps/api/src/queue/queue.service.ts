@@ -24,6 +24,7 @@ import {
   closeQueueAndMoveUnservedFlow,
   moveAppointmentToNeedsRescheduleFlow,
 } from './missed/missed-appointments.helper';
+import { reopenQueueFlow } from './reopen/reopen-queue.helper';
 
 @Injectable()
 export class QueueService {
@@ -120,6 +121,10 @@ export class QueueService {
       },
       queueId,
     );
+  }
+
+  async reopenQueue(queueId: number) {
+    return reopenQueueFlow({ prisma: this.prisma, events: this.events }, queueId);
   }
 
   async callMissedAppointmentNow(

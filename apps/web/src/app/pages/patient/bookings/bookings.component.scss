@@ -112,7 +112,7 @@
     display: flex;
     gap: 0.6rem;
     overflow-x: auto;
-    padding-bottom: 0.25rem;
+    padding-bottom: 0.85rem; // keeps the scrollbar clear of the cards
 
     .date-card {
       display: flex;
@@ -689,15 +689,19 @@
     .detail-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: baseline;
+      gap: 1rem;
       font-size: 0.9rem;
 
       .label {
+        flex-shrink: 0;
         color: var(--text-muted);
         font-weight: 500;
       }
 
       .value {
+        min-width: 0;
+        text-align: right;
         color: var(--text-main);
         font-weight: 600;
 
@@ -717,6 +721,46 @@
 
     a {
       text-decoration: none;
+    }
+  }
+}
+
+// Phones: less padding, and each label sits above its value.
+@include bp.below-tablet {
+  .confirmation-container {
+    padding: 0;
+  }
+
+  .confirmation-card {
+    padding: 1.5rem 1.25rem;
+
+    .confirmed-details {
+      padding: 1rem 1.1rem;
+      gap: 0.85rem;
+
+      .detail-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.2rem;
+
+        .label {
+          font-size: 0.8rem;
+        }
+
+        .value {
+          text-align: left;
+        }
+      }
+    }
+
+    // Full-width, stacked buttons.
+    .confirmation-actions {
+      flex-direction: column;
+      gap: 0.75rem;
+
+      ::ng-deep .p-button {
+        width: 100%;
+      }
     }
   }
 }
@@ -759,6 +803,92 @@
   border-radius: var(--card-radius);
 }
 
+// Phones: once a slot is picked, the summary becomes a sheet above the bottom
+// navigation, so it can be confirmed without scrolling down.
+@include bp.below-tablet {
+  .bookings-layout:has(.booking-sidebar.has-selection) {
+    // Room to scroll the last slots and guidelines clear of the sheet.
+    padding-bottom: 17rem;
+  }
+
+  .booking-sidebar.has-selection .summary-card {
+    position: fixed;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    left: 0;
+    z-index: 85;
+    max-height: 60dvh;
+    overflow-y: auto;
+    padding: 0.75rem 1rem 0.9rem;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 28px rgb(0 0 0 / 0.16);
+    animation: sheet-up 0.22s ease-out;
+
+    // The full details are shown again in the review dialog.
+    .selected-details .detail-row:nth-of-type(n + 3),
+    .booking-limit-note:not(.limit-reached) {
+      display: none;
+    }
+
+    // Taller dark green title bar, matching the review dialog. It stays in
+    // view if the sheet scrolls.
+    .summary-header {
+      position: sticky;
+      top: -0.75rem;
+      z-index: 1;
+      margin: -0.75rem -1rem 0.6rem;
+      padding: 1rem 1.25rem;
+      background: #075a5b;
+      border: 0;
+
+      h3,
+      h3 i {
+        color: #ffffff;
+      }
+
+      // Light red text on the green; a white pill appears on hover or press.
+      .clear-button {
+        padding: 0.2rem 0.75rem;
+        background: transparent;
+        border-radius: var(--pill-radius);
+        color: #ffb4b4;
+        font-weight: 700;
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease;
+
+        &:hover,
+        &:active,
+        &:focus-visible {
+          background: #ffffff;
+          color: #dc2626;
+        }
+      }
+    }
+
+    .selected-details {
+      gap: 0.35rem;
+
+      .detail-row {
+        padding-block: 0.1rem;
+        border: 0;
+      }
+    }
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .booking-sidebar.has-selection .summary-card {
+    animation: none;
+  }
+}
+
 @include bp.below-tablet {
   .bookings-banner {
     padding: 0;
@@ -774,14 +904,31 @@
   box-shadow:
     0 20px 25px -5px rgba(0, 0, 0, 0.15),
     0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  border: 1px solid var(--surface-200);
+  // No border, so no light edge shows around the green header.
+  border: 0;
 
+  // Dark green header with white text.
   .p-dialog-header {
-    padding: 1.25rem 1.5rem 0.75rem;
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--text-main);
-    border-bottom: 1px solid var(--surface-100);
+    padding: 0.8rem 1.25rem;
+    background: #075a5b;
+    color: #ffffff;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .p-dialog-title {
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: #ffffff;
+  }
+
+  .p-dialog-header .p-button {
+    color: #ffffff;
+
+    &:hover {
+      background: rgb(255 255 255 / 0.15);
+      color: #ffffff;
+    }
   }
 
   .p-dialog-content {
@@ -927,6 +1074,38 @@
 
     ::ng-deep .p-button {
       font-weight: 600;
+    }
+  }
+}
+
+// Review dialog: short weekday and a centered confirm button on phones.
+.review-modal-content .date-short {
+  display: none;
+}
+
+@include bp.below-tablet {
+  .review-modal-content {
+    .date-long {
+      display: none;
+    }
+
+    .date-short {
+      display: inline;
+    }
+
+    .modal-actions {
+      justify-content: center;
+
+      ::ng-deep .p-button {
+        min-height: 36px;
+        padding: 0.4rem 1rem;
+        gap: 0.35rem;
+        font-size: 0.8rem;
+
+        .p-button-icon {
+          font-size: 0.75rem;
+        }
+      }
     }
   }
 }

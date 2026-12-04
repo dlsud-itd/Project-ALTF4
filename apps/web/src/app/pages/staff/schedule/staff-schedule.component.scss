@@ -1702,3 +1702,79 @@ $schedule-gap-top: 1rem;
   gap: 0.6rem;
   margin-top: 0.85rem;
 }
+
+// Phones, By day: no stray cell lines, and the two counts are labelled chips.
+@include bp.below-tablet {
+  .schedule-page .table-wrapper .slot-table tbody tr.day-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0.4rem;
+    padding-bottom: 0.9rem;
+
+    td {
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .day-total,
+    .day-open {
+      justify-self: start;
+      padding: 0.2rem 0.7rem;
+      border-radius: 999px;
+      background: var(--primary-light);
+      color: var(--primary-color);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .day-total {
+      margin-left: 2.5rem;
+
+      &::after {
+        content: ' slots';
+      }
+    }
+
+    .day-open::after {
+      content: ' open';
+    }
+
+    &:has([aria-expanded='true']) :is(.day-total, .day-open) {
+      background: #ffffff;
+    }
+  }
+}
+
+// Phones: slot cards without stray cell lines or an empty actions row.
+@include bp.below-tablet {
+  .schedule-page .table-wrapper .slot-table tbody tr:not(.day-row) {
+    row-gap: 0.5rem;
+    padding: 0.85rem 1rem;
+
+    td {
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .cell-actions:not(:has(p-button)) {
+      display: none;
+    }
+  }
+}
+
+// Phones: no visible page heading. It stays for screen readers.
+@include bp.below-tablet {
+  .page-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .schedule-page {
+    padding-top: 0.75rem;
+  }
+}

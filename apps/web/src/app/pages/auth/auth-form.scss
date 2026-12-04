@@ -251,7 +251,13 @@ p-message {
   app-affiliation-selector,
   app-verification-channel-selector {
     --p-togglebutton-checked-background: #e4f2ef;
+    --p-togglebutton-checked-color: #{$petrol-deep};
     --p-togglebutton-hover-background: #f3f6f5;
+
+    // Same text weight in both rows.
+    .p-togglebutton {
+      font-weight: 600;
+    }
   }
 }
 
@@ -350,7 +356,7 @@ p-message {
 }
 
 // ---------- Phones: login, register and forgot password ----------
-// Full screen, wavy teal header with the logo, underlined fields.
+// Full screen, wavy teal header with the logo.
 @media (max-width: 767px) {
   // The negative margin cancels the auth layout's 16px padding.
   .auth-page:has(.auth-aside--compact-mobile) {
@@ -406,23 +412,8 @@ p-message {
     }
   }
 
-  :host ::ng-deep .auth-page:has(.auth-aside--compact-mobile) .auth-form {
-    input.p-inputtext,
-    .p-password-input {
-      padding-inline: 0 2.25rem; // room on the right for the eye icon
-      background: transparent;
-      border: 0;
-      border-bottom: 1px solid #c5d6d5;
-      border-radius: 0;
-      box-shadow: none;
-
-      &:focus {
-        border-bottom: 2px solid $petrol;
-      }
-
-      &:-webkit-autofill {
-        -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
-      }
-    }
+  // Room on the right for the eye icon.
+  :host ::ng-deep .auth-page:has(.auth-aside--compact-mobile) .auth-form .p-password-input {
+    padding-right: 2.75rem;
   }
 }

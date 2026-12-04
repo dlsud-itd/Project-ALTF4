@@ -42,3 +42,19 @@
     min-height: 44px;
   }
 }
+
+// Phones: icons only. The buttons keep their spoken labels.
+@media (max-width: 767px) {
+  .toggle-btn {
+    justify-content: center;
+    min-width: 48px;
+
+    i {
+      font-size: 1.05rem;
+    }
+
+    .btn-text {
+      display: none;
+    }
+  }
+}
