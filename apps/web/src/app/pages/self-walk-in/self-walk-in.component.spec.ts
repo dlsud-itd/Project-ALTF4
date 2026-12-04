@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
-import { QueueService } from '@core/services';
+import { of, Subject, throwError } from 'rxjs';
+import { QueueService, SseService } from '@core/services';
 import { QueueStatus } from '@core/models';
 import {
   SELF_WALK_IN_STORAGE_KEY,
@@ -13,6 +13,7 @@ import {
 describe('SelfWalkInComponent', () => {
   let fixture: ComponentFixture<SelfWalkInComponent>;
   let queueService: jasmine.SpyObj<QueueService>;
+  let sse: jasmine.SpyObj<SseService>;
 
   beforeEach(() => {
     localStorage.removeItem(SELF_WALK_IN_STORAGE_KEY);
@@ -44,11 +45,18 @@ describe('SelfWalkInComponent', () => {
         estimated_wait_minutes: null,
       }),
     );
+    sse = jasmine.createSpyObj('SseService', ['subscribeToQueue', 'disconnect'], {
+      connected$: of(true),
+      queueUpdated$: new Subject(),
+      queueCalled$: new Subject(),
+      reconnected$: new Subject(),
+    });
     TestBed.configureTestingModule({
       imports: [SelfWalkInComponent],
       providers: [
         provideNoopAnimations(),
         { provide: QueueService, useValue: queueService },
+        { provide: SseService, useValue: sse },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ code: 'abc' }) } },
@@ -82,6 +90,8 @@ describe('SelfWalkInComponent', () => {
       reasonForVisit: 'Headache',
     });
     expect(element.querySelector('.ticket-number')?.textContent).toContain('W-007');
+    expect(sse.subscribeToQueue).toHaveBeenCalledWith(1);
+    expect(element.querySelectorAll('.tracker-step.current').length).toBe(1);
   });
 
   it('does not send an empty form', () => {
@@ -101,6 +111,17 @@ describe('SelfWalkInComponent', () => {
     expect(queueService.trackByToken).toHaveBeenCalledWith('trk_abc');
     expect(element.textContent).toContain("It's your turn");
     expect(element.querySelector('form')).toBeNull();
+  });
+
+  it('opens the ticket from the texted link', () => {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: { snapshot: { paramMap: convertToParamMap({ token: 'trk_abc' }) } },
+    });
+    const element = render();
+
+    expect(queueService.trackByToken).toHaveBeenCalledWith('trk_abc');
+    expect(queueService.getSelfWalkInInfo).not.toHaveBeenCalled();
+    expect(element.querySelector('.ticket-number')?.textContent).toContain('W-007');
   });
 
   it('hides the form for an expired code', () => {

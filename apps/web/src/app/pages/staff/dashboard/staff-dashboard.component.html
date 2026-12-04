@@ -50,14 +50,18 @@
       (onClick)="dashboard.onRecallCurrent()"
     />
     <p-button
-      [label]="dashboard.isQueueActive() ? 'Close Queue' : 'Queue Closed'"
-      icon="pi pi-lock"
+      [label]="dashboard.isQueueActive() ? 'Close Queue' : 'Reopen Queue'"
+      [icon]="dashboard.isQueueActive() ? 'pi pi-lock' : 'pi pi-lock-open'"
       severity="warn"
-      ariaLabel="Close queue for today"
+      [ariaLabel]="
+        dashboard.isQueueActive() ? 'Close queue for today' : 'Reopen queue for today'
+      "
       [outlined]="true"
       [loading]="dashboard.isClosingQueue()"
-      [disabled]="!dashboard.isQueueActive() || dashboard.isClosingQueue()"
-      (onClick)="dashboard.onCloseQueue()"
+      [disabled]="dashboard.isClosingQueue()"
+      (onClick)="
+        dashboard.isQueueActive() ? dashboard.onCloseQueue() : dashboard.onReopenQueue()
+      "
     />
   </div>
 </header>

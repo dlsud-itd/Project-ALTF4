@@ -44,8 +44,8 @@
         }
       </select>
       <div class="view-switch" role="group" aria-label="Monthly activity view">
-        <button type="button" [class.active]="trendView() === 'graph'" [attr.aria-pressed]="trendView() === 'graph'" (click)="trendView.set('graph')">Graph</button>
-        <button type="button" [class.active]="trendView() === 'table'" [attr.aria-pressed]="trendView() === 'table'" (click)="trendView.set('table')">Table</button>
+        <button type="button" [class.active]="trendView() === 'graph'" [attr.aria-pressed]="trendView() === 'graph'" (click)="trendView.set('graph')" aria-label="Graph view"><i class="pi pi-chart-bar" aria-hidden="true"></i><span class="view-label">Graph</span></button>
+        <button type="button" [class.active]="trendView() === 'table'" [attr.aria-pressed]="trendView() === 'table'" (click)="trendView.set('table')" aria-label="Table view"><i class="pi pi-table" aria-hidden="true"></i><span class="view-label">Table</span></button>
       </div>
     </header>
     @if (trendView() === 'graph') {
@@ -143,8 +143,8 @@
         </ul>
       }
       <div class="view-switch" role="group" aria-label="This week view">
-        <button type="button" [class.active]="weekView() === 'graph'" [attr.aria-pressed]="weekView() === 'graph'" (click)="weekView.set('graph')">Graph</button>
-        <button type="button" [class.active]="weekView() === 'table'" [attr.aria-pressed]="weekView() === 'table'" (click)="weekView.set('table')">Table</button>
+        <button type="button" [class.active]="weekView() === 'graph'" [attr.aria-pressed]="weekView() === 'graph'" (click)="weekView.set('graph')" aria-label="Graph view"><i class="pi pi-chart-bar" aria-hidden="true"></i><span class="view-label">Graph</span></button>
+        <button type="button" [class.active]="weekView() === 'table'" [attr.aria-pressed]="weekView() === 'table'" (click)="weekView.set('table')" aria-label="Table view"><i class="pi pi-table" aria-hidden="true"></i><span class="view-label">Table</span></button>
       </div>
     </header>
     @if (weekView() === 'graph') {

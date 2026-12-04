@@ -752,3 +752,57 @@
     margin-bottom: 0.75rem;
   }
 }
+
+// Phones: room between the tab labels and their scrollbar.
+@media (max-width: 600px) {
+  .admin-appointments-page .toolbar-card .filter-tabs {
+    padding-bottom: 0.7rem;
+    border-radius: 18px;
+    scrollbar-width: thin;
+  }
+}
+
+// ===== Phones: name and status on top, then the tags, then date and time =====
+@media (max-width: 767px) {
+  .admin-appointments-page .toolbar-card .filter-tab {
+    white-space: nowrap;
+  }
+
+  .appointments-table-card .table-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'patient patient status'
+      'affiliation ticket ticket'
+      'date date date';
+    align-items: center;
+    gap: 0.6rem 0.5rem;
+    min-width: 0;
+    padding: 1rem;
+
+    .col-patient {
+      grid-area: patient;
+    }
+
+    .col-status {
+      grid-area: status;
+      justify-self: end;
+    }
+
+    .col-affiliation {
+      grid-area: affiliation;
+    }
+
+    .col-ticket {
+      grid-area: ticket;
+      justify-self: start;
+    }
+
+    .col-date {
+      grid-area: date;
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 0.25rem 1rem;
+    }
+  }
+}

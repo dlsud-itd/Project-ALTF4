@@ -63,6 +63,11 @@ export const routes: Routes = [
         path: 'walk-in/:code',
         component: SelfWalkInComponent,
       },
+      // Link texted to a walk-in patient to reopen their ticket.
+      {
+        path: 'ticket/:token',
+        component: SelfWalkInComponent,
+      },
       {
         path: 'maintenance',
         component: MaintenanceComponent,

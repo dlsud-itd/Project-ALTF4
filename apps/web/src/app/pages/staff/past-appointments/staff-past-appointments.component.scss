@@ -442,3 +442,59 @@
     margin-bottom: 0.75rem;
   }
 }
+
+// Phones: name and status on top, then the tags, then date and time.
+@media (max-width: 860px) {
+  .appointments-table-card .table-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'patient patient status'
+      'affiliation booking booking'
+      'date date date'
+      'time time time';
+    align-items: center;
+    gap: 0.5rem 0.5rem;
+    min-width: 0;
+    padding: 1rem;
+
+    .col-patient {
+      grid-area: patient;
+      min-width: 0;
+    }
+
+    .col-status {
+      grid-area: status;
+      align-self: center;
+      justify-self: end;
+      margin: 0;
+    }
+
+    .col-affiliation {
+      grid-area: affiliation;
+    }
+
+    .col-booking {
+      grid-area: booking;
+      justify-self: start;
+    }
+
+    .col-date {
+      grid-area: date;
+      margin-top: 0.25rem;
+    }
+
+    .col-time {
+      grid-area: time;
+    }
+  }
+}
+
+// Phones: room between the tab labels and their scrollbar.
+@media (max-width: 600px) {
+  .past-appointments-page .toolbar-card .filter-tabs {
+    padding-bottom: 0.7rem;
+    border-radius: 18px;
+    scrollbar-width: thin;
+  }
+}

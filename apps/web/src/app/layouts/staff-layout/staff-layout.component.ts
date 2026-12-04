@@ -150,6 +150,24 @@ export class StaffLayoutComponent implements OnInit {
     { initialValue: this.router.url },
   );
 
+  // Phone header search. Remembering the page closes it after navigating away.
+  private readonly searchUrl = signal<string | null>(null);
+  readonly isSearchOpen = computed(
+    (): boolean => this.searchUrl() === this.currentUrl(),
+  );
+
+  toggleSearch(): void {
+    const open = !this.isSearchOpen();
+    this.searchUrl.set(open ? this.currentUrl() : null);
+    if (open) {
+      setTimeout(() =>
+        this.host.nativeElement
+          .querySelector<HTMLInputElement>('.portal-main .search-box input')
+          ?.focus(),
+      );
+    }
+  }
+
   // Title and subtitle for the top bar.
   readonly pageHeader = computed((): PageHeader | null => {
     const url = this.currentUrl();

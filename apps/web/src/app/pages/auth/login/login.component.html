@@ -5,12 +5,6 @@
 
   <app-auth-card title="Welcome Back!">
     <p class="auth-subtitle">Sign in to manage your clinic visits.</p>
-    @if (maintenanceActive()) {
-      <p-message
-        severity="warn"
-        text="System maintenance mode is enabled. Only Administrator accounts can sign in right now."
-      />
-    }
     @if (justRegistered) {
       <p-message severity="success" text="Account created. You can sign in now." />
     }
@@ -68,6 +62,13 @@
         }
         <a class="forgot-link" routerLink="/forgot-password">Forgot password?</a>
       </div>
+
+      @if (maintenanceActive()) {
+        <p-message
+          severity="warn"
+          text="System maintenance mode is enabled. Only Administrator accounts can sign in right now."
+        />
+      }
 
       <p-button type="submit" label="Sign in" icon="pi pi-arrow-up-right" iconPos="right" styleClass="auth-submit" [loading]="loading()" [disabled]="loading()" />
     </form>

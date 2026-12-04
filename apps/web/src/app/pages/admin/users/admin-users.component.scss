@@ -879,3 +879,91 @@
     margin-top: 0.15rem;
   }
 }
+
+// ===== Phones: compact user rows and cards =====
+@media (max-width: 767px) {
+  .admin-users-page .toolbar-card .filter-tab {
+    white-space: nowrap;
+  }
+
+  .users-table-card .table-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'user user user status'
+      'role affiliation affiliation affiliation'
+      'activity activity activity actions';
+    align-items: center;
+    gap: 0.65rem 0.5rem;
+    min-width: 0;
+    padding: 1rem;
+
+    .col-user {
+      grid-area: user;
+    }
+
+    .col-status {
+      grid-area: status;
+      justify-self: end;
+    }
+
+    .col-role {
+      grid-area: role;
+    }
+
+    .col-affiliation {
+      grid-area: affiliation;
+      justify-self: start;
+    }
+
+    .col-activity {
+      grid-area: activity;
+    }
+
+    .col-actions {
+      grid-area: actions;
+      justify-self: end;
+    }
+  }
+
+  .users-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .users-card-grid .user-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'badges'
+      'stats'
+      'actions';
+    gap: 0.75rem;
+    padding: 1rem;
+
+    .card-user-name {
+      white-space: normal;
+      font-size: 0.98rem;
+    }
+
+    .card-badges {
+      flex-direction: row;
+      align-items: center;
+    }
+
+    .card-stats {
+      justify-self: start;
+    }
+
+    .card-footer-actions {
+      justify-content: stretch;
+
+      p-button {
+        flex: 1;
+      }
+
+      ::ng-deep .p-button {
+        width: 100%;
+      }
+    }
+  }
+}

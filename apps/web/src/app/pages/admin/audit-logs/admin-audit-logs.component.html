@@ -3,6 +3,12 @@
   <div class="toolbar-card">
     <div class="filter-group">
       <!-- Category Tabs -->
+      <select class="tab-select" aria-label="Event category" (change)="setCategoryFilter($any($event.target).value)">
+        <option value="ALL" [selected]="categoryFilter() === 'ALL'">All events ({{ logs().length }})</option>
+        <option value="USER" [selected]="categoryFilter() === 'USER'">User events</option>
+        <option value="APPOINTMENT" [selected]="categoryFilter() === 'APPOINTMENT'">Appointments</option>
+        <option value="QUEUE" [selected]="categoryFilter() === 'QUEUE'">Queue ops</option>
+      </select>
       <div class="filter-tabs" role="tablist" aria-label="Action category filters">
         <button
           type="button"

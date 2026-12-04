@@ -362,3 +362,35 @@ $line: #edf2f2;
     }
   }
 }
+
+// Phones: filters and both bulk actions share one row. The actions become
+// round icon buttons; their text stays available to screen readers.
+@include bp.below-tablet {
+  .notification-controls {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .page-tabs {
+    margin-right: auto;
+  }
+
+  .page-tab {
+    padding: 0 0.85rem;
+  }
+
+  .toolbar-button {
+    flex-shrink: 0;
+    justify-content: center;
+    gap: 0;
+    width: $touch-target;
+    height: $touch-target;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+
+    i {
+      font-size: 1rem;
+    }
+  }
+}

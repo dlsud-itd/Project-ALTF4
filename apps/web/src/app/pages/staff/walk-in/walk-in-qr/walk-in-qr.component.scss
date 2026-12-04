@@ -4,10 +4,10 @@
 
 .qr-card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.25rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+  text-align: center;
   padding: 1.25rem;
   background: var(--surface-0);
   border: var(--card-border);
@@ -16,8 +16,8 @@
 }
 
 .qr-intro {
-  flex: 1 1 13rem;
   display: grid;
+  justify-items: center;
   gap: 0.55rem;
 
   h3 {
@@ -33,36 +33,66 @@
     font-size: 0.88rem;
     line-height: 1.45;
   }
+}
 
-  .qr-error {
-    color: #b42318;
-  }
+.qr-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 0.88rem;
 }
 
 .qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
   margin-top: 0.25rem;
 }
 
 .qr-preview {
   display: grid;
   justify-items: center;
-  gap: 0.35rem;
-  margin: 0 auto;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+
+  .qr-frame {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    // Shrinks on short screens so the whole code stays visible for scanning.
+    max-width: clamp(260px, calc(100vh - 390px), 420px);
+    padding: 0.9rem 0.9rem 0.8rem;
+    background: #ffffff;
+    border: 3px solid var(--primary-color);
+    border-radius: 24px;
+    box-shadow: 0 12px 30px rgb(7 90 91 / 0.16);
+  }
 
   img {
-    width: 164px;
-    max-width: 100%;
+    display: block;
+    width: 100%;
     height: auto;
-    border: 1px solid var(--surface-200);
-    border-radius: 12px;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+  }
+
+  .qr-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--primary-color);
+    font-size: 1rem;
+    font-weight: 700;
   }
 
   figcaption {
     display: grid;
     justify-items: center;
-    gap: 0.15rem;
+    gap: 0.2rem;
     color: var(--text-main);
-    font-size: 0.85rem;
+    font-size: 0.95rem;
   }
 
   a {
@@ -80,4 +110,71 @@
   color: #ffffff;
   font-size: 0.875rem;
   font-weight: 700;
+}
+
+// The hide/show button is the secondary, white action.
+:host ::ng-deep .qr-actions .p-button.qr-toggle {
+  background: #ffffff;
+  color: var(--primary-color);
+}
+
+// ===== Same look as the printed poster: teal header, date pill, green frame =====
+.qr-card {
+  overflow: hidden;
+  padding: 0 1.25rem 1.5rem;
+  border: 1px solid #cfe6e1;
+  border-radius: 24px;
+}
+
+.qr-intro {
+  margin: 0 -1.25rem;
+  padding: 1.5rem 1.25rem 1.75rem;
+  background: linear-gradient(150deg, #0b7777, #075a5b 55%, #043536);
+
+  h3 {
+    color: #ffffff;
+    font-size: 1.35rem;
+  }
+
+  p {
+    color: #d7eeea;
+  }
+}
+
+// The date moves above the code and sits on the edge of the header.
+.qr-preview figcaption {
+  display: contents;
+
+  strong {
+    order: -1;
+    margin-top: -2.3rem;
+    padding: 0.55rem 1.5rem;
+    background: #ffffff;
+    border: 2px solid var(--primary-color);
+    border-radius: 999px;
+    color: var(--primary-color);
+  }
+
+  a {
+    font-size: 0.9rem;
+  }
+}
+
+// A short header, with extra room below only when the date pill overlaps it.
+.qr-card .qr-intro {
+  gap: 0.2rem;
+  padding-block: 0.85rem;
+
+  h3 {
+    font-size: 1.15rem;
+  }
+
+  p {
+    max-width: 42rem;
+    font-size: 0.82rem;
+  }
+
+  &:has(+ .qr-preview) {
+    padding-bottom: 1.6rem;
+  }
 }

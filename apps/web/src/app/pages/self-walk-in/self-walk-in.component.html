@@ -6,22 +6,62 @@
   <app-auth-card [title]="ticket() ? 'Your Ticket' : 'Walk-in Check-in'">
     @if (ticket(); as current) {
       <div class="ticket" aria-live="polite">
-        <strong class="ticket-number">#{{ current.ticketNumber }}</strong>
+        <div
+          class="ticket-card"
+          [class.is-called]="status()?.status === 'CALLED'"
+        >
+          <span class="ticket-label">Queue number</span>
+          <strong class="ticket-number">#{{ current.ticketNumber }}</strong>
+          @if (status(); as live) {
+            <p class="ticket-status">{{ statusLabel(live.status) }}</p>
+          } @else {
+            <span class="skeleton" role="status" aria-label="Loading status"></span>
+          }
+        </div>
+
         @if (status(); as live) {
-          <p class="ticket-status">{{ statusLabel(live.status) }}</p>
           @if (live.status === "WAITING") {
-            <p class="ticket-copy">
-              Position {{ live.position_in_queue }} in the queue
-              @if (live.estimated_wait_minutes !== null) {
-                &middot; about {{ live.estimated_wait_minutes }} min wait
-              }
-            </p>
+            <dl class="ticket-stats">
+              <div>
+                <dt>Position</dt>
+                <dd>{{ live.position_in_queue }}</dd>
+              </div>
+              <div>
+                <dt>Estimated wait</dt>
+                <dd>
+                  @if (live.estimated_wait_minutes === null) {
+                    &ndash;
+                  } @else if (live.estimated_wait_minutes === 0) {
+                    Any moment
+                  } @else {
+                    {{ live.estimated_wait_minutes }} min
+                  }
+                </dd>
+              </div>
+            </dl>
           }
         }
+
+        @if (trackerSteps().length) {
+          <ol class="tracker" aria-label="Queue progress">
+            @for (step of trackerSteps(); track step.label) {
+              <li
+                class="tracker-step"
+                [class.done]="step.done"
+                [class.current]="step.current"
+                [attr.aria-current]="step.current ? 'step' : null"
+              >
+                <span class="step-dot" aria-hidden="true"></span>
+                <span class="step-label">{{ step.label }}</span>
+              </li>
+            }
+          </ol>
+        }
+
         <p class="ticket-copy">
           Keep this page open or take a screenshot of your number.
         </p>
-        @if (isFinished()) {
+        @if (isFinished() && !fromLink) {
           <p-button
             type="button"
             label="New check-in"
@@ -31,14 +71,16 @@
         }
       </div>
     } @else if (isChecking()) {
-      <p class="auth-subtitle" role="status">Checking the QR code...</p>
+      <p class="auth-subtitle" role="status">
+        {{ fromLink ? "Opening your ticket..." : "Checking the QR code..." }}
+      </p>
     } @else if (codeError()) {
       <p-message severity="error" [text]="codeError()!" />
       <p-button
         type="button"
         label="Try again"
         styleClass="auth-submit"
-        (onClick)="checkCode()"
+        (onClick)="retry()"
       />
     } @else if (closedReason()) {
       <p-message severity="warn" [text]="closedReason()!" />

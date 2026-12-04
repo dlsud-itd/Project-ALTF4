@@ -133,6 +133,7 @@ export type SelfWalkInInfoResponse = {
 };
 
 export type TrackingStatusResponse = {
+  queue_id?: number;
   ticket_number: string;
   status: QueueStatus;
   position_in_queue: number;

@@ -1,5 +1,12 @@
 <div class="past-appointments-page">
   <!-- Filter & Search Toolbar -->
+  <select class="tab-select" aria-label="Status filter" (change)="setStatusFilter($any($event.target).value)">
+    <option value="ALL" [selected]="statusFilter() === 'ALL'">All bookings ({{ pastAppointments().length }})</option>
+    <option value="COMPLETED" [selected]="statusFilter() === 'COMPLETED'">Completed</option>
+    <option value="NO_SHOW" [selected]="statusFilter() === 'NO_SHOW'">No-show</option>
+    <option value="CANCELLED" [selected]="statusFilter() === 'CANCELLED'">Cancelled</option>
+    <option value="EXPIRED" [selected]="statusFilter() === 'EXPIRED'">Expired</option>
+  </select>
   <div class="toolbar-card">
     <div class="filter-tabs">
       <button type="button" class="filter-tab" [class.active]="statusFilter() === 'ALL'"

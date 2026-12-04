@@ -164,16 +164,22 @@
                       [class.active]="trendView() === 'graph'"
                       [attr.aria-pressed]="trendView() === 'graph'"
                       (click)="trendView.set('graph')"
+                      aria-label="Graph view"
+                      title="Graph view"
                     >
-                      Graph
+                      <i class="pi pi-chart-line" aria-hidden="true"></i>
+                      <span class="view-label">Graph</span>
                     </button>
                     <button
                       type="button"
                       [class.active]="trendView() === 'table'"
                       [attr.aria-pressed]="trendView() === 'table'"
                       (click)="trendView.set('table')"
+                      aria-label="Table view"
+                      title="Table view"
                     >
-                      Table
+                      <i class="pi pi-table" aria-hidden="true"></i>
+                      <span class="view-label">Table</span>
                     </button>
                   </div>
                 </div>
@@ -259,16 +265,22 @@
                     [class.active]="weekView() === 'graph'"
                     [attr.aria-pressed]="weekView() === 'graph'"
                     (click)="weekView.set('graph')"
+                    aria-label="Graph view"
+                    title="Graph view"
                   >
-                    Graph
+                    <i class="pi pi-chart-bar" aria-hidden="true"></i>
+                    <span class="view-label">Graph</span>
                   </button>
                   <button
                     type="button"
                     [class.active]="weekView() === 'table'"
                     [attr.aria-pressed]="weekView() === 'table'"
                     (click)="weekView.set('table')"
+                    aria-label="Table view"
+                    title="Table view"
                   >
-                    Table
+                    <i class="pi pi-table" aria-hidden="true"></i>
+                    <span class="view-label">Table</span>
                   </button>
                 </div>
               </div>
