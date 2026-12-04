@@ -31,6 +31,7 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
     const result = await service.getTrackingStatus('trk_0123456789abcdef');
 
     expect(result).toEqual({
+      queue_id: 1,
       ticket_number: 'A-001',
       status: QueueStatus.WAITING,
       position_in_queue: 1,
@@ -62,6 +63,7 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
       'estimated_wait_minutes',
       'is_running_late',
       'position_in_queue',
+      'queue_id',
       'status',
       'ticket_number',
       'time_remaining_seconds',
