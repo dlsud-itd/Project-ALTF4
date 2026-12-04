@@ -62,6 +62,11 @@
               <span class="current-status">In consultation</span>
             }
             @if (isInService()) {
+              @if (isCurrentTicketExpired()) {
+                <p class="expired-notice" role="status">
+                  This booking's slot has ended and can no longer be completed. Cancel this entry to continue.
+                </p>
+              }
               <div class="ticket-actions">
                 @if (!isCurrentTicketExpired()) {
                   <p-button
