@@ -4,7 +4,7 @@
   </aside>
 
   <app-auth-card title="Verify Account">
-    @if (form.controls.channel.value === Channel.SMS) {
+    @if (sentChannel() === Channel.SMS) {
       <p class="auth-subtitle">Enter the 6-digit verification code sent via SMS to your registered mobile number.</p>
     } @else {
       <p class="auth-subtitle">Enter the 6-digit verification code sent to your email address.</p>
@@ -39,11 +39,6 @@
       </div>
 
       <div class="field">
-        <span class="field-label">Verification method</span>
-        <app-verification-channel-selector [control]="form.controls.channel" />
-      </div>
-
-      <div class="field">
         <label for="otp">6-digit verification code</label>
         <input
           id="otp"
@@ -69,17 +64,46 @@
       <div class="verify-actions">
         @if (resendCooldown() > 0) {
           <span class="resend-countdown">Resend code in {{ resendCooldown() }}s</span>
-        } @else {
+        } @else if (!showResendOptions()) {
           <button
             type="button"
             class="link-button"
             [disabled]="resending() || loading()"
-            (click)="onResend()"
+            (click)="openResendOptions()"
           >
-            {{ resending() ? 'Sending...' : 'Resend verification code' }}
+            Resend verification code
           </button>
         }
       </div>
+
+      @if (showResendOptions() && resendCooldown() === 0) {
+        <div class="resend-method-box">
+          <div class="resend-method-header">
+            <span class="field-label">Resend verification code via</span>
+            <button
+              type="button"
+              class="link-button resend-cancel"
+              [disabled]="resending()"
+              (click)="closeResendOptions()"
+            >
+              Cancel
+            </button>
+          </div>
+          <app-verification-channel-selector [control]="form.controls.channel" />
+          <p-button
+            type="button"
+            label="Send verification code"
+            icon="pi pi-send"
+            iconPos="right"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="resend-submit"
+            [loading]="resending()"
+            [disabled]="resending() || loading()"
+            (onClick)="onResend()"
+          />
+        </div>
+      }
 
       <p-button
         type="submit"
