@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppointmentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { DEFAULT_SLOT_CAPACITY } from '../common/clinic.constants';
 import { getManilaCalendarDate } from '../common/is-slot-past.util';
 import {
   buildDaySlots,
@@ -12,7 +13,7 @@ import {
 const SETTINGS_ID = 1;
 
 const SLOT_MINUTES = 30;
-const DEFAULT_CAPACITY = 1;
+const DEFAULT_CAPACITY = DEFAULT_SLOT_CAPACITY;
 // Calendar days after today that are filled automatically. Matches the two
 // weeks listed on the staff schedule page.
 const ROLLING_DAYS = 14;

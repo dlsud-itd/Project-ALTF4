@@ -43,3 +43,37 @@ export const hasSlotStarted = (
       : clinicDate;
   return `${date}T${startTime}:00` <= getManilaDateTime(now);
 };
+
+export const getSlotEndInstantMs = (
+  clinicDate: Date | string,
+  endTime: string,
+): number => {
+  const date =
+    clinicDate instanceof Date
+      ? clinicDate.toISOString().slice(0, 10)
+      : clinicDate;
+  return new Date(`${date}T${endTime}:00+08:00`).getTime();
+};
+
+export const isSlotPastGrace = (
+  clinicDate: Date | string,
+  endTime: string,
+  graceMinutes: number,
+  now: Date = new Date(),
+): boolean => {
+  const endMs = getSlotEndInstantMs(clinicDate, endTime);
+  return now.getTime() >= endMs + graceMinutes * 60_000;
+};
+
+export const isSlotEndingSoon = (
+  clinicDate: Date | string,
+  endTime: string,
+  soonMinutes: number,
+  now: Date = new Date(),
+): boolean => {
+  if (isSlotPast(clinicDate, endTime, now)) {
+    return false;
+  }
+  const endMs = getSlotEndInstantMs(clinicDate, endTime);
+  return endMs - now.getTime() <= soonMinutes * 60_000;
+};

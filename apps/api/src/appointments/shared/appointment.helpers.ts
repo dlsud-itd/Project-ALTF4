@@ -5,7 +5,10 @@ import {
   NotificationType,
   Prisma,
 } from '@prisma/client';
-import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/clinic.constants';
+import {
+  ACTIVE_APPOINTMENT_STATUSES,
+  OVERFLOW_BUFFER_SPOTS_PER_DAY,
+} from '../../common/clinic.constants';
 import { isSlotPast } from '../../common/is-slot-past.util';
 import { NotificationRecipientRole } from '../../notifications/notification-events';
 import { NotificationsService } from '../../notifications/notifications.service';
@@ -31,14 +34,25 @@ export type SlotWithBookedAppointments = {
   appointments: { patientId: number }[];
 };
 
-export type AppointmentDisplayStatus = AppointmentStatus | 'EXPIRED';
+export type AppointmentDisplayStatus =
+  | AppointmentStatus
+  | 'EXPIRED'
+  | 'RESCHEDULED';
 
 export function computeAppointmentDisplayStatus(
   status: AppointmentStatus,
   slot: { clinicDate: Date; endTime: string },
   completedAt?: Date | null,
   now: Date = new Date(),
+  options?: { wasRescheduled?: boolean; rescheduleDeadline?: Date | null },
 ): AppointmentDisplayStatus {
+  if (
+    status === AppointmentStatus.NEEDS_RESCHEDULE &&
+    options?.rescheduleDeadline &&
+    options.rescheduleDeadline <= now
+  ) {
+    return 'EXPIRED';
+  }
   if (
     status === AppointmentStatus.BOOKED &&
     isSlotPast(slot.clinicDate, slot.endTime, now)
@@ -51,6 +65,9 @@ export function computeAppointmentDisplayStatus(
     isSlotPast(slot.clinicDate, slot.endTime, completedAt)
   ) {
     return 'EXPIRED';
+  }
+  if (status === AppointmentStatus.BOOKED && options?.wasRescheduled) {
+    return 'RESCHEDULED';
   }
   return status;
 }
@@ -113,6 +130,7 @@ export async function lockAndValidateSlotTx(
   tx: Prisma.TransactionClient,
   slotId: number,
   patientId: number,
+  isReschedule = false,
 ): Promise<SlotWithBookedAppointments> {
   const lockedRows = await tx.$queryRaw<LockedSlotRow[]>`
     SELECT "id", "clinic_date", "start_time", "end_time", "capacity", "is_bookable"
@@ -166,6 +184,28 @@ export async function lockAndValidateSlotTx(
     throw new SlotUnavailableError(
       'This slot is now fully booked. Please select another slot.',
     );
+  }
+  if (
+    !isReschedule &&
+    slot.capacity > OVERFLOW_BUFFER_SPOTS_PER_DAY &&
+    typeof tx.clinicSlot?.findFirst === 'function'
+  ) {
+    const laterBookableSlot = await tx.clinicSlot.findFirst({
+      where: {
+        clinicDate: slot.clinicDate,
+        isBookable: true,
+        startTime: { gt: slot.startTime },
+      },
+      select: { id: true },
+    });
+    if (
+      !laterBookableSlot &&
+      activeCount >= slot.capacity - OVERFLOW_BUFFER_SPOTS_PER_DAY
+    ) {
+      throw new SlotUnavailableError(
+        'The final spot in this slot is reserved for rescheduled patients.',
+      );
+    }
   }
   if (slot.appointments.some((appt) => appt.patientId === patientId)) {
     throw new DuplicateBookingError(

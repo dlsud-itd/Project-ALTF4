@@ -1,0 +1,13 @@
+-- AlterEnum
+ALTER TYPE "AppointmentStatus" ADD VALUE IF NOT EXISTS 'NEEDS_RESCHEDULE';
+
+-- AlterEnum
+ALTER TYPE "NotificationType" ADD VALUE IF NOT EXISTS 'APPOINTMENT_DELAY';
+ALTER TYPE "NotificationType" ADD VALUE IF NOT EXISTS 'NEEDS_RESCHEDULE';
+ALTER TYPE "NotificationType" ADD VALUE IF NOT EXISTS 'RESCHEDULE_REMINDER';
+
+-- AlterTable
+ALTER TABLE "appointment" ADD COLUMN IF NOT EXISTS "reschedule_deadline" TIMESTAMP(3);
+ALTER TABLE "appointment" ADD COLUMN IF NOT EXISTS "was_rescheduled" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "appointment" ADD COLUMN IF NOT EXISTS "delay_notified_at" TIMESTAMP(3);
+ALTER TABLE "appointment" ADD COLUMN IF NOT EXISTS "reschedule_reminder_sent_at" TIMESTAMP(3);

@@ -28,6 +28,7 @@ import {
   SlotStatus,
   ClinicHours,
 } from '@core/models';
+import { DEFAULT_SLOT_CAPACITY } from '@core/config/clinic.constants';
 import {
   SlotsService,
   MaintenanceService,
@@ -78,7 +79,7 @@ const ERROR_DISMISS_MS = 5000;
 
 const HOURS_ERROR_FALLBACK = 'Could not load the clinic hours.';
 // Seats per slot when a whole day is added.
-const DAY_SLOT_CAPACITY = 1;
+const DAY_SLOT_CAPACITY = DEFAULT_SLOT_CAPACITY;
 
 type TagSeverity = 'success' | 'warn' | 'secondary';
 type SlotFilter = 'ALL' | 'open' | 'full' | 'closed' | 'expired';

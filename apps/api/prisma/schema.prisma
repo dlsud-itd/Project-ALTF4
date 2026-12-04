@@ -25,6 +25,7 @@ enum AccessRole {
 
 enum AppointmentStatus {
   BOOKED
+  NEEDS_RESCHEDULE
   CANCELLED
   COMPLETED
   NO_SHOW
@@ -54,6 +55,9 @@ enum NotificationType {
   BOOKING_CONFIRMATION
   BOOKING_CANCELLATION
   BOOKING_RESCHEDULE
+  APPOINTMENT_DELAY
+  NEEDS_RESCHEDULE
+  RESCHEDULE_REMINDER
   QUEUE_STATUS_UPDATE
   APPROACHING_TURN
   QUEUE_CALL
@@ -184,7 +188,7 @@ model ClinicSlot {
   clinicDate DateTime @map("clinic_date") @db.Date
   startTime  String   @map("start_time") @db.VarChar(10)
   endTime    String   @map("end_time") @db.VarChar(10)
-  capacity   Int      @default(1)
+  capacity   Int      @default(3)
   isBookable Boolean  @default(true) @map("is_bookable")
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
@@ -198,10 +202,14 @@ model Appointment {
   id        Int               @id @default(autoincrement())
   patientId Int               @map("patient_id")
   slotId    Int               @map("slot_id")
-  status    AppointmentStatus @default(BOOKED)
-  archived  Boolean           @default(false)
-  bookingId String?           @unique @map("booking_id") @db.VarChar(40)
-  createdAt DateTime          @default(now()) @map("created_at")
+  status                   AppointmentStatus @default(BOOKED)
+  archived                 Boolean           @default(false)
+  bookingId                String?           @unique @map("booking_id") @db.VarChar(40)
+  rescheduleDeadline       DateTime?         @map("reschedule_deadline")
+  wasRescheduled           Boolean           @default(false) @map("was_rescheduled")
+  delayNotifiedAt          DateTime?         @map("delay_notified_at")
+  rescheduleReminderSentAt DateTime?         @map("reschedule_reminder_sent_at")
+  createdAt                DateTime          @default(now()) @map("created_at")
   updatedAt DateTime          @updatedAt @map("updated_at")
 
   patient       User           @relation(fields: [patientId], references: [id], onDelete: Cascade)

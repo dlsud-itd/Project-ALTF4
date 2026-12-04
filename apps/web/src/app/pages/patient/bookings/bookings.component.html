@@ -201,13 +201,18 @@
                       {{ slot.timeRange }}
                     </span>
 
-                    @if (slot.remainingCapacity <= 1) {
+                    @if (slot.remainingCapacity <= 0 || !slot.isBookable) {
+                      <p-tag value="Full" severity="danger" />
+                    } @else if (slot.remainingCapacity <= 1) {
                       <p-tag
                         [value]="slot.remainingCapacity + ' left'"
                         severity="warn"
                       />
                     } @else {
-                      <p-tag value="Available" severity="success" />
+                      <p-tag
+                        [value]="slot.remainingCapacity + ' of ' + slot.totalCapacity + ' left'"
+                        severity="success"
+                      />
                     }
                   </div>
 
@@ -228,10 +233,7 @@
                   <div class="slot-footer">
                     <div class="capacity-indicator">
                       <span class="capacity-text">
-                        {{ slot.remainingCapacity }}/{{
-                          slot.totalCapacity
-                        }}
-                        capacity available
+                        {{ slot.remainingCapacity }} of {{ slot.totalCapacity }} spots left
                       </span>
                     </div>
 

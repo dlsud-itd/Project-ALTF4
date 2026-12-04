@@ -3,8 +3,19 @@ import { AppointmentStatus, NotificationType, QueueSource, QueueStatus } from '@
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationRecipientRole } from '../../notifications/notification-events';
-import { ACTIVE_QUEUE_STATUSES } from '../../common/clinic.constants';
-import { getManilaDateTime, isSlotPast } from '../../common/is-slot-past.util';
+import {
+  ACTIVE_QUEUE_STATUSES,
+  UNSERVED_SLOT_GRACE_MINUTES,
+} from '../../common/clinic.constants';
+import {
+  getManilaDateTime,
+  isSlotPast,
+  isSlotPastGrace,
+} from '../../common/is-slot-past.util';
+import {
+  handleOverdueUnservedAppointmentsFlow,
+  processNeedsRescheduleLifecycleFlow,
+} from '../missed/missed-appointments.helper';
 import { findClosingTime } from '../../common/clinic-hours';
 import { entriesAheadFilter } from '../../common/queue-ahead.util';
 import {
@@ -33,6 +44,7 @@ export type QueueAppointmentReference = {
 export function isQueueBookingExpired(
   appointment: QueueAppointmentReference | undefined,
   now: Date = new Date(),
+  graceMinutes = 0,
 ): boolean {
   if (!appointment) {
     return false;
@@ -42,10 +54,19 @@ export function isQueueBookingExpired(
   }
   if (
     appointment.slot?.clinicDate &&
-    appointment.slot.endTime !== undefined &&
-    isSlotPast(appointment.slot.clinicDate, appointment.slot.endTime, now)
+    appointment.slot.endTime !== undefined
   ) {
-    return true;
+    if (graceMinutes > 0) {
+      return isSlotPastGrace(
+        appointment.slot.clinicDate,
+        appointment.slot.endTime,
+        graceMinutes,
+        now,
+      );
+    }
+    if (isSlotPast(appointment.slot.clinicDate, appointment.slot.endTime, now)) {
+      return true;
+    }
   }
   return false;
 }
@@ -108,7 +129,7 @@ export async function getOrderedWaitingEntriesFlow(
       }
     ).appointment;
     if (!appt) return true;
-    if (isQueueBookingExpired(appt, now)) return false;
+    if (isQueueBookingExpired(appt, now, UNSERVED_SLOT_GRACE_MINUTES)) return false;
     const apptDate = appt.slot?.clinicDate;
     if (apptDate) {
       const apptDateStr = apptDate.toISOString().split('T')[0];
@@ -253,119 +274,11 @@ export async function sweepOverdueEntriesFlow(
     expiredCalledCount += expiredTickets.length;
   }
 
-  let expiredBookingCount = 0;
-  if (!prisma.appointment?.findMany) {
-    return { expiredCalledCount, expiredBookingCount };
-  }
-
-  const bookedAppointments = await prisma.appointment.findMany({
-    where: { status: AppointmentStatus.BOOKED },
-    select: {
-      id: true,
-      slot: { select: { clinicDate: true, endTime: true } },
-      queueEntries: {
-        select: {
-          id: true,
-          dailyQueueId: true,
-          ticketNumber: true,
-          status: true,
-          patientId: true,
-          phoneNumber: true,
-          email: true,
-          firstName: true,
-        },
-      },
-    },
-  });
-
-  const overdueAppointments = (bookedAppointments ?? []).filter((appt) => {
-    if (!isSlotPast(appt.slot.clinicDate, appt.slot.endTime, now)) {
-      return false;
-    }
-    return !appt.queueEntries.some(
-      (entry) =>
-        entry.status === QueueStatus.IN_CONSULTATION ||
-        entry.status === QueueStatus.COMPLETED,
-    );
-  });
-
-  for (const appt of overdueAppointments) {
-    const expiredQueueEntries = await prisma.$transaction(async (tx) => {
-      const updatedAppt = await tx.appointment.updateMany({
-        where: { id: appt.id, status: AppointmentStatus.BOOKED },
-        data: { status: AppointmentStatus.NO_SHOW },
-      });
-      if (updatedAppt.count !== 1) {
-        return [];
-      }
-
-      const transitioned: {
-        id: number;
-        dailyQueueId: number;
-        ticketNumber: string;
-        patientId: number | null;
-        phoneNumber: string | null;
-        email: string | null;
-        firstName: string | null;
-      }[] = [];
-
-      for (const entry of appt.queueEntries) {
-        if (
-          entry.status !== QueueStatus.WAITING &&
-          entry.status !== QueueStatus.CALLED
-        ) {
-          continue;
-        }
-        const changed = await tx.queueEntry.updateMany({
-          where: {
-            id: entry.id,
-            status: { in: [QueueStatus.WAITING, QueueStatus.CALLED] },
-          },
-          data: {
-            status: QueueStatus.NO_SHOW,
-            noShowAt: now,
-            graceExpiresAt: null,
-          },
-        });
-        if (changed.count === 1) {
-          await tx.queueStatusHistory.create({
-            data: { queueEntryId: entry.id, status: QueueStatus.NO_SHOW },
-          });
-          transitioned.push({
-            id: entry.id,
-            dailyQueueId: entry.dailyQueueId,
-            ticketNumber: entry.ticketNumber,
-            patientId: entry.patientId,
-            phoneNumber: entry.phoneNumber,
-            email: entry.email,
-            firstName: entry.firstName,
-          });
-        }
-      }
-
-      return transitioned;
-    });
-
-    if (expiredQueueEntries.length > 0) {
-      expiredBookingCount += 1;
-      for (const entry of expiredQueueEntries) {
-        await emitAndNotifyNoShow(
-          deps,
-          entry.dailyQueueId,
-          {
-            id: entry.id,
-            patientId: entry.patientId,
-            phoneNumber: entry.phoneNumber,
-            email: entry.email,
-            firstName: entry.firstName,
-            ticketNumber: entry.ticketNumber,
-            noShowAt: now,
-          },
-          now,
-        );
-      }
-    }
-  }
+  const expiredBookingCount = await handleOverdueUnservedAppointmentsFlow(
+    deps,
+    now,
+  );
+  await processNeedsRescheduleLifecycleFlow(deps, now);
 
   return { expiredCalledCount, expiredBookingCount };
 }

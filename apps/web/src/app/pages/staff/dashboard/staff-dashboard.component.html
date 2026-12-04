@@ -49,6 +49,16 @@
       "
       (onClick)="dashboard.onRecallCurrent()"
     />
+    <p-button
+      [label]="dashboard.isQueueActive() ? 'Close Queue' : 'Queue Closed'"
+      icon="pi pi-lock"
+      severity="warn"
+      ariaLabel="Close queue for today"
+      [outlined]="true"
+      [loading]="dashboard.isClosingQueue()"
+      [disabled]="!dashboard.isQueueActive() || dashboard.isClosingQueue()"
+      (onClick)="dashboard.onCloseQueue()"
+    />
   </div>
 </header>
 
@@ -75,12 +85,17 @@
     [averageWaitMinutes]="dashboard.averageWaitMinutes()"
     [callNextClosedReason]="dashboard.callNextClosedReason()"
     [waitingTickets]="dashboard.waitingTickets()"
+    [missedAppointments]="dashboard.missedAppointments()"
+    [missedActionId]="dashboard.missedActionId()"
     [isStatsLoading]="dashboard.isStatsLoading()"
     [hasStatsError]="dashboard.hasStatsError()"
     (callNext)="dashboard.onCallNext()"
     (patientArrived)="dashboard.onPatientArrived()"
     (cancelEntry)="dashboard.onCancelEntry()"
     (complete)="dashboard.onComplete()"
+    (callMissedNow)="dashboard.onCallMissedNow($event)"
+    (carryOverMissed)="dashboard.onCarryOverMissed($event)"
+    (sendRescheduleOffer)="dashboard.onSendRescheduleOffer($event)"
     (retryStats)="dashboard.onRetryStats()"
   />
 

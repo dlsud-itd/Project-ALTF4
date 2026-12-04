@@ -123,4 +123,54 @@ export class QueueService {
       { headers: this.authService.getAuthHeaders() },
     );
   }
+
+  closeQueue(queueId: number): Observable<{
+    message: string;
+    is_open: boolean;
+    moved_to_needs_reschedule: number;
+  }> {
+    return this.http.post<{
+      message: string;
+      is_open: boolean;
+      moved_to_needs_reschedule: number;
+    }>(
+      `${this.apiConfig.apiUrl}/queues/${queueId}/close`,
+      {},
+      { headers: this.authService.getAuthHeaders() },
+    );
+  }
+
+  callMissedNow(
+    queueId: number,
+    appointmentId: number,
+    req: CallNextRequest,
+  ): Observable<unknown> {
+    return this.http.post(
+      `${this.apiConfig.apiUrl}/queues/${queueId}/missed/${appointmentId}/call-now`,
+      req,
+      { headers: this.authService.getAuthHeaders() },
+    );
+  }
+
+  carryOverMissed(
+    queueId: number,
+    appointmentId: number,
+  ): Observable<{ carriedOver: boolean; newSlotId?: number }> {
+    return this.http.post<{ carriedOver: boolean; newSlotId?: number }>(
+      `${this.apiConfig.apiUrl}/queues/${queueId}/missed/${appointmentId}/carry-over`,
+      {},
+      { headers: this.authService.getAuthHeaders() },
+    );
+  }
+
+  sendRescheduleOffer(
+    queueId: number,
+    appointmentId: number,
+  ): Observable<{ moved: boolean }> {
+    return this.http.post<{ moved: boolean }>(
+      `${this.apiConfig.apiUrl}/queues/${queueId}/missed/${appointmentId}/needs-reschedule`,
+      {},
+      { headers: this.authService.getAuthHeaders() },
+    );
+  }
 }

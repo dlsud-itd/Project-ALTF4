@@ -3,6 +3,13 @@ import { AppointmentStatus, QueueStatus } from '@prisma/client';
 export const MAX_ACTIVE_BOOKINGS = 3;
 export const DEFAULT_SERVICE_DURATION_MINUTES = 15;
 export const SLOT_DURATION_MINUTES = 30;
+export const ALLOWED_SLOT_CAPACITIES = [1, 2, 3] as const;
+export const DEFAULT_SLOT_CAPACITY = 3;
+export const UNSERVED_SLOT_GRACE_MINUTES = 30;
+export const RESCHEDULE_WINDOW_DAYS = 7;
+export const RESCHEDULE_REMINDER_DAY = 5;
+export const OVERFLOW_BUFFER_SPOTS_PER_DAY = 1;
+export const SLOT_ENDING_SOON_MINUTES = 10;
 export const MILLISECONDS_PER_MINUTE = 60_000;
 export const MILLISECONDS_PER_SECOND = 1_000;
 

@@ -28,7 +28,7 @@ import {
   NotificationsListResponseDto,
 } from './dto/notification-response.dto';
 
-const SSE_HEARTBEAT_INTERVAL_MS = 25_000;
+const SSE_HEARTBEAT_INTERVAL_MS = 15_000;
 const EXTERNAL_FAILURE_THRESHOLD = 2;
 const EXTERNAL_FAILURE_WINDOW_MS = 10 * 60_000;
 

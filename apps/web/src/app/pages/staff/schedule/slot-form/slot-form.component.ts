@@ -24,6 +24,10 @@ import { Message } from 'primeng/message';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { ClinicHours, ClinicSlot, SlotFormValue } from '@core/models';
 import {
+  ALLOWED_SLOT_CAPACITIES,
+  DEFAULT_SLOT_CAPACITY,
+} from '@core/config/clinic.constants';
+import {
   DEFAULT_CLINIC_HOURS,
   describeClinicHours,
   getHolidayDates,
@@ -36,12 +40,25 @@ import {
   toTimeParam,
 } from '@core/utils';
 
-const MIN_CAPACITY = 1;
-const DEFAULT_CAPACITY = 1;
 const TIME_ORDER_ERROR = 'timeOrder';
 const PAST_DATE_ERROR = 'pastDate';
 const PAST_TIME_ERROR = 'pastTime';
 const SLOT_TIMES_ERROR = 'slotTimes';
+const ALLOWED_CAPACITY_ERROR = 'allowedCapacity';
+
+const isAllowedSlotCapacity = (value: unknown): value is number =>
+  typeof value === 'number' &&
+  (ALLOWED_SLOT_CAPACITIES as readonly number[]).includes(value);
+
+const allowedCapacityValidator: ValidatorFn = (
+  control: AbstractControl,
+): ValidationErrors | null => {
+  const value = control.value;
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return isAllowedSlotCapacity(value) ? null : { [ALLOWED_CAPACITY_ERROR]: true };
+};
 
 // Start of the current day in local time.
 const startOfToday = (): Date => {
@@ -115,12 +132,9 @@ export class SlotFormComponent {
     const slot: ClinicSlot | null = this.slot();
     return slot ? slot.capacity - slot.remainingCapacity : 0;
   });
+  readonly minCapacity = computed((): number => Math.max(1, this.bookedCount()));
   // Date and time are locked once patients hold seats in the slot.
   readonly isScheduleLocked = computed((): boolean => this.bookedCount() > 0);
-  // The API rejects a capacity below the seats already booked.
-  readonly minCapacity = computed((): number =>
-    Math.max(MIN_CAPACITY, this.bookedCount()),
-  );
 
   // Stops adding or moving a slot onto a holiday. A slot already on one can
   // still be edited, as long as its date stays the same.
@@ -178,7 +192,10 @@ export class SlotFormComponent {
       ]),
       startTime: ['', [Validators.required]],
       endTime: ['', [Validators.required]],
-      capacity: [DEFAULT_CAPACITY, [Validators.required]],
+      capacity: this.fb.control<number | null>(DEFAULT_SLOT_CAPACITY, [
+        Validators.required,
+        allowedCapacityValidator,
+      ]),
       isBookable: [true],
     },
     {
@@ -199,12 +216,18 @@ export class SlotFormComponent {
       }
       const slot: ClinicSlot | null = this.slot();
       const date: string | null = slot?.clinicDate ?? this.defaultDate();
+      const initialCapacity =
+        slot !== null
+          ? isAllowedSlotCapacity(slot.capacity)
+            ? slot.capacity
+            : null
+          : DEFAULT_SLOT_CAPACITY;
       untracked((): void => {
         this.form.reset({
           clinicDate: date ? parseDateParam(date) : null,
           startTime: slot?.startTime ?? '',
           endTime: slot?.endTime ?? '',
-          capacity: slot?.capacity ?? DEFAULT_CAPACITY,
+          capacity: initialCapacity,
           isBookable: slot?.isBookable ?? true,
         });
         this.applyLockState();
@@ -263,16 +286,32 @@ export class SlotFormComponent {
   hasCapacityError(): boolean {
     const control = this.form.controls.capacity;
     const isTouched: boolean = control.touched || control.dirty;
-    return isTouched && !(control.value >= this.minCapacity());
+    if (!isTouched) {
+      return false;
+    }
+    return (
+      control.invalid ||
+      (typeof control.value === 'number' && control.value < this.bookedCount())
+    );
+  }
+
+  hasCapacityBelowBookedError(): boolean {
+    const value = this.form.controls.capacity.value;
+    return typeof value === 'number' && value < this.bookedCount();
   }
 
   onSubmit(): void {
-    const { clinicDate, ...rest } = this.form.getRawValue();
-    if (this.form.invalid || this.hasCapacityError() || !clinicDate) {
+    const { clinicDate, capacity, ...rest } = this.form.getRawValue();
+    if (
+      this.form.invalid ||
+      capacity === null ||
+      this.hasCapacityBelowBookedError() ||
+      !clinicDate
+    ) {
       this.form.markAllAsTouched();
       return;
     }
-    this.save.emit({ ...rest, clinicDate: toDateParam(clinicDate) });
+    this.save.emit({ ...rest, capacity, clinicDate: toDateParam(clinicDate) });
   }
 
   onCancel(): void {

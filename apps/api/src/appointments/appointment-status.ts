@@ -5,9 +5,14 @@ export const APPOINTMENT_STATUS_TRANSITIONS: Record<
   readonly AppointmentStatus[]
 > = {
   [AppointmentStatus.BOOKED]: [
+    AppointmentStatus.NEEDS_RESCHEDULE,
     AppointmentStatus.CANCELLED,
     AppointmentStatus.COMPLETED,
     AppointmentStatus.NO_SHOW,
+  ],
+  [AppointmentStatus.NEEDS_RESCHEDULE]: [
+    AppointmentStatus.BOOKED,
+    AppointmentStatus.CANCELLED,
   ],
   [AppointmentStatus.CANCELLED]: [],
   [AppointmentStatus.COMPLETED]: [],

@@ -28,6 +28,8 @@ export async function findAppointmentsFlow(
     select: {
       id: true,
       status: true,
+      wasRescheduled: true,
+      rescheduleDeadline: true,
       createdAt: true,
       archived: true,
       bookingId: true,
@@ -166,7 +168,13 @@ export async function findAppointmentsFlow(
           appt.slot,
           latestEntry?.completedAt ?? null,
           now,
+          {
+            wasRescheduled: appt.wasRescheduled,
+            rescheduleDeadline: appt.rescheduleDeadline,
+          },
         ),
+        wasRescheduled: appt.wasRescheduled,
+        rescheduleDeadline: appt.rescheduleDeadline,
         createdAt: appt.createdAt,
         archived: appt.archived,
         bookingId: appt.bookingId,
@@ -212,6 +220,8 @@ export async function findAppointmentFlow(
       id: true,
       patientId: true,
       status: true,
+      wasRescheduled: true,
+      rescheduleDeadline: true,
       createdAt: true,
       patient: {
         select: {
@@ -258,7 +268,14 @@ export async function findAppointmentFlow(
         appointment.status,
         appointment.slot,
         appointment.queueEntries[0]?.completedAt ?? null,
+        new Date(),
+        {
+          wasRescheduled: appointment.wasRescheduled,
+          rescheduleDeadline: appointment.rescheduleDeadline,
+        },
       ),
+      wasRescheduled: appointment.wasRescheduled,
+      rescheduleDeadline: appointment.rescheduleDeadline,
       createdAt: appointment.createdAt,
       patient: appointment.patient,
       slot: {

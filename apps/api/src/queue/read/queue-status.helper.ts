@@ -6,6 +6,7 @@ import {
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
 import { presentServingTicket, presentWaitingTicket } from '../queue-presenter';
+import { getMissedAppointmentsForQueueFlow } from '../missed/missed-appointments.helper';
 import {
   NO_FALLBACK,
   QueueAppointmentReference,
@@ -164,7 +165,7 @@ export async function getQueueStatusFlow(
     current_serving: servingTicket,
     total_waiting: waitingEntries.length,
     waiting_tickets: waitingEntries.map((entry) =>
-      presentWaitingTicket(entry, includePatientDetails),
+      presentWaitingTicket(entry, includePatientDetails, now),
     ),
     avg_wait_time_minutes: averageWaitMinutes,
     average_wait_minutes: averageWaitMinutes,
@@ -180,6 +181,11 @@ export async function getQueueStatusFlow(
         total_no_shows_today: totalNoShowsToday,
         grace_period_ms: GRACE_PERIOD_MS,
         newly_no_show_ticket_numbers: newlyNoShowTickets,
+        missed_appointments: await getMissedAppointmentsForQueueFlow(
+          prisma,
+          queueId,
+          now,
+        ),
       }
     : response;
 }

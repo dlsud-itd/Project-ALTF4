@@ -1,4 +1,6 @@
 import { QueueStatus } from '@prisma/client';
+import { SLOT_ENDING_SOON_MINUTES } from '../common/clinic.constants';
+import { isSlotEndingSoon } from '../common/is-slot-past.util';
 
 type QueueTicket = {
   id: number;
@@ -7,6 +9,12 @@ type QueueTicket = {
   firstName?: string | null;
   lastName?: string | null;
   reasonForVisit?: string | null;
+  appointment?: {
+    slot?: {
+      clinicDate?: Date;
+      endTime?: string;
+    } | null;
+  } | null;
 };
 
 type ServingQueueTicket = QueueTicket & {
@@ -19,7 +27,12 @@ type ServingQueueTicket = QueueTicket & {
 export function presentWaitingTicket(
   entry: QueueTicket,
   includePatientDetails: boolean,
+  now: Date = new Date(),
 ) {
+  const slot = entry.appointment?.slot;
+  const isSlotEnding =
+    Boolean(slot?.clinicDate && slot?.endTime) &&
+    isSlotEndingSoon(slot!.clinicDate!, slot!.endTime!, SLOT_ENDING_SOON_MINUTES, now);
   return {
     queue_entry_id: entry.id,
     ticket_number: entry.ticketNumber,
@@ -29,6 +42,8 @@ export function presentWaitingTicket(
           patient_name:
             `${entry.firstName || ''} ${entry.lastName || ''}`.trim() || null,
           reason_for_visit: entry.reasonForVisit || null,
+          is_slot_ending_soon: isSlotEnding,
+          slot_end_time: slot?.endTime ?? null,
         }
       : {}),
   };

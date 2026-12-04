@@ -29,6 +29,11 @@ export const PASSWORD_RESET_OTP_LENGTH = 6;
 export const PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = 60;
 
 export const CLINIC_OPENING_TIME = '08:00';
+export const ALLOWED_SLOT_CAPACITIES = [1, 2, 3] as const;
+export const DEFAULT_SLOT_CAPACITY = 3;
+export const UNSERVED_SLOT_GRACE_MINUTES = 30;
+export const RESCHEDULE_WINDOW_DAYS = 7;
+export const OVERFLOW_BUFFER_SPOTS_PER_DAY = 1;
 export const clinicOpeningMessage = (openingTime: string): string => {
   const [hour, minute] = openingTime.split(':').map(Number);
   const opens = `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;

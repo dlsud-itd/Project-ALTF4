@@ -35,9 +35,13 @@ export enum SseConnectionStatus {
 export class SseService implements OnDestroy {
   private eventSource: EventSource | null = null;
   private currentQueueId: number | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectAttempts = 0;
+  private hasConnectedOnce = false;
   private readonly isConnected$ = new BehaviorSubject<boolean>(false);
   private readonly queueCalledSubject$ = new Subject<QueueCalledEvent>();
   private readonly queueUpdatedSubject$ = new Subject<QueueUpdatedEvent>();
+  private readonly reconnectedSubject$ = new Subject<void>();
 
   constructor(
     private readonly apiConfig: ApiConfigService,
@@ -59,6 +63,14 @@ export class SseService implements OnDestroy {
     return this.queueUpdatedSubject$.asObservable();
   }
 
+  get reconnected$(): Observable<void> {
+    return this.reconnectedSubject$.asObservable();
+  }
+
+  get isConnected(): boolean {
+    return this.isConnected$.value;
+  }
+
   // Establishes an EventSource stream for the given queue ID and listens for server events.
   subscribeToQueue(queueId: number): void {
     if (typeof window === 'undefined') {
@@ -71,19 +83,37 @@ export class SseService implements OnDestroy {
 
     this.disconnect();
     this.currentQueueId = queueId;
+    this.hasConnectedOnce = false;
+    this.reconnectAttempts = 0;
+    this.connect(queueId);
+  }
+
+  private connect(queueId: number): void {
+    if (typeof window === 'undefined' || this.currentQueueId !== queueId) {
+      return;
+    }
 
     const sseUrl = `${this.apiConfig.apiUrl}/queues/${queueId}/events`;
-    this.eventSource = new EventSource(sseUrl);
+    this.eventSource = new EventSource(sseUrl, { withCredentials: true });
 
     this.eventSource.onopen = (): void => {
       this.zone.run(() => {
+        const wasReconnect = this.hasConnectedOnce;
+        this.hasConnectedOnce = true;
+        this.reconnectAttempts = 0;
         this.isConnected$.next(true);
+        if (wasReconnect) {
+          this.reconnectedSubject$.next();
+        }
       });
     };
 
     this.eventSource.onerror = (): void => {
       this.zone.run(() => {
         this.isConnected$.next(false);
+        this.eventSource?.close();
+        this.eventSource = null;
+        this.scheduleReconnect(queueId);
       });
     };
 
@@ -110,14 +140,32 @@ export class SseService implements OnDestroy {
     });
   }
 
+  private scheduleReconnect(queueId: number): void {
+    if (this.reconnectTimer !== null || this.currentQueueId !== queueId) {
+      return;
+    }
+    const delayMs = Math.min(1000 * 2 ** this.reconnectAttempts, 15_000);
+    this.reconnectAttempts += 1;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.connect(queueId);
+    }, delayMs);
+  }
+
   // Closes the active EventSource connection and resets stream state.
   disconnect(): void {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.eventSource) {
       this.eventSource.close();
       this.eventSource = null;
-      this.currentQueueId = null;
-      this.isConnected$.next(false);
     }
+    this.currentQueueId = null;
+    this.hasConnectedOnce = false;
+    this.reconnectAttempts = 0;
+    this.isConnected$.next(false);
   }
 
   // Cleans up active EventSource connections and completes subject subscriptions upon service destruction.
@@ -126,5 +174,6 @@ export class SseService implements OnDestroy {
     this.isConnected$.complete();
     this.queueCalledSubject$.complete();
     this.queueUpdatedSubject$.complete();
+    this.reconnectedSubject$.complete();
   }
 }

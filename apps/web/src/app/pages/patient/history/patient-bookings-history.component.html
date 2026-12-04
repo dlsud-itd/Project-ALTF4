@@ -196,7 +196,7 @@
                     >
                       {{ expandedId() === appt.id ? 'Hide' : 'Details' }}
                     </button>
-                    @if (isUpcoming(appt)) {
+                    @if (canReschedule(appt)) {
                       <a routerLink="/patient/schedule" [queryParams]="{ reschedule: appt.id }">
                         <p-button
                           icon="pi pi-calendar"
@@ -206,6 +206,8 @@
                           title="Reschedule"
                         />
                       </a>
+                    }
+                    @if (isUpcoming(appt)) {
                       <p-button
                         icon="pi pi-times"
                         severity="danger"
@@ -299,27 +301,31 @@
                 [severity]="statusSeverity(displayStatus(appt))"
               />
 
-              @if (isUpcoming(appt)) {
+              @if (canReschedule(appt) || isUpcoming(appt)) {
                 <div class="action-buttons">
-                  <a routerLink="/patient/schedule" [queryParams]="{ reschedule: appt.id }">
+                  @if (canReschedule(appt)) {
+                    <a routerLink="/patient/schedule" [queryParams]="{ reschedule: appt.id }">
+                      <p-button
+                        icon="pi pi-calendar"
+                        [outlined]="true"
+                        [rounded]="true"
+                        ariaLabel="Reschedule appointment"
+                        title="Reschedule"
+                      />
+                    </a>
+                  }
+                  @if (isUpcoming(appt)) {
                     <p-button
-                      icon="pi pi-calendar"
+                      icon="pi pi-times"
+                      severity="danger"
                       [outlined]="true"
                       [rounded]="true"
-                      ariaLabel="Reschedule appointment"
-                      title="Reschedule"
+                      ariaLabel="Cancel appointment"
+                      title="Cancel"
+                      [loading]="cancellingId() === appt.id"
+                      (onClick)="onCancelAppointment(appt)"
                     />
-                  </a>
-                  <p-button
-                    icon="pi pi-times"
-                    severity="danger"
-                    [outlined]="true"
-                    [rounded]="true"
-                    ariaLabel="Cancel appointment"
-                    title="Cancel"
-                    [loading]="cancellingId() === appt.id"
-                    (onClick)="onCancelAppointment(appt)"
-                  />
+                  }
                 </div>
               } @else {
                 <div class="action-buttons action-buttons--empty" aria-hidden="true"></div>
