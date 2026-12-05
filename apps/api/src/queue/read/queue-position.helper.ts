@@ -328,6 +328,7 @@ export async function getQueuePositionAndWaitFlow(
   prisma: PrismaService,
   queueId: number,
   entryId: number,
+  fallbackMinutes: number,
 ) {
   const entry = await prisma.queueEntry.findUnique({
     where: { id: entryId },
@@ -357,9 +358,11 @@ export async function getQueuePositionAndWaitFlow(
     }),
   ]);
 
+  // Until three consultations are completed, the queue's default service time
+  // is used, as on the appointment screen.
   const serviceDurationMinutes = getAverageServiceDurationMinutes(
     completedTickets,
-    NO_FALLBACK,
+    fallbackMinutes,
   );
   const position = entriesAhead.length + 1;
   const estimatedWaitMinutes = estimateWaitFromQueue(

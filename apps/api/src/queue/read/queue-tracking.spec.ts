@@ -35,13 +35,34 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
       ticket_number: 'A-001',
       status: QueueStatus.WAITING,
       position_in_queue: 1,
-      estimated_wait_minutes: null,
+      estimated_wait_minutes: 0,
       is_running_late: false,
     });
     expect(result).not.toHaveProperty('firstName');
     expect(result).not.toHaveProperty('lastName');
     expect(result).not.toHaveProperty('phoneNumber');
     expect(result).not.toHaveProperty('reasonForVisit');
+  });
+
+  it('estimates with the default service time before three visits are completed', async () => {
+    const entry = makeEntry({ status: QueueStatus.WAITING, trackingToken: 'hashed' });
+    prisma.queueEntry.findFirst
+      .mockResolvedValueOnce({ dailyQueueId: 1 })
+      .mockResolvedValueOnce(entry);
+    // One patient waiting ahead; no completed consultations yet.
+    prisma.queueEntry.findMany.mockImplementation(({ where }: any) =>
+      Promise.resolve(
+        where.queueNumber
+          ? [{ status: QueueStatus.WAITING, calledAt: null, consultationStartedAt: null }]
+          : [],
+      ),
+    );
+    prisma.queueEntry.findUnique.mockResolvedValue(entry);
+    prisma.dailyQueue.findUnique.mockResolvedValue(queue);
+
+    const result = await service.getTrackingStatus('trk_0123456789abcdef');
+
+    expect(result.estimated_wait_minutes).toBe(queue.fallbackServiceMinutes);
   });
 
   it('includes only the remaining grace time when a tracked ticket is CALLED', async () => {

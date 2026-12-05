@@ -269,40 +269,9 @@ export async function handleOverdueUnservedAppointmentsFlow(
       (e) => e.status === QueueStatus.WAITING,
     );
 
-    // Never called (still WAITING): keep during 30-min grace, then carry over or NEEDS_RESCHEDULE.
+    // Never called (still WAITING): carried over as soon as the slot ends, or
+    // NEEDS_RESCHEDULE when no later slot today has room.
     if (hasWaiting) {
-      if (
-        !isSlotPastGrace(
-          appt.slot.clinicDate,
-          appt.slot.endTime,
-          UNSERVED_SLOT_GRACE_MINUTES,
-          now,
-        )
-      ) {
-        if (!appt.delayNotifiedAt) {
-          const marked = await prisma.appointment.updateMany({
-            where: { id: appt.id, delayNotifiedAt: null },
-            data: { delayNotifiedAt: now },
-          });
-          if (marked.count === 1) {
-            await notifyPatientAppointment(
-              notifications,
-              appt.patientId,
-              NotificationType.APPOINTMENT_DELAY,
-              {
-                appointmentId: appt.id,
-                appointmentDate: appt.slot.clinicDate.toISOString().slice(0, 10),
-                appointmentTime: formatSlotWindow(
-                  appt.slot.startTime,
-                  appt.slot.endTime,
-                ),
-              },
-            );
-          }
-        }
-        continue;
-      }
-
       const carried = await carryOverAppointmentFlow(deps, appt.id, now);
       if (!carried.carriedOver) {
         const moved = await moveAppointmentToNeedsRescheduleFlow(
@@ -315,6 +284,20 @@ export async function handleOverdueUnservedAppointmentsFlow(
         }
       } else {
         processedCount += 1;
+        // Tells the patient their original time was missed by the clinic.
+        await notifyPatientAppointment(
+          notifications,
+          appt.patientId,
+          NotificationType.APPOINTMENT_DELAY,
+          {
+            appointmentId: appt.id,
+            appointmentDate: appt.slot.clinicDate.toISOString().slice(0, 10),
+            appointmentTime: formatSlotWindow(
+              appt.slot.startTime,
+              appt.slot.endTime,
+            ),
+          },
+        );
       }
       continue;
     }
