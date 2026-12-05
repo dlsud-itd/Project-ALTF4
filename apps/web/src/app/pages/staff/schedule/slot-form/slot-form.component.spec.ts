@@ -60,7 +60,7 @@ describe('SlotFormComponent', () => {
       clinicDate: null,
       startTime: '',
       endTime: '',
-      capacity: 3,
+      capacity: 1,
       isBookable: true,
     });
   });
