@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import {
   ACTIVE_APPOINTMENT_STATUSES,
+  ACTIVE_QUEUE_STATUSES,
   OVERFLOW_BUFFER_SPOTS_PER_DAY,
 } from '../../common/clinic.constants';
 import { isSlotPast } from '../../common/is-slot-past.util';
@@ -83,6 +84,59 @@ export function isActiveAppointment(
     ACTIVE_APPOINTMENT_STATUSES.includes(appointment.status) &&
     !isSlotPast(appointment.slot.clinicDate, appointment.slot.endTime, now)
   );
+}
+
+/**
+ * A patient holds one ticket per clinic day (also enforced by the
+ * queue_entry_active_patient_guard index). Throws if another booking or active
+ * ticket already covers that day.
+ */
+export async function assertNoOtherBookingOnDayTx(
+  tx: Prisma.TransactionClient,
+  patientId: number,
+  clinicDate: Date,
+  excludeAppointmentId?: number,
+): Promise<void> {
+  const sameDay = await tx.appointment.findMany({
+    where: {
+      patientId,
+      status: { in: [...ACTIVE_APPOINTMENT_STATUSES] },
+      slot: { clinicDate },
+      ...(excludeAppointmentId ? { id: { not: excludeAppointmentId } } : {}),
+    },
+    select: {
+      status: true,
+      slot: { select: { clinicDate: true, endTime: true } },
+    },
+  });
+  const now = new Date();
+  const hasBooking = (sameDay ?? []).some(
+    (appt) => appt.slot && isActiveAppointment(appt, now),
+  );
+
+  // Also covers walk-in tickets, which have no appointment.
+  const activeTickets = await tx.queueEntry?.count?.({
+    where: {
+      patientId,
+      status: { in: [...ACTIVE_QUEUE_STATUSES] },
+      dailyQueue: { clinicDate },
+      ...(excludeAppointmentId
+        ? {
+            OR: [
+              { appointmentId: null },
+              { appointmentId: { not: excludeAppointmentId } },
+            ],
+          }
+        : {}),
+    },
+  });
+
+  if (hasBooking || (activeTickets ?? 0) > 0) {
+    throw new DuplicateBookingError(
+      APPOINTMENT_ERROR_CODES.DUPLICATE_DAY_BOOKING,
+      'You already have an appointment on this day. Please choose another date.',
+    );
+  }
 }
 
 export function validateTargetSlot(

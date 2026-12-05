@@ -1,5 +1,8 @@
 import { AppointmentStatus, QueueStatus } from '@prisma/client';
-import { handleOverdueUnservedAppointmentsFlow } from './missed-appointments.helper';
+import {
+  carryOverAppointmentFlow,
+  handleOverdueUnservedAppointmentsFlow,
+} from './missed-appointments.helper';
 
 describe('uncalled bookings', () => {
   // 08:31 in Manila, one minute after the 08:00-08:30 slot ended.
@@ -42,5 +45,26 @@ describe('uncalled bookings', () => {
       expect.objectContaining({ data: expect.objectContaining({ slotId: 2 }) }),
     );
     expect(notifications.createForRecipients).toHaveBeenCalled();
+  });
+
+  it('does not move on top of another visit the patient has that day', async () => {
+    const later = { id: 2, clinicDate, startTime: '09:00', endTime: '09:30' };
+    const prisma: any = {
+      appointment: {
+        findUnique: jest.fn().mockResolvedValue(appointment),
+        findMany: jest.fn().mockResolvedValue([{ slot: later }]),
+        updateMany: jest.fn(),
+      },
+      clinicSlot: { findMany: jest.fn() },
+    };
+
+    const result = await carryOverAppointmentFlow(
+      { prisma, events: { emit: jest.fn() } as any },
+      appointment.id,
+      now,
+    );
+
+    expect(result).toEqual({ carriedOver: false });
+    expect(prisma.appointment.updateMany).not.toHaveBeenCalled();
   });
 });

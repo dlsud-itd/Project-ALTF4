@@ -84,6 +84,25 @@ export async function carryOverAppointmentFlow(
     return { carriedOver: false };
   }
 
+  // A patient with another visit still coming that day is not moved on top of it.
+  const otherSameDay = await prisma.appointment.findMany({
+    where: {
+      id: { not: appointmentId },
+      patientId: appointment.patientId,
+      status: AppointmentStatus.BOOKED,
+      slot: { clinicDate: appointment.slot.clinicDate },
+    },
+    select: { slot: { select: { clinicDate: true, endTime: true } } },
+  });
+  if (
+    (otherSameDay ?? []).some(
+      (other) =>
+        other.slot && !isSlotPast(other.slot.clinicDate, other.slot.endTime, now),
+    )
+  ) {
+    return { carriedOver: false };
+  }
+
   const candidateSlots = await prisma.clinicSlot.findMany({
     where: {
       clinicDate: appointment.slot.clinicDate,
