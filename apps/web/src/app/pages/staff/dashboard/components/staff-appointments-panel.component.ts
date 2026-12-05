@@ -51,6 +51,7 @@ export class StaffAppointmentsPanelComponent {
 
   readonly activeTab = signal<StaffAppointmentsTab>('UPCOMING');
   readonly selectedDate = signal<string | null>(null);
+  readonly isCollapsed = signal(false);
 
   protected readonly dateFormat = dateDisplayFormat;
   protected readonly appointmentStatusLabel = appointmentStatusLabel;
@@ -141,8 +142,14 @@ export class StaffAppointmentsPanelComponent {
     this.selectedDate.set(dateKey);
   }
 
+  // Choosing a tab also opens a collapsed panel.
   setTab(tab: StaffAppointmentsTab): void {
     this.activeTab.set(tab);
+    this.isCollapsed.set(false);
+  }
+
+  toggleCollapsed(): void {
+    this.isCollapsed.update((collapsed) => !collapsed);
   }
 
   onRetryAppointments(): void {
