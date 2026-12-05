@@ -55,6 +55,8 @@ export class StaffQueuePanelComponent {
   readonly carryOverMissed = output<MissedAppointmentItem>();
   readonly sendRescheduleOffer = output<MissedAppointmentItem>();
   readonly retryStats = output<void>();
+  readonly isReordering = input<boolean>(false);
+  readonly moveTicket = output<{ entryId: number; direction: 'UP' | 'DOWN' }>();
   onCallNext(): void {
     this.callNext.emit();
   }

@@ -136,7 +136,9 @@
           @for (
             ticket of waitingTickets();
             track ticket.queue_entry_id;
-            let isNext = $first
+            let isNext = $first;
+            let isFirst = $first;
+            let isLast = $last
           ) {
             <li
               [class.is-next]="isNext && ticket.status === QueueStatus.WAITING"
@@ -157,6 +159,7 @@
                   ticket.reason_for_visit || "No reason provided"
                 }}</span>
               </div>
+              <div class="ticket-side">
               <span
                 class="ticket-status"
                 [class.ticket-status--next]="
@@ -172,6 +175,29 @@
                     : ticket.status
                 }}
               </span>
+              <div class="move-buttons">
+                <button
+                  type="button"
+                  class="move-btn"
+                  [disabled]="isFirst || isReordering()"
+                  [attr.aria-label]="'Move ' + ticket.ticket_number + ' up'"
+                  title="Move up"
+                  (click)="moveTicket.emit({ entryId: ticket.queue_entry_id, direction: 'UP' })"
+                >
+                  <i class="pi pi-chevron-up" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="move-btn"
+                  [disabled]="isLast || isReordering()"
+                  [attr.aria-label]="'Move ' + ticket.ticket_number + ' down'"
+                  title="Move down"
+                  (click)="moveTicket.emit({ entryId: ticket.queue_entry_id, direction: 'DOWN' })"
+                >
+                  <i class="pi pi-chevron-down" aria-hidden="true"></i>
+                </button>
+              </div>
+              </div>
             </li>
           }
         </ol>

@@ -514,6 +514,29 @@ export class StaffDashboardFacade {
     });
   }
 
+  readonly isReordering = signal(false);
+
+  onMoveTicket(move: { entryId: number; direction: 'UP' | 'DOWN' }): void {
+    if (this.isReordering()) return;
+    this.isReordering.set(true);
+    this.queueService
+      .moveEntry(this.queueId(), move.entryId, move.direction)
+      .subscribe({
+        next: () => {
+          this.isReordering.set(false);
+          this.loadQueueStatus();
+        },
+        error: (err: HttpErrorResponse) => {
+          this.isReordering.set(false);
+          this.loadQueueStatus();
+          this.showNotice(
+            getErrorMessage(err, 'Could not reorder the queue.'),
+            NoticeVariant.ERROR,
+          );
+        },
+      });
+  }
+
   onCallMissedNow(appt: MissedAppointmentItem): void {
     if (this.missedActionId() !== null) return;
     const room = this.callNextForm.controls.room.value.trim() || 'Counter 1';

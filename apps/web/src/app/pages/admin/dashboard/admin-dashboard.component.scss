@@ -660,3 +660,45 @@ $series-two: #72b9b2;
     }
   }
 }
+
+// Narrow chart cards beside each other: the Graph/Table switch stays in the
+// upper right, with the subtitle and date range under the title.
+.charts-grid .chart-card {
+  container-type: inline-size;
+}
+
+@include bp.from-tablet {
+  @container (max-width: 640px) {
+    .charts-grid .chart-card .chart-head:has(.range-control) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.4rem 0.75rem;
+
+      > div:first-child,
+      .chart-tools {
+        display: contents;
+      }
+
+      h3 {
+        grid-area: 1 / 1;
+        margin: 0;
+      }
+
+      .view-switch {
+        grid-area: 1 / 2;
+      }
+
+      .chart-subtitle {
+        grid-area: 2 / 1 / auto / -1;
+        margin: 0;
+      }
+
+      .range-control {
+        grid-area: 3 / 1 / auto / -1;
+        justify-self: start;
+        margin-top: 0.25rem;
+      }
+    }
+  }
+}

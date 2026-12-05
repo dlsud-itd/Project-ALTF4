@@ -261,6 +261,44 @@ $transition-speed: 180ms;
     white-space: nowrap;
   }
 
+  .ticket-side {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .move-buttons {
+    display: flex;
+    gap: 0.1rem;
+  }
+
+  .move-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--primary-color);
+    cursor: pointer;
+
+    .pi {
+      font-size: 0.75rem;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--primary-light);
+    }
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+  }
+
   .ticket-status--next {
     border-color: var(--primary-color);
     color: #ffffff;

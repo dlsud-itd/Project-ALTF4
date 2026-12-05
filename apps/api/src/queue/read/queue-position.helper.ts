@@ -17,7 +17,7 @@ import {
   processNeedsRescheduleLifecycleFlow,
 } from '../missed/missed-appointments.helper';
 import { findClosingTime } from '../../common/clinic-hours';
-import { entriesAheadFilter } from '../../common/queue-ahead.util';
+import { ticketsAheadFilter } from '../../common/queue-ahead.util';
 import {
   estimateWaitFromQueue,
   getAverageServiceDurationMinutes,
@@ -334,6 +334,7 @@ export async function getQueuePositionAndWaitFlow(
     where: { id: entryId },
     select: {
       queueNumber: true,
+      createdAt: true,
       appointment: {
         select: { slot: { select: { clinicDate: true, startTime: true } } },
       },
@@ -346,8 +347,11 @@ export async function getQueuePositionAndWaitFlow(
       where: {
         dailyQueueId: queueId,
         status: { in: [...ACTIVE_QUEUE_STATUSES] },
-        queueNumber: { lt: entry.queueNumber },
-        ...entriesAheadFilter(entry.appointment?.slot),
+        ...ticketsAheadFilter({
+          queueNumber: entry.queueNumber,
+          createdAt: entry.createdAt,
+          slot: entry.appointment?.slot,
+        }),
       },
       select: { status: true, calledAt: true, consultationStartedAt: true },
       orderBy: [{ queueNumber: 'asc' }],

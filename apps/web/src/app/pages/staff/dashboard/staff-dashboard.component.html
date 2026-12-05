@@ -97,6 +97,8 @@
     (patientArrived)="dashboard.onPatientArrived()"
     (cancelEntry)="dashboard.onCancelEntry()"
     (complete)="dashboard.onComplete()"
+    [isReordering]="dashboard.isReordering()"
+    (moveTicket)="dashboard.onMoveTicket($event)"
     (callMissedNow)="dashboard.onCallMissedNow($event)"
     (carryOverMissed)="dashboard.onCarryOverMissed($event)"
     (sendRescheduleOffer)="dashboard.onSendRescheduleOffer($event)"
