@@ -149,10 +149,15 @@ export class QueueReadService implements OnModuleInit, OnModuleDestroy {
 
   async getQueuePositionAndWait(
     queueId: number,
-    _queue: { fallbackServiceMinutes: number },
+    queue: { fallbackServiceMinutes: number },
     entryId: number,
   ) {
-    return getQueuePositionAndWaitFlow(this.prisma, queueId, entryId);
+    return getQueuePositionAndWaitFlow(
+      this.prisma,
+      queueId,
+      entryId,
+      queue.fallbackServiceMinutes,
+    );
   }
 
   async recordStatusHistory(
