@@ -281,7 +281,7 @@ describe('BookingsComponent', () => {
     expect(slotsServiceSpy.getSlots).toHaveBeenCalledTimes(2);
   });
 
-  it('should exclude slots the patient has already booked from availableSlots', () => {
+  it('should close and grey out a day the patient already has an appointment on', () => {
     expect(component.availableSlots().map((s) => s.id)).toEqual([1, 2]);
 
     appointmentsStoreSpy.appointments.set([
@@ -293,6 +293,12 @@ describe('BookingsComponent', () => {
       },
     ]);
     fixture.detectChanges();
+
+    expect(component.availableSlots()).toEqual([]);
+    expect(component.availableDates().map((d) => d.isTaken)).toEqual([true]);
+
+    // Rescheduling that appointment can still move it within the same day.
+    component.rescheduleId.set(10);
 
     expect(component.availableSlots().map((s) => s.id)).toEqual([2]);
   });

@@ -21,6 +21,7 @@ import {
   SlotUnavailableError,
 } from '../shared/appointment.errors';
 import {
+  assertNoOtherBookingOnDayTx,
   lockAndValidateSlotTx,
   notifyBookingEvent,
 } from '../shared/appointment.helpers';
@@ -108,6 +109,13 @@ export async function rescheduleAppointmentFlow(
           'You already have an appointment booked at this date and time',
         );
       }
+
+      await assertNoOtherBookingOnDayTx(
+        tx,
+        patientId,
+        lockedSlot.clinicDate,
+        appointmentId,
+      );
 
       await tx.appointment.update({
         where: { id: appointmentId },

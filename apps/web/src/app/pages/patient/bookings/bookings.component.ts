@@ -49,6 +49,8 @@ export type CalendarDay = {
   dateNumber: string;
   monthName: string;
   fullDate: string;
+  // The patient already has an appointment that day.
+  isTaken?: boolean;
 };
 
 type SlotLoadResult = { slots: ClinicSlot[] } | { error: HttpErrorResponse };
@@ -137,7 +139,7 @@ export class BookingsComponent implements OnInit {
         }
 
         this.rawSlots.set(result.slots);
-        const dates = this.availableDates();
+        const dates = this.availableDates().filter((date) => !date.isTaken);
         if (
           dates.length > 0 &&
           (!this.selectedDateId() ||
@@ -272,6 +274,10 @@ export class BookingsComponent implements OnInit {
         return false;
       }
 
+      if (this.takenDates().has(slot.clinicDate)) {
+        return false;
+      }
+
       return !activeBooked.some(
         (appt) =>
           appt.slot.id === slot.id ||
@@ -281,6 +287,23 @@ export class BookingsComponent implements OnInit {
     });
   });
 
+  // One ticket per day: dates already holding an appointment. The one being
+  // rescheduled does not count, so it can still move within its own day.
+  readonly takenDates = computed((): Set<string> => {
+    const rescheduleId = this.rescheduleId();
+    return new Set(
+      this.appointmentsStore
+        .appointments()
+        .filter(
+          (appt) =>
+            appt.status === 'BOOKED' &&
+            !appt.slot.isExpired &&
+            appt.id !== rescheduleId,
+        )
+        .map((appt) => appt.slot.clinicDate),
+    );
+  });
+
   // Calendar dates derived dynamically from available slots
   readonly availableDates = computed((): CalendarDay[] => {
     const slots = this.availableSlots();
@@ -288,8 +311,18 @@ export class BookingsComponent implements OnInit {
     for (const slot of slots) {
       dateSet.add(slot.clinicDate);
     }
+    // Taken dates stay on the strip, greyed out, when the clinic has slots then.
+    const taken = this.takenDates();
+    for (const slot of this.rawSlots()) {
+      if (taken.has(slot.clinicDate)) {
+        dateSet.add(slot.clinicDate);
+      }
+    }
     const sortedDates = Array.from(dateSet).sort();
-    return sortedDates.map(parseCalendarDay);
+    return sortedDates.map((date) => ({
+      ...parseCalendarDay(date),
+      isTaken: taken.has(date),
+    }));
   });
 
   // Active date object for display
@@ -299,10 +332,11 @@ export class BookingsComponent implements OnInit {
       const today = toDateParam(new Date());
       return parseCalendarDay(today);
     }
-    const found = dates.find(
+    const open = dates.filter((d: CalendarDay): boolean => !d.isTaken);
+    const found = open.find(
       (d: CalendarDay): boolean => d.id === this.selectedDateId(),
     );
-    return found ?? dates[0];
+    return found ?? open[0] ?? dates[0];
   });
 
   // Filtered slots for the chosen date and session

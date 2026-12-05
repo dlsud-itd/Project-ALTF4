@@ -20,6 +20,7 @@ import {
   SlotUnavailableError,
 } from '../shared/appointment.errors';
 import {
+  assertNoOtherBookingOnDayTx,
   isActiveAppointment,
   lockAndValidateSlotTx,
   notifyBookingEvent,
@@ -95,6 +96,8 @@ export async function bookAppointmentFlow(
           'You already have an appointment booked at this date and time',
         );
       }
+
+      await assertNoOtherBookingOnDayTx(tx, patientId, slot.clinicDate);
 
       const createdAppointment = await tx.appointment.create({
         data: {

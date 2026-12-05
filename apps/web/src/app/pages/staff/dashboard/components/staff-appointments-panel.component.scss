@@ -27,6 +27,32 @@ $card-radius: 16px;
   padding-bottom: 0.75rem;
 }
 
+// Collapsed, only the header row is left.
+.appointments-panel.collapsed .panel-header {
+  margin-bottom: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.panel-collapse-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border: 1px solid var(--surface-300, #e2e8f0);
+  border-radius: 50%;
+  background: transparent;
+  color: #075a5b;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-100, #f1f5f9);
+  }
+}
+
 .panel-tabs {
   display: inline-flex;
   gap: 0.5rem;
@@ -262,11 +288,18 @@ $card-radius: 16px;
 
 // Phones: two equal tabs that stay inside the card.
 @media (max-width: 767px) {
+  // Keeps the collapse button beside the tabs.
+  .appointments-panel .panel-header {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
   .panel-tabs {
     display: grid;
+    flex: 1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.25rem;
-    width: 100%;
+    min-width: 0;
   }
 
   .panel-tab-btn {

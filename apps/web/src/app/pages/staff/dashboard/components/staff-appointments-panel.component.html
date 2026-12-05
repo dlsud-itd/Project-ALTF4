@@ -1,5 +1,5 @@
 <!-- Appointments Panel with Tabs -->
-<section class="appointments-panel" aria-labelledby="appointments-panel-title">
+<section class="appointments-panel" [class.collapsed]="isCollapsed()" aria-labelledby="appointments-panel-title">
   <!-- Tabs Navigation Header -->
   <div class="panel-header">
     <div class="panel-tabs" role="tablist">
@@ -21,9 +21,16 @@
         }
       </button>
     </div>
+
+    <button type="button" class="panel-collapse-btn" (click)="toggleCollapsed()"
+      [attr.aria-expanded]="!isCollapsed()"
+      [attr.aria-label]="isCollapsed() ? 'Show appointments' : 'Hide appointments'">
+      <i class="pi" [class.pi-chevron-down]="isCollapsed()" [class.pi-chevron-up]="!isCollapsed()" aria-hidden="true"></i>
+    </button>
   </div>
 
-  @if (isAppointmentsLoading()) {
+  @if (isCollapsed()) {
+  } @else if (isAppointmentsLoading()) {
   <app-loading-skeleton [lines]="3" />
   } @else if (hasAppointmentsError()) {
   <app-error-state title="Could not load appointments" message="Check your connection and try again."

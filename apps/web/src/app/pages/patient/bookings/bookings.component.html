@@ -127,12 +127,21 @@
                 <button
                   type="button"
                   class="date-card"
-                  [class.active]="selectedDateId() === day.id"
+                  [class.active]="!day.isTaken && activeDate().id === day.id"
+                  [disabled]="day.isTaken"
+                  [attr.title]="
+                    day.isTaken
+                      ? 'You already have an appointment on this day'
+                      : null
+                  "
                   (click)="onSelectDate(day.id)"
                 >
                   <span class="day-name">{{ day.dayName }}</span>
                   <span class="day-number">{{ day.dateNumber }}</span>
                   <span class="month-name">{{ day.monthName }}</span>
+                  @if (day.isTaken) {
+                    <span class="taken-label">Booked</span>
+                  }
                 </button>
               }
             </div>
