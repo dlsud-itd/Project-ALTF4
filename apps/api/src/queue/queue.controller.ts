@@ -24,6 +24,7 @@ import { AccessRole } from '@prisma/client';
 import { QueueService } from './queue.service';
 import { WalkInDto } from './dto/walk-in.dto';
 import { CallNextDto } from './dto/call-next.dto';
+import { MoveEntryDto } from './dto/move-entry.dto';
 import { UpdateEntryStatusDto } from './dto/update-entry-status.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -268,6 +269,20 @@ export class QueueController {
   @ApiOperation({ summary: "Reopen today's queue after it was closed" })
   async reopenQueue(@Param('queueId', ParseIntPipe) queueId: number) {
     return this.queueService.reopenQueue(queueId);
+  }
+
+  @Post(':queueId/entries/:entryId/move')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(AccessRole.STAFF, AccessRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Move a waiting patient one place up or down' })
+  async moveEntry(
+    @Param('queueId', ParseIntPipe) queueId: number,
+    @Param('entryId', ParseIntPipe) entryId: number,
+    @Body() dto: MoveEntryDto,
+    @Request() req: { user: AuthenticatedUser },
+  ) {
+    return this.queueService.moveEntry(queueId, entryId, dto.direction, req.user.id);
   }
 
   @Post(':queueId/missed/:appointmentId/call-now')

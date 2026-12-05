@@ -26,3 +26,27 @@ export function entriesAheadFilter(
     ],
   };
 }
+
+// Everything ahead of one ticket in the line. The line follows the joining time,
+// which staff can swap to reorder it; ticket numbers never change.
+export function ticketsAheadFilter(
+  own: { queueNumber: number; createdAt?: Date; slot?: OwnSlot },
+  now: Date = new Date(),
+): Prisma.QueueEntryWhereInput {
+  return {
+    OR: [
+      { status: { in: [QueueStatus.CALLED, QueueStatus.IN_CONSULTATION] } },
+      {
+        AND: [
+          {
+            OR: [
+              { createdAt: { lt: own.createdAt } },
+              { createdAt: own.createdAt, queueNumber: { lt: own.queueNumber } },
+            ],
+          },
+          entriesAheadFilter(own.slot, now),
+        ],
+      },
+    ],
+  };
+}

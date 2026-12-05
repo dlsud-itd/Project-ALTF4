@@ -76,9 +76,9 @@ describe('QueueReadService patient response', () => {
     const prisma = {
       queueEntry: {
         findUnique: jest.fn().mockResolvedValue({ queueNumber: 8 }),
-        findMany: jest.fn((query: { where: { queueNumber?: unknown } }) =>
+        findMany: jest.fn((query: { where: { OR?: unknown } }) =>
           Promise.resolve(
-            query.where.queueNumber
+            query.where.OR
               ? [waiting, waiting]
               : [completed, completed, completed],
           ),
@@ -109,7 +109,7 @@ describe('QueueReadService patient response', () => {
               QueueStatus.IN_CONSULTATION,
             ],
           },
-          queueNumber: { lt: 8 },
+          OR: expect.any(Array),
         }),
       }),
     );

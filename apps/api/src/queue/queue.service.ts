@@ -25,6 +25,8 @@ import {
   moveAppointmentToNeedsRescheduleFlow,
 } from './missed/missed-appointments.helper';
 import { reopenQueueFlow } from './reopen/reopen-queue.helper';
+import { moveEntryFlow } from './reorder/move-entry.helper';
+import { MoveDirection } from './dto/move-entry.dto';
 
 @Injectable()
 export class QueueService {
@@ -125,6 +127,25 @@ export class QueueService {
 
   async reopenQueue(queueId: number) {
     return reopenQueueFlow({ prisma: this.prisma, events: this.events }, queueId);
+  }
+
+  async moveEntry(
+    queueId: number,
+    entryId: number,
+    direction: MoveDirection,
+    actorId: number,
+  ) {
+    return moveEntryFlow(
+      {
+        prisma: this.prisma,
+        events: this.events,
+        getOrderedWaitingEntries: (id) => this.queueRead.getOrderedWaitingEntries(id),
+      },
+      queueId,
+      entryId,
+      direction,
+      actorId,
+    );
   }
 
   async callMissedAppointmentNow(

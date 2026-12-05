@@ -52,7 +52,7 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
     // One patient waiting ahead; no completed consultations yet.
     prisma.queueEntry.findMany.mockImplementation(({ where }: any) =>
       Promise.resolve(
-        where.queueNumber
+        where.OR
           ? [{ status: QueueStatus.WAITING, calledAt: null, consultationStartedAt: null }]
           : [],
       ),
@@ -122,9 +122,9 @@ describe('QueueService – Tracking & Patient Entry (CQ-S4-4.3.03)', () => {
     prisma.queueEntry.count.mockResolvedValue(1);
     prisma.queueEntry.findMany.mockImplementation((...args: unknown[]) => {
       const query = args[0] as {
-        where: { status: unknown; queueNumber?: unknown };
+        where: { status: unknown; OR?: unknown };
       };
-      if (query.where.queueNumber) {
+      if (query.where.OR) {
         return Promise.resolve([firstEntry]);
       }
       if (query.where.status === QueueStatus.COMPLETED) {

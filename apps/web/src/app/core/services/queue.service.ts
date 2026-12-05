@@ -132,6 +132,18 @@ export class QueueService {
     );
   }
 
+  moveEntry(
+    queueId: number,
+    entryId: number,
+    direction: 'UP' | 'DOWN',
+  ): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(
+      `${this.apiConfig.apiUrl}/queues/${queueId}/entries/${entryId}/move`,
+      { direction },
+      { headers: this.authService.getAuthHeaders() },
+    );
+  }
+
   closeQueue(queueId: number): Observable<{
     message: string;
     is_open: boolean;

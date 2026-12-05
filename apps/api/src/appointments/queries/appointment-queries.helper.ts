@@ -10,7 +10,7 @@ import {
   estimateQueueWaitMinutes,
   getAverageServiceDurationMinutes,
 } from '../../common/queue-wait.util';
-import { entriesAheadFilter } from '../../common/queue-ahead.util';
+import { ticketsAheadFilter } from '../../common/queue-ahead.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   computeAppointmentDisplayStatus,
@@ -57,6 +57,7 @@ export async function findAppointmentsFlow(
           id: true,
           ticketNumber: true,
           queueNumber: true,
+          createdAt: true,
           status: true,
           completedAt: true,
           dailyQueueId: true,
@@ -135,8 +136,14 @@ export async function findAppointmentsFlow(
             where: {
               dailyQueueId: activeEntry.dailyQueueId,
               status: { in: [...ACTIVE_QUEUE_STATUSES] },
-              queueNumber: { lt: activeEntry.queueNumber },
-              ...entriesAheadFilter(appt.slot, now),
+              ...ticketsAheadFilter(
+                {
+                  queueNumber: activeEntry.queueNumber,
+                  createdAt: activeEntry.createdAt,
+                  slot: appt.slot,
+                },
+                now,
+              ),
             },
           });
           const fallbackMinutes =
