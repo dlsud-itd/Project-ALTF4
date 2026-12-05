@@ -184,3 +184,5 @@ The queue module exposes a persistent SSE endpoint. Clients subscribe using the 
 - [Environment Variables](document/Project%20Markdowns/environment-variables.md)
 - [Vercel & Render Deployment Guide](document/Project%20Markdowns/deployment-vercel-render.md)
 - [Database Migrations Guide](document/Project%20Markdowns/database-migrations.md)
+- [(Youtube Link](https://youtu.be/jxsXWvz_za8)
+
